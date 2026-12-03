@@ -1,0 +1,103 @@
+// Spearpoint — all tuning lives here. Gameplay code reads these tables; change numbers here, not in logic.
+
+export const TEAM = [
+  { name: 'Blue', color: 0x4d8bff, body: 0x3f73d9, dark: 0x223452, css: '#4d8bff' },
+  { name: 'Red', color: 0xff5a3c, body: 0xd8543a, dark: 0x5b2a22, css: '#ff5a3c' },
+];
+
+export const MAP = {
+  size: 440, seg: 110,
+  bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }],
+  points: [{ n: 'A', x: -112, z: -12 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 112, z: 12 }],
+  // mirrored pairs: blue-side field first
+  ore: [
+    { x: 58, z: -148 }, { x: -58, z: 148 },   // home fields
+    { x: -66, z: -62 }, { x: 66, z: 62 },     // forward fields
+    { x: -160, z: 70 }, { x: 160, z: -70 },   // flank fields (risky)
+  ],
+};
+
+export const ECON = {
+  startCredits: 2000,
+  harvestRate: 42,        // credits of ore per second while mining
+  harvesterLoad: 300,
+  unloadTime: 1.2,
+  oreFieldAmount: 10000,
+  oreRegen: 2,            // per second per field, up to max
+  fieldLow: 400,          // harvesters move on from fields below this
+  pointIncome: 2,         // credits per second per held capture point
+  captureRate: 0.045,
+  popCap: 100,
+  sellRefund: 0.5,
+  buildRadius: 42,        // from any finished friendly structure
+};
+
+// vs = damage multiplier against target class: inf / veh / bld
+export const WEAPONS = {
+  rifle:    { range: 44, dmg: 14,  rof: 0.32, acc: 0.50, spread: 0.020, mag: 30, reload: 1.9, vs: { inf: 1, veh: 0.12, bld: 0.08 } },
+  gunner:   { range: 40, dmg: 8,   rof: 0.10, acc: 0.30, spread: 0.045, mag: 90, reload: 3.4, vs: { inf: 1, veh: 0.15, bld: 0.1 } },
+  marksman: { range: 72, dmg: 48,  rof: 1.35, acc: 0.72, spread: 0.003, mag: 8,  reload: 2.6, vs: { inf: 1, veh: 0.08, bld: 0.05 }, zoom: 20 },
+  rocket:   { range: 52, dmg: 110, rof: 3.4,  acc: 0.62, spread: 0.010, mag: 1,  reload: 0,   vs: { inf: 0.45, veh: 1.6, bld: 1.3 }, proj: 'rocket', speed: 42, splash: 2.5, pref: { inf: 1.6, veh: 0.5, bld: 0.8 } },
+  mg:       { range: 44, dmg: 9,   rof: 0.11, acc: 0.42, spread: 0.035, mag: 120, reload: 3, vs: { inf: 1, veh: 0.25, bld: 0.15 } },
+  cannon:   { range: 58, dmg: 165, rof: 3.0,  acc: 0.66, spread: 0.006, mag: 1,  reload: 0,   vs: { inf: 0.7, veh: 1, bld: 1 }, proj: 'shell', speed: 90, splash: 3.2, pref: { inf: 1.3, veh: 0.6, bld: 0.8 }, zoom: 30 },
+  towerMg:  { range: 50, dmg: 12,  rof: 0.14, acc: 0.55, spread: 0, mag: 999, reload: 0, vs: { inf: 1, veh: 0.25, bld: 0.1 } },
+  towerGun: { range: 62, dmg: 150, rof: 3.2,  acc: 0.62, spread: 0, mag: 999, reload: 0, vs: { inf: 0.6, veh: 1.1, bld: 0.9 }, proj: 'shell', speed: 90, splash: 3, pref: { inf: 1.4, veh: 0.5, bld: 1 } },
+};
+
+export const INFANTRY = {
+  rifle:    { name: 'Rifleman', hp: 100, speed: 3.8, weapon: 'rifle' },
+  gunner:   { name: 'Gunner',   hp: 125, speed: 3.3, weapon: 'gunner' },
+  marksman: { name: 'Marksman', hp: 90,  speed: 3.6, weapon: 'marksman' },
+  rocket:   { name: 'AT soldier', hp: 105, speed: 3.4, weapon: 'rocket' },
+};
+
+export const SQUADS = {
+  rifle: { name: 'Rifle squad', roster: ['rifle', 'rifle', 'rifle', 'gunner', 'marksman', 'rifle'], cost: 350, time: 14 },
+  at:    { name: 'AT team', roster: ['rifle', 'rocket', 'rocket', 'rocket'], cost: 450, time: 16, req: { b: 'barracks', lvl: 2 } },
+};
+
+export const VEHICLES = {
+  harvester: { name: 'Harvester', hp: 900,  speed: 5.5, turn: 1.8, radius: 2.3, weapon: null,     cost: 800,  time: 18, pop: 2 },
+  scout:     { name: 'Scout car', hp: 380,  speed: 10,  turn: 2.8, radius: 1.6, weapon: 'mg',     cost: 450,  time: 12, pop: 2 },
+  tank:      { name: 'Battle tank', hp: 1400, speed: 5.2, turn: 1.5, radius: 2.2, weapon: 'cannon', cost: 1000, time: 24, pop: 4, req: { b: 'factory', lvl: 2 } },
+};
+
+// lvl: per-level multipliers applied on upgrade (index 0 = level 1)
+export const BUILDINGS = {
+  hq:       { name: 'Headquarters', hp: 4000, r: 8,   h: 9,  cost: 0,    time: 1,  buildable: false, lvlHp: [1, 1.35, 1.7], lvlRadius: [0, 10, 20] },
+  refinery: { name: 'Refinery',     hp: 2000, r: 7,   h: 7,  cost: 1400, time: 20, lvlHp: [1, 1.3, 1.6], lvlIncome: [1, 1.15, 1.3], freeUnit: 'harvester' },
+  barracks: { name: 'Barracks',     hp: 1800, r: 6.5, h: 5,  cost: 500,  time: 15, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], trains: ['rifle', 'at'] },
+  factory:  { name: 'Vehicle factory', hp: 2600, r: 8, h: 7, cost: 1200, time: 25, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], builds: ['harvester', 'scout', 'tank'] },
+  armory:   { name: 'Armory',       hp: 1500, r: 5.5, h: 6,  cost: 800,  time: 20, lvlHp: [1, 1.3, 1.6], research: true },
+  gtower:   { name: 'Gun tower',    hp: 900,  r: 2.4, h: 6,  cost: 450,  time: 10, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerMg' },
+  ctower:   { name: 'Cannon tower', hp: 1300, r: 2.8, h: 6.5, cost: 750, time: 14, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerGun' },
+};
+export const BUILD_MENU = ['refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower'];
+// upgrade cost/time as a fraction of the building's cost (HQ uses a flat price)
+export const UPGRADE = { costFrac: [0.5, 1.0], timeFrac: [0.8, 1.1], hqCost: [1200, 2000], hqTime: [25, 35], maxLvl: 3 };
+
+export const RESEARCH = {
+  infWeapons: { name: 'Infantry weapons', desc: '+20% infantry damage', cost: 700, time: 30 },
+  infArmor:   { name: 'Body armour',      desc: '+20% infantry health', cost: 700, time: 30 },
+  vehArmor:   { name: 'Vehicle plating',  desc: '+25% vehicle health',  cost: 900, time: 35 },
+  oreProc:    { name: 'Ore processing',   desc: '+25% harvest value',   cost: 900, time: 35 },
+};
+
+export const AI = {
+  thinkEvery: 2,
+  // 'up:x' = upgrade one more building of type x
+  buildOrder: ['factory', 'gtower', 'up:factory', 'refinery', 'armory', 'up:barracks', 'ctower', 'gtower', 'up:refinery', 'barracks', 'ctower', 'up:hq', 'gtower', 'up:gtower', 'up:ctower'],
+  maxInfantrySquads: 7,
+  harvestersPerRefinery: 2,
+  firstWaveAt: 200,       // seconds
+  waveBase: 3,            // squads in first wave
+  waveGrowth: 1,
+  waveMax: 8,
+  defendRadius: 55,
+};
+
+export const SLOTS = [[0, 0], [-2.6, -2.4], [2.6, -2.4], [-5, -4.8], [5, -4.8], [0, -5.6]];
+export const CALLS = [
+  ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa'],
+  ['Viper', 'Cobra', 'Jackal', 'Raven', 'Hydra', 'Wolf', 'Mamba', 'Talon', 'Scorpion', 'Shrike', 'Fang', 'Ghoul', 'Adder', 'Krait', 'Vulture', 'Wraith'],
+];

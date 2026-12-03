@@ -1,0 +1,78 @@
+// Boot and main loop.
+import { renderer, scene, camera, resize, fwd, rgt, clamp } from './engine.js';
+import { G } from './state.js';
+import { MAP } from './config.js';
+import { buildWorld, EDGE } from './world.js';
+import { placeBuilding, spawnSquad } from './entities.js';
+import { sim, syncUnit } from './sim.js';
+import { aiTick } from './ai.js';
+import { playerUpdate, updateCamera, startTrans } from './player.js';
+import { bindInput, K } from './input.js';
+import { hudSlow, hudFast, drawOverlay, drawMini, resizeOverlay, buildMinimapBg, toast, project } from './hud.js';
+import { updateFx, initAudio, resetSoundBudget } from './fx.js';
+
+const $ = s => document.querySelector(s);
+$('#app').appendChild(renderer.domElement);
+resize(resizeOverlay);
+addEventListener('resize', () => resize(resizeOverlay));
+
+buildWorld();
+buildMinimapBg();
+
+function setupBase(team) {
+  const b = MAP.bases[team], s = team ? -1 : 1;
+  placeBuilding(team, 'hq', b.x, b.z, true);
+  placeBuilding(team, 'refinery', b.x + 36 * s, b.z + 10 * s, true);
+  placeBuilding(team, 'barracks', b.x - 30 * s, b.z + 10 * s, true);
+  spawnSquad(team, 'rifle', b.x - 4 * s, b.z + 28 * s, team ? Math.PI : 0);
+}
+setupBase(0); setupBase(1);
+for (const u of G.units) syncUnit(u, 0);
+
+function cmdPan(dt) {
+  const c = G.cmd, [fx, fz] = fwd(c.yaw), [rx, rz] = rgt(c.yaw), sp = c.dist * 0.95 * dt;
+  const f = (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0), s = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0);
+  c.x = clamp(c.x + (fx * f + rx * s) * sp, -EDGE, EDGE); c.z = clamp(c.z + (fz * f + rz * s) * sp, -EDGE, EDGE);
+  if (K.q) c.yaw += 1.7 * dt; if (K.e) c.yaw -= 1.7 * dt;
+}
+function checkEnd() {
+  const win = G.players[1].defeated, lose = G.players[0].defeated;
+  if (!win && !lose) return;
+  G.over = true; G.firing = false; if (document.pointerLockElement) document.exitPointerLock();
+  const m = Math.floor(G.time / 60), s = String(Math.floor(G.time % 60)).padStart(2, '0');
+  $('#endT').textContent = win ? 'Victory' : 'Defeat';
+  $('#endS').textContent = (win ? 'The enemy base has fallen. ' : 'Your base has been destroyed. ') + `Match time ${m}:${s} · ${G.stats.destroyed} enemy structures destroyed · ${G.stats.kills} enemies downed in person · ${Math.round(G.players[0].mined).toLocaleString('en-US')} credits mined.`;
+  $('#end').classList.remove('gone');
+}
+
+bindInput({ startTrans });
+$('#deploy').addEventListener('click', () => {
+  $('#start').classList.add('gone'); document.body.classList.add('playing');
+  G.started = true; initAudio();
+  const b = MAP.bases[0]; Object.assign(G.cmd, { x: b.x, z: b.z + 22, yaw: 0, dist: 95 }); startTrans();
+  const s = G.squads.find(q => q.team === 0 && q.type === 'rifle'); if (s) s.sel = true;
+  toast('Build up, harvest ore, and destroy the enemy HQ, barracks and factory.');
+});
+$('#again').addEventListener('click', () => location.reload());
+
+// developer options: ?speed=4 runs the simulation faster, ?auto=1 lets the AI play blue too
+const QS = new URLSearchParams(location.search), SPEED = clamp(+QS.get('speed') || 1, 1, 16), AUTO = QS.has('auto');
+let last = performance.now(), hudT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (G.started && !G.paused && !G.over) {
+    resetSoundBudget();
+    if (G.mode === 'cmd') cmdPan(dt);
+    playerUpdate(dt, K);
+    for (let i = 0; i < SPEED && !G.over; i++) { sim(dt); aiTick(dt, 1); if (AUTO) aiTick(dt, 0); checkEnd(); }
+  } else if (!G.started) G.cmd.yaw += dt * 0.03;
+  updateCamera(dt);
+  updateFx(G.started && !G.paused ? dt : 0);
+  renderer.render(scene, camera);
+  drawOverlay();
+  if (G.started) { hudT -= dt; if (hudT <= 0) { hudT = 0.2; hudSlow(); } hudFast(); drawMini(); }
+}
+requestAnimationFrame(loop);
+window.__spearpoint = G;
+window.__spearpointDebug = { project };   // used by the automated browser tests

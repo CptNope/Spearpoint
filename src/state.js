@@ -1,0 +1,30 @@
+// Shared mutable game state. Every system reads and writes through G.
+import { ECON } from './config.js';
+
+export const G = {
+  started: false, paused: false, over: false, time: 0,
+  mode: 'cmd', lastDirect: 'tp',          // 'cmd' | 'tp' | 'fp'
+  P: null,                                  // possessed unit
+  yaw: 0, pitch: 0, tpDist: 4.2,
+  firing: false, aiming: false, locked: false, kick: 0, hurt: 0, switchT: 0, hitT: 0, hitKill: false,
+  cmd: { x: 0, z: -60, yaw: 0, dist: 170 },
+  units: [], squads: [], buildings: [], projectiles: [],
+  selB: null,                               // selected building
+  placing: null,                            // { type, ghost, ok, x, z }
+  players: [0, 1].map(t => ({
+    team: t, credits: ECON.startCredits, mined: 0, incomeLog: [], research: {}, researching: {},
+    defeated: false, callIdx: 0,
+  })),
+  stats: { kills: 0, built: 0, lost: 0, destroyed: 0 },
+  muted: false,
+};
+
+export const mineSquads = (team = 0) => G.squads.filter(s => s.team === team && !s.dead);
+export const selectedSquads = () => G.squads.filter(s => s.team === 0 && !s.dead && s.sel);
+export const aliveBuildings = team => G.buildings.filter(b => b.alive && (team === undefined || b.team === team));
+export function pop(team) {
+  let n = 0;
+  for (const u of G.units) if (u.alive && u.team === team) n += u.kind === 'veh' ? u.V.pop : 1;
+  for (const b of G.buildings) if (b.alive && b.team === team) for (const q of b.queue) n += q.pop || 0;
+  return n;
+}

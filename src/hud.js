@@ -1,0 +1,198 @@
+// DOM HUD, overlay canvas (health bars, order lines) and minimap.
+import { THREE, camera, TAU, clamp } from './engine.js';
+import { G, mineSquads, selectedSquads, pop } from './state.js';
+import { BUILDINGS, BUILD_MENU, SQUADS, VEHICLES, RESEARCH, ECON, TEAM, UPGRADE } from './config.js';
+import { hgt, groundColor, groundY, SIZE, HALF, ORE, POINTS, trees } from './world.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Math.floor(n).toLocaleString('en-US');
+
+export function toast(msg, kind) {
+  const box = $('#toasts'); if (!box) return;
+  const d = document.createElement('div'); d.className = 't ' + (kind || ''); d.textContent = msg;
+  box.prepend(d); while (box.children.length > 4) box.lastChild.remove();
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 400); }, 3000);
+}
+
+export function status(s) {
+  const u = s.units.find(x => x.alive);
+  if (G.P && G.P.sq === s) return s.type === 'veh' ? 'You are driving' : s.follow ? 'Following you' : 'Holding your mark';
+  if (u && u.type === 'harvester') return { toField: 'Heading to ore', mine: 'Mining', toRef: 'Returning ' + Math.round(u.carry), unload: 'Unloading' }[u.hs] || 'Idle';
+  const o = s.order;
+  if (o && o.type === 'move') return 'Moving';
+  if (o && o.type === 'amove') return 'Attack-moving';
+  if (o && o.type === 'attack') return 'Attacking ' + (o.tgt.isBuilding ? o.tgt.B.name.toLowerCase() : o.tgt.sq.call);
+  if (s.units.some(x => x.alive && x.tgt)) return 'Engaging';
+  return 'Holding';
+}
+const sqLabel = s => s.type === 'veh' ? s.units[0].V.name : SQUADS[s.type].name;
+
+/* ---------- slow HUD (5 Hz) ---------- */
+let lastCard = '', lastArmy = '', lastBuild = '', lastHelp = '';
+const HELP = {
+  cmd: '<kbd>Left-click</kbd> select · drag box · <kbd>Right-click</kbd> move, attack, harvest or set rally · <kbd>Ctrl</kbd>+right attack-move · <kbd>Double-click</kbd>/<kbd>F</kbd> take control · <kbd>WASD</kbd> pan · <kbd>Q</kbd><kbd>E</kbd> rotate',
+  direct: '<kbd>WASD</kbd> move or drive · <kbd>Click</kbd> fire · <kbd>Right</kbd> aim · <kbd>R</kbd> reload · <kbd>V</kbd> view · <kbd>T</kbd> send squad · <kbd>G</kbd> follow/hold · <kbd>Q</kbd><kbd>E</kbd> switch soldier · <kbd>Tab</kbd> command',
+  place: '<kbd>Left-click</kbd> place · <kbd>Shift</kbd>+click place another · <kbd>Right-click</kbd> or <kbd>Esc</kbd> cancel',
+};
+export function hudSlow() {
+  const pl = G.players[0];
+  // resources
+  const inc = pl.incomeLog.reduce((a, x) => a + x[1], 0) * 2 + POINTS.filter(p => p.own === 0).length * ECON.pointIncome * 60;
+  $('#inc').textContent = '+' + fmt(inc) + ' per minute';
+  $('#pop').textContent = 'Army ' + pop(0) + ' / ' + ECON.popCap;
+  // army list
+  const ms = mineSquads(0);
+  const groups = [['Infantry', ms.filter(s => s.type !== 'veh')], ['Vehicles', ms.filter(s => s.type === 'veh' && s.units[0].type !== 'harvester')], ['Harvesters', ms.filter(s => s.type === 'veh' && s.units[0].type === 'harvester')]];
+  let n = 0;
+  const army = groups.filter(g => g[1].length).map(([t, list]) => `<h3>${t}</h3>` + list.map(s => {
+    n++; const al = s.units.filter(u => u.alive), u0 = al[0];
+    const bar = s.type === 'veh' ? `<span class="hp"><b style="width:${Math.round(u0.hp / u0.maxhp * 100)}%"></b></span>` : `<span class="pips">${s.units.map(u => `<i class="${u.alive ? '' : 'x'}"></i>`).join('')}</span>`;
+    return `<button class="sq${s.sel ? ' on' : ''}${G.P && G.P.sq === s ? ' you' : ''}" data-s="${s.id}"><span class="k">${n <= 9 ? n : ''}</span><span class="nm">${esc(s.call)}</span><span class="st">${esc(status(s))}</span>${bar}</button>`;
+  }).join('')).join('') || '<p class="tip">No units. Train squads at the barracks.</p>';
+  if (army !== lastArmy) { $('#armylist').innerHTML = army; lastArmy = army; }
+  // build menu
+  const hasHQ = G.buildings.some(b => b.alive && b.team === 0);
+  const build = BUILD_MENU.map(t => { const B = BUILDINGS[t], dis = !hasHQ || pl.credits < B.cost; return `<button class="bt${G.placing && G.placing.type === t ? ' on' : ''}" data-build="${t}" ${dis ? 'aria-disabled="true"' : ''}><span class="nm">${B.name}</span><span class="cost">${fmt(B.cost)}</span></button>`; }).join('');
+  if (build !== lastBuild) { $('#buildlist').innerHTML = build; lastBuild = build; }
+  // command card
+  const card = cardHTML();
+  if (card !== lastCard) { $('#card').innerHTML = card; lastCard = card; }
+  // points
+  $('#pts').innerHTML = POINTS.map(p => { const c = p.prog >= 0 ? TEAM[0].css : TEAM[1].css, pc = Math.round(Math.abs(p.prog) * 100), o = p.own < 0 ? '#f2e6cc' : TEAM[p.own].css; return `<div class="pt" title="Point ${p.n}" style="background:conic-gradient(${c} ${pc}%,rgba(255,255,255,.12) 0)"><span style="color:${o}">${p.n}</span></div>`; }).join('');
+  const foe = G.buildings.filter(b => b.alive && b.team === 1 && b.known).length;
+  $('#foe').textContent = foe ? foe + ' enemy structures spotted' : 'Enemy base not yet scouted';
+  const mins = Math.floor(G.time / 60), secs = String(Math.floor(G.time % 60)).padStart(2, '0');
+  $('#clock').textContent = mins + ':' + secs;
+  const hk = G.placing ? 'place' : G.mode === 'cmd' ? 'cmd' : 'direct';
+  if (hk !== lastHelp) { $('#help').innerHTML = HELP[hk]; lastHelp = hk; }
+  $('#modeTxt').textContent = G.paused ? 'Paused · press P' : G.mode === 'cmd' ? 'Command view' : (G.mode === 'fp' ? 'First person · ' : 'Third person · ') + (G.P ? G.P.name : '');
+}
+function btn(attrs, title, sub, dis, extra = '') { return `<button class="ab" ${attrs} ${dis ? 'aria-disabled="true" title="' + esc(dis) + '"' : ''}><span class="nm">${title}</span><span class="cost">${sub}</span>${extra}</button>`; }
+function cardHTML() {
+  const pl = G.players[0], b = G.selB;
+  if (G.placing) { const B = BUILDINGS[G.placing.type]; return `<div class="ch"><h3>Placing ${B.name}</h3><span class="tag">${fmt(B.cost)} credits</span></div><p class="tip">${esc(G.placing.reason || 'Pick a spot near your base.')}</p>`; }
+  if (b && b.alive) {
+    const mine = b.team === 0, B = b.B, hp = Math.round(b.hp / b.maxhp * 100);
+    let h = `<div class="ch"><h3>${mine ? '' : 'Enemy '}${B.name}</h3><span class="tag">Level ${b.lvl}</span><span class="tag">${fmt(b.hp)} / ${fmt(b.maxhp)}</span></div><div class="hp big"><b style="width:${hp}%"></b></div>`;
+    if (!mine) return h + '<p class="tip">Select squads, then right-click this structure to attack it.</p>';
+    if (b.built < 1) return h + `<p class="tip">Under construction · ${Math.floor(b.built * 100)}%</p>`;
+    const acts = [];
+    if (B.trains) for (const k of B.trains) { const S = SQUADS[k], lock = S.req && !reqMet(S.req) ? reqText(S.req) : pl.credits < S.cost ? 'Not enough credits' : ''; acts.push(btn(`data-q="squad:${k}"`, S.name, fmt(S.cost), lock)); }
+    if (B.builds) for (const k of B.builds) { const Vt = VEHICLES[k], lock = Vt.req && !reqMet(Vt.req) ? reqText(Vt.req) : pl.credits < Vt.cost ? 'Not enough credits' : ''; acts.push(btn(`data-q="veh:${k}"`, Vt.name, fmt(Vt.cost), lock)); }
+    if (B.research) for (const k in RESEARCH) { const R = RESEARCH[k], done = pl.research[k], going = pl.researching[k]; acts.push(btn(`data-q="research:${k}"`, R.name, done ? 'Done' : going ? 'In progress' : fmt(R.cost), done || going ? (done ? 'Already researched' : 'Researching') : pl.credits < R.cost ? 'Not enough credits' : '', `<span class="ds">${R.desc}</span>`)); }
+    const up = upCost(b);
+    if (up) acts.push(btn('data-q="upgrade:"', 'Upgrade to level ' + (b.lvl + 1), fmt(up.cost), b.queue.some(q => q.kind === 'upgrade') ? 'Already upgrading' : pl.credits < up.cost ? 'Not enough credits' : '', `<span class="ds">${upText(b)}</span>`));
+    if (b.type !== 'hq') acts.push(`<button class="ab sell" data-sell="1"><span class="nm">Sell</span><span class="cost">+${fmt(b.invested * ECON.sellRefund * b.hp / b.maxhp)}</span></button>`);
+    h += `<div class="acts">${acts.join('')}</div>`;
+    if (b.queue.length) h += `<div class="queue">${b.queue.map((q, i) => `<button class="qi" data-cancel="${i}" title="Cancel and refund"><span>${esc(qName(q))}</span><i><b style="width:${Math.floor(q.t / q.time * 20) * 5}%"></b></i>${q.blocked ? '<em>Population cap</em>' : ''}</button>`).join('')}</div>`;
+    if (B.trains || B.builds) h += '<p class="tip">Right-click the ground to set where new units gather.</p>';
+    return h;
+  }
+  const sel = selectedSquads();
+  if (sel.length === 1) {
+    const s = sel[0], al = s.units.filter(u => u.alive);
+    let h = `<div class="ch"><h3>${esc(s.call)}</h3><span class="tag">${esc(sqLabel(s))}</span><span class="tag">${esc(status(s))}</span></div>`;
+    h += `<div class="units">${al.map(u => `<button class="un" data-u="${u.id}"><span class="nm">${esc(u.kind === 'inf' ? u.I.name : u.V.name)}${u === s.leader && al.length > 1 ? '<em>Lead</em>' : ''}</span><span class="hp"><b style="width:${Math.round(u.hp / u.maxhp * 100)}%"></b></span></button>`).join('')}</div>`;
+    const u0 = al[0];
+    if (u0 && u0.type === 'harvester') h += `<p class="tip">Carrying ${Math.round(u0.carry)} / ${ECON.harvesterLoad} ore. Right-click an ore field to send it there.</p>`;
+    else h += '<p class="tip">Click a soldier to take control · Right-click to move or attack · <kbd>H</kbd> halt</p>';
+    return h;
+  }
+  if (sel.length > 1) return `<div class="ch"><h3>${sel.length} groups selected</h3></div><p class="tip">${sel.map(s => esc(s.call)).join(' · ')}</p><p class="tip">Right-click to move, Ctrl+right-click to attack-move.</p>`;
+  return `<div class="ch"><h3>Command</h3></div><p class="tip">Select units with a click or a drag. Click a structure to train units, research or upgrade. Build from the menu on the right.</p>`;
+}
+import { meets as reqMet, reqText } from './sim.js';
+import { upgradeCost as upCost } from './entities.js';
+function upText(b) {
+  const B = b.B, i = b.lvl;
+  if (b.type === 'hq') return '+35% health, wider build area';
+  if (B.weapon) return '+40% damage, +12% range, +50% health';
+  if (B.lvlSpeed) return '+25% production speed' + (b.type === 'barracks' && i === 1 ? ', unlocks AT team' : b.type === 'factory' && i === 1 ? ', unlocks battle tank' : '');
+  if (B.lvlIncome) return '+15% ore value';
+  return '+30% health';
+}
+function qName(q) { return q.kind === 'squad' ? SQUADS[q.key].name : q.kind === 'veh' ? VEHICLES[q.key].name : q.kind === 'research' ? RESEARCH[q.key].name : 'Upgrade'; }
+
+/* ---------- fast HUD ---------- */
+export function hudFast() {
+  const pl = G.players[0];
+  $('#cr').textContent = fmt(pl.credits);
+  const P = G.P;
+  if (P && G.mode !== 'cmd') {
+    $('#meName').textContent = P.name + (P.kind === 'inf' ? ' · ' + P.I.name : '');
+    $('#meAmmo').innerHTML = !P.W ? Math.round(P.carry || 0) + ' <small>/ ' + ECON.harvesterLoad + ' ore</small>' : P.W.mag === 1 ? (P.cool > 0 ? 'Loading <small>' + P.cool.toFixed(1) + 's</small>' : 'Ready') : (P.rl > 0 ? 'Reloading' : P.mag) + ' <small>/ ' + P.W.mag + '</small>';
+    $('#meHp').style.width = Math.max(0, P.hp / P.maxhp * 100) + '%';
+    $('#meSub').textContent = !P.alive ? 'Switching…' : P.kind === 'veh' ? (P.type === 'harvester' ? 'Drive into ore to mine, then to a refinery dock to unload' : 'W/S drive · A/D steer · mouse aims the turret') : (P.sq.follow ? P.sq.call + ' is following you' : P.sq.call + ' is holding your mark') + (P === P.sq.leader ? ' · you lead' : '');
+  }
+  const cr = $('#cross'); cr.className = G.hitT > 0 ? (G.hitKill ? 'hud kill' : 'hud hit') : 'hud';
+  const sp = 4 + G.kick * 10 + (G.aiming ? -3 : 0);
+  cr.style.setProperty('--sp', sp + 'px');
+  $('#hurt').style.opacity = G.hurt;
+  $('#lockhint').style.display = G.mode !== 'cmd' && !G.locked && G.started && !G.over && !G.paused ? 'block' : 'none';
+}
+
+/* ---------- overlay ---------- */
+const ov = $('#ov'), oc = ov.getContext('2d'), TP = new THREE.Vector3();
+export function resizeOverlay() { const r = Math.min(devicePixelRatio, 2); ov.width = innerWidth * r; ov.height = innerHeight * r; oc.setTransform(r, 0, 0, r, 0, 0); }
+export function project(x, y, z) { TP.set(x, y, z).project(camera); if (TP.z > 1) return null; return [(TP.x + 1) / 2 * innerWidth, (1 - TP.y) / 2 * innerHeight]; }
+function bar(x, y, w, frac, col) { oc.fillStyle = 'rgba(0,0,0,.55)'; oc.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); oc.fillStyle = col; oc.fillRect(x - w / 2, y, w * clamp(frac, 0, 1), 3); }
+export function drawOverlay() {
+  oc.clearRect(0, 0, innerWidth, innerHeight); if (!G.started) return;
+  oc.font = '600 12px "Chakra Petch",sans-serif'; oc.textAlign = 'center';
+  const cmd = G.mode === 'cmd';
+  if (cmd) {
+    for (const s of selectedSquads()) {
+      const L = s.leader, o = s.order; if (!L || !o) continue;
+      const t = o.type === 'attack' ? (o.tgt.isBuilding ? o.tgt : o.tgt.p) : o;
+      const a = project(L.p.x, L.p.y + 0.3, L.p.z), b = project(t.x, groundY(t.x, t.z) + 0.3, t.z); if (!a || !b) continue;
+      oc.setLineDash([6, 6]); oc.strokeStyle = o.type === 'move' ? 'rgba(141,255,176,.8)' : 'rgba(255,90,60,.85)'; oc.lineWidth = 1.5; oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.stroke(); oc.setLineDash([]);
+    }
+    const b = G.selB;
+    if (b && b.alive && b.team === 0 && b.rally && (b.B.trains || b.B.builds)) { const a = project(b.x, b.y + 1, b.z), r = project(b.rally.x, groundY(b.rally.x, b.rally.z) + 0.3, b.rally.z); if (a && r) { oc.setLineDash([4, 6]); oc.strokeStyle = 'rgba(255,207,90,.9)'; oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(r[0], r[1]); oc.stroke(); oc.setLineDash([]); oc.fillStyle = '#ffcf5a'; oc.beginPath(); oc.arc(r[0], r[1], 4, 0, TAU); oc.fill(); } }
+  }
+  for (const b of G.buildings) {
+    if (!b.alive || (b.team === 1 && !b.known)) continue;
+    const show = cmd ? (b.hp < b.maxhp * 0.999 || G.selB === b || b.built < 1 || b.queue.length) : (G.P && Math.hypot(b.x - G.P.p.x, b.z - G.P.p.z) < 90 && b.hp < b.maxhp);
+    if (!show) continue;
+    const s = project(b.x, b.y + b.B.h + 2.2, b.z); if (!s) continue;
+    const w = Math.max(30, b.r * 6);
+    bar(s[0], s[1], w, b.hp / b.maxhp, b.team ? TEAM[1].css : '#8dffb0');
+    if (b.built < 1) bar(s[0], s[1] + 6, w, b.built, '#ffcf5a');
+    else if (b.queue[0] && b.team === 0) bar(s[0], s[1] + 6, w, b.queue[0].t / b.queue[0].time, '#ffcf5a');
+  }
+  for (const u of G.units) {
+    if (!u.alive || !u.m.g.visible || u === G.P) continue;
+    const near = G.P ? Math.hypot(u.p.x - G.P.p.x, u.p.z - G.P.p.z) : 0;
+    const show = cmd ? (u.sq.sel || u.hp < u.maxhp || (u === u.sq.leader && u.team === 0)) : (near < 80 && (u.team === 0 || u.hp < u.maxhp));
+    if (!show) continue;
+    const top = u.kind === 'veh' ? 4 : 2.4, s = project(u.p.x, u.p.y + top, u.p.z); if (!s) continue;
+    if (!cmd && u.team === 0) { oc.fillStyle = G.P && u.sq === G.P.sq ? '#ffcf5a' : TEAM[0].css; oc.beginPath(); oc.moveTo(s[0], s[1] - 2); oc.lineTo(s[0] - 5, s[1] - 9); oc.lineTo(s[0] + 5, s[1] - 9); oc.fill(); if (u.hp >= u.maxhp) continue; }
+    bar(s[0], s[1], u.kind === 'veh' ? 34 : 22, u.hp / u.maxhp, u.team ? TEAM[1].css : u.sq.sel ? '#8dffb0' : TEAM[0].css);
+    if (u.type === 'harvester' && u.team === 0 && cmd) bar(s[0], s[1] + 5, 34, u.carry / ECON.harvesterLoad, '#f2c14e');
+    if (cmd && u.team === 0 && u === u.sq.leader && u.sq.type !== 'veh') { oc.fillStyle = '#fff'; oc.shadowColor = '#000'; oc.shadowBlur = 3; oc.fillText(u.sq.call, s[0], s[1] - 5); oc.shadowBlur = 0; }
+  }
+}
+
+/* ---------- minimap ---------- */
+const mm = $('#mm'), mc = mm.getContext('2d'), mbg = document.createElement('canvas'); mbg.width = mbg.height = 220;
+export const w2m = (x, z, s) => [(x + HALF) / SIZE * s, (HALF - z) / SIZE * s];
+export const m2w = (mx, my, s) => [mx / s * SIZE - HALF, HALF - my / s * SIZE];
+export function buildMinimapBg() {
+  const g = mbg.getContext('2d'), c = new THREE.Color();
+  for (let y = 0; y < 110; y++) for (let x = 0; x < 110; x++) {
+    const wx = (x + 0.5) / 110 * SIZE - HALF, wz = HALF - (y + 0.5) / 110 * SIZE, h = hgt(wx, wz); groundColor(wx, wz, h, c);
+    const k = 0.78 + clamp(h / 30, -0.2, 0.3); g.fillStyle = `rgb(${Math.min(255, c.r * 255 * k * 1.3) | 0},${Math.min(255, c.g * 255 * k * 1.3) | 0},${Math.min(255, c.b * 255 * k * 1.3) | 0})`; g.fillRect(x * 2, y * 2, 2, 2);
+  }
+  g.fillStyle = 'rgba(40,58,30,.9)'; for (const t of trees) { const [a, b] = w2m(t.x, t.z, 220); g.beginPath(); g.arc(a, b, 1.5 * t.s, 0, TAU); g.fill(); }
+}
+export function drawMini() {
+  const S = 400; mc.drawImage(mbg, 0, 0, S, S);
+  for (const f of ORE) { const [a, b] = w2m(f.x, f.z, S); mc.fillStyle = `rgba(242,193,78,${0.25 + 0.6 * f.amt / f.max})`; mc.beginPath(); mc.arc(a, b, f.r / SIZE * S, 0, TAU); mc.fill(); }
+  mc.lineWidth = 3;
+  for (const p of POINTS) { const [a, b] = w2m(p.x, p.z, S); mc.strokeStyle = p.own < 0 ? '#f2e6cc' : TEAM[p.own].css; mc.fillStyle = 'rgba(10,14,20,.5)'; mc.beginPath(); mc.arc(a, b, 10, 0, TAU); mc.fill(); mc.stroke(); mc.fillStyle = '#fff'; mc.font = '700 13px "Chakra Petch",sans-serif'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillText(p.n, a, b + 1); }
+  for (const b of G.buildings) { if (!b.alive || (b.team === 1 && !b.known)) continue; const [a, c] = w2m(b.x, b.z, S), r = Math.max(4, b.r / SIZE * S * 1.1); mc.fillStyle = TEAM[b.team].css; mc.globalAlpha = b.team === 1 && !b.seen ? 0.55 : 1; mc.fillRect(a - r, c - r, r * 2, r * 2); mc.globalAlpha = 1; if (G.selB === b) { mc.strokeStyle = '#8dffb0'; mc.strokeRect(a - r - 2, c - r - 2, r * 2 + 4, r * 2 + 4); } }
+  for (const u of G.units) { if (!u.alive || (u.team === 1 && !u.seen)) continue; const [a, b] = w2m(u.p.x, u.p.z, S); mc.fillStyle = u.team ? '#ff6a4c' : u.sq.sel ? '#8dffb0' : '#7fb0ff'; mc.beginPath(); mc.arc(a, b, u.kind === 'veh' ? 4.5 : 2.8, 0, TAU); mc.fill(); }
+  if (G.P && G.P.alive) { const [a, b] = w2m(G.P.p.x, G.P.p.z, S); mc.strokeStyle = '#ffcf5a'; mc.lineWidth = 2.5; mc.beginPath(); mc.arc(a, b, 7, 0, TAU); mc.stroke(); mc.beginPath(); mc.moveTo(a, b); mc.lineTo(a + Math.sin(G.yaw) * 16, b - Math.cos(G.yaw) * 16); mc.stroke(); }
+  else { const c = G.cmd, [a, b] = w2m(c.x, c.z, S), r = c.dist * 0.9 / SIZE * S; mc.save(); mc.translate(a, b); mc.rotate(-c.yaw); mc.strokeStyle = 'rgba(255,255,255,.75)'; mc.lineWidth = 2; mc.strokeRect(-r * 0.8, -r * 0.6, r * 1.6, r * 1.2); mc.restore(); }
+}

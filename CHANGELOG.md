@@ -2,6 +2,29 @@
 
 All notable changes to Spearpoint are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — 2026-12-03
+
+Spearpoint becomes a base-building RTS.
+
+### Added
+- **Economy:** harvesters, six mirrored ore fields that deplete and slowly regrow, refinery docks, and income from capture points (+2 credits/s each). Refineries can be built beside any ore field to expand.
+- **Base building:** headquarters, refinery, barracks, vehicle factory, armory, gun tower and cannon tower. Placement uses a ghost preview that checks build radius, slope, overlaps, ore and capture points. Structures are built over time with scaffolding.
+- **Upgrades:** every structure has three levels (health, production speed, ore value, tower damage and range, HQ build radius). Barracks level 2 unlocks AT teams, and factory level 2 unlocks battle tanks.
+- **Research** at the armory: infantry weapons, body armour, vehicle plating, ore processing.
+- **Production:** queues of up to 5 items with progress bars, cancel-to-refund, rally points, population cap of 100, and selling for a partial refund.
+- **Vehicles:** harvester, scout car (MG turret) and battle tank (cannon with splash), plus the AT team (rockets). Visible rocket and shell projectiles, explosions and smoke, and damaged vehicles and buildings smoke.
+- **Taking control of vehicles:** drive with W/S and A/D while the mouse aims the turret, in third person or the gunner's view. Harvesters can be driven by hand to mine and unload.
+- **Navigation:** A* on a 4 m grid with string pulling, repathing when stuck, and structures that block paths dynamically.
+- **Enemy commander AI:** build order with upgrades, harvester upkeep, saving up for key structures, research, raids on capture points, base defence, and attack waves that grow over time.
+- **HUD:** credits and income per minute, army list grouped by type, build menu, command card for structures and squads, production and construction bars, enemy-structure fog of war (known once spotted), ore on the minimap.
+- **Test options:** `?speed=N` and `?auto=1` (AI vs AI).
+- **Docs:** game design with full stat tables, architecture with Mermaid diagrams, roadmap, and 10 ADRs.
+
+### Changed
+- **Victory:** destroy the enemy HQ, barracks and factory. Tickets are gone.
+- **Code:** split into native ES modules under `src/` with no build step (ADR 0003). Three.js upgraded from r128 to 0.160, loaded through an import map.
+- **Map:** larger (440 m) with wider flattened bases.
+
 ## [0.1.0] — 2026-12-03
 
 First playable prototype.

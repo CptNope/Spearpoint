@@ -8,10 +8,13 @@ You are working on **Spearpoint**, a base-building real-time strategy game in th
 
 ## Read first
 
-- `docs/GAME_DESIGN.md`: pillars, economy, tech tree, every stat table
-- `docs/ARCHITECTURE.md`: module map, entity model, frame loop, navigation, test options
-- `docs/adr/`: why things are the way they are. Don't reverse an ADR without writing a new one that supersedes it.
-- `docs/ROADMAP.md`: what's next
+- `docs/README.md`: docs index and glossary
+- `docs/GAME_DESIGN.md`: pillars, economy, tech tree, every stat table (generated)
+- `docs/BALANCE.md`: DPS, time-to-kill, income, and the known balance problems
+- `docs/ARCHITECTURE.md`: module map, entity model, frame loop, navigation, and a "where to change what" cookbook
+- `docs/adr/`: why things are the way they are (18 ADRs). Don't reverse an ADR without writing a new one that supersedes it.
+- `docs/ROADMAP.md`: milestones with acceptance criteria, **known issues**, risks, targets
+- `docs/TESTING.md` and `CONTRIBUTING.md`: how to verify and ship
 
 ## Pillars
 
@@ -23,7 +26,7 @@ You are working on **Spearpoint**, a base-building real-time strategy game in th
 
 ## Rules for every change
 
-- **Tuning lives in `src/config.js`.** Logic reads the tables. If you change a number, update the matching table in `docs/GAME_DESIGN.md`.
+- **Tuning lives in `src/config.js`.** Logic reads the tables. After changing a number, run `node tools/gen-docs.mjs`; never hand-edit tables between `gen` markers.
 - **Never call across modules at import time.** Circular imports are safe only because everything runs from `main.js` after loading (ADR 0003).
 - **Every controllable unit is in a squad.** Vehicles are squads of one (ADR 0004).
 - No per-frame allocations in hot loops. Reuse vectors, and use instancing for scenery.
@@ -32,12 +35,12 @@ You are working on **Spearpoint**, a base-building real-time strategy game in th
 
 ## Definition of done
 
-1. The game loads over a static server with no console errors.
-2. Command view, third person and first person work for a soldier, a tank and a harvester.
-3. You can place a structure, train a squad, upgrade a structure and research an item.
-4. An AI-vs-AI match (`index.html?auto=1&speed=16`) reaches victory or defeat with no errors.
-5. CHANGELOG.md is updated and docs match the config.
+1. `python3 tests/smoke.py` passes (all 12 checks, no console errors).
+2. Gameplay or balance changes: `python3 tests/ai_vs_ai.py` passes, ideally 3 runs inside 10–25 minutes of game time.
+3. `node tools/gen-docs.mjs --check` passes.
+4. CHANGELOG `[Unreleased]` updated; CONTROLS/README for new input; roadmap statuses and known issues updated; an ADR for any new architectural choice.
 
-## Next milestone (v0.3 — Tactics)
+## Next work
 
-Suppression, cover around objectives, Shift-queued waypoints, squad stances, repair, control groups, AI flanking and retreat. Full list in `docs/ROADMAP.md`.
+1. **v0.2.x hardening:** the balance pass (AT team vs tank, scout car, AI research and pacing), then the small known-issue fixes. Acceptance criteria are in `docs/ROADMAP.md`.
+2. **v0.3 Tactics:** suppression, cover, Shift-queued waypoints, control groups, stances, repair, AI flanking, retreat and scouting.

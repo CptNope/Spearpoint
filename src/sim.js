@@ -207,6 +207,7 @@ function combat(u, dt) {
   if (isVeh) u.th += clamp(wrapA(want - u.th), -2.6 * dt, 2.6 * dt);
   else u.h += clamp(wrapA(want - u.h), -7 * dt, 7 * dt);
 }
+// hit-chance formula is mirrored in tools/gen-docs.mjs (hitChance) for the DPS tables, keep them in sync (ADR 0016/0018)
 export function fireAt(u, t, d) {
   const W = u.W;
   u.cool = W.rof * rand(0.95, 1.25) * (u.team ? 1.1 : 1);

@@ -21,6 +21,9 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/hud.js` | DOM HUD, overlay canvas, minimap, toasts |
 | `src/fx.js` | Tracers, projectile meshes, explosions, smoke, order pings, synthesised audio |
 | `src/main.js` | Boot, initial bases, main loop, end of match |
+| `tools/gen-docs.mjs` | Regenerates stat tables in the docs from `config.js` ([ADR 0018](adr/0018-generated-stat-tables.md)) |
+| `tests/` | Playwright smoke test, AI-vs-AI soak test, screenshot capture ([ADR 0017](adr/0017-testing-strategy.md)) |
+| `.github/workflows/docs.yml` | CI: checks the generated tables are current and the JavaScript parses |
 
 ## Module dependencies
 
@@ -106,7 +109,7 @@ sequenceDiagram
     RAF->>R: HUD panels at 5 Hz, crosshair + minimap every frame
 ```
 
-`dt` is capped at 50 ms. Pause stops the simulation but keeps rendering.
+`dt` is capped at 50 ms and the sim runs `?speed` times per frame ([ADR 0013](adr/0013-variable-timestep.md)). Pause stops the simulation but keeps rendering.
 
 ## How a unit decides what to do
 
@@ -146,6 +149,50 @@ Why a grid rather than a navmesh: [ADR 0006](adr/0006-grid-astar-navigation.md).
 - **AI shots** roll to hit from weapon accuracy, distance falloff, movement and target class. A miss still draws a tracer to a scattered point.
 - **Player shots** are ray casts from the crosshair against units (head, chest and legs spheres for infantry; one sphere per vehicle), buildings, terrain and obstacles.
 - **Projectile weapons** (rockets, shells) fly visibly and deal damage on arrival. Splash damage hits enemy units within the splash radius with linear falloff.
+- Why AI and player shots work differently: [ADR 0016](adr/0016-asymmetric-combat.md). The same hit-chance formula feeds the DPS tables in [BALANCE.md](BALANCE.md).
+
+## Where to change what
+
+| I want to… | Change | Then |
+|---|---|---|
+| Tune a number (damage, cost, speed, build time) | `src/config.js` only | `node tools/gen-docs.mjs`, then the AI-vs-AI soak test |
+| Add an infantry role | `INFANTRY` + `WEAPONS` in config, the role's gun in `makeInfantry` (`models.js`) | Add it to a squad `roster` |
+| Add a squad type | `SQUADS` in config, its key in the barracks' `trains` list | HUD and AI pick it up; to make the AI train it, update `aiTick` |
+| Add a vehicle | `VEHICLES` (+ weapon) in config, a branch in `makeVehicle`, the key in the factory's `builds` | Check the possession camera heights in `player.js` |
+| Add a structure | `BUILDINGS` + `BUILD_MENU` in config, a branch in `makeBuilding` | Behaviour goes in `buildingTick` (`sim.js`); the AI uses it once it's in `AI.buildOrder` |
+| Add research | `RESEARCH` in config, its effect where the stat is read (for example `dmgMult` in `entities.js`) | The HUD lists it automatically |
+| Change the AI build order | `AI.buildOrder` (`'up:x'` means upgrade) | Soak test |
+| Add a HUD panel | Markup in `index.html`, styles in `css/style.css`, render in `hudSlow()` or `hudFast()` | Use `pointerdown` delegation for buttons ([ADR 0012](adr/0012-dom-hud.md)) |
+| Record a decision | Copy `docs/adr/0000-template.md` | Add it to the ADR index and its diagram |
+
+## Rendering budget
+
+| Thing | Draw calls | Notes |
+|---|---|---|
+| Terrain | 1 | 110 × 110 segments, vertex colours, flat shading |
+| Trees, rocks, ore crystals | about 10 | `InstancedMesh` (3 tree parts, rocks, 6 ore fields) |
+| Each infantry soldier | about 7 visible | Not instanced, so this is the main cost at scale ([known issue #2](ROADMAP.md#known-issues-and-tech-debt)) |
+| Each vehicle | 8–14 | |
+| Each structure | 8–15 | Plus a scaffold outline while building |
+| Tracers | 1 | One `LineSegments` buffer, up to 400 tracers |
+| Explosions and smoke | pooled | Spheres reused from a pool |
+| Shadows | about 2× the casters | One 2048² shadow map following the camera. Its coverage widens with zoom (50–150 m). |
+
+## Tooling and tests
+
+```mermaid
+flowchart LR
+    CFG[src/config.js] -->|import| GEN[tools/gen-docs.mjs]
+    GEN -->|rewrites gen blocks| DOCS[docs/GAME_DESIGN.md<br/>docs/BALANCE.md]
+    GEN -->|--check| CI[GitHub Actions docs.yml]
+    SRC[src/*.js] -->|node --check| CI
+    H[tests/harness.py] --> SMOKE[tests/smoke.py]
+    H --> SOAK[tests/ai_vs_ai.py]
+    H --> SHOTS[tests/screenshots.py]
+    SHOTS --> IMG[docs/img/*.jpg]
+```
+
+The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They serve the repo through Playwright's request routing, so no web server is needed. Details are in [TESTING.md](TESTING.md).
 
 ## Developer and test options
 
@@ -154,4 +201,4 @@ Why a grid rather than a navmesh: [ADR 0006](adr/0006-grid-astar-navigation.md).
 | `?speed=N` | Runs the simulation N times per frame (1–16) |
 | `?auto=1` | The AI also plays blue, which gives a hands-off AI-vs-AI match for balance testing |
 
-`window.__spearpoint` exposes the state object, and `window.__spearpointDebug.project(x,y,z)` returns screen coordinates. The automated browser tests use both: a typical check is an AI-vs-AI match at `?auto=1&speed=16` that should reach victory or defeat with no console errors.
+`window.__spearpoint` exposes the state object, and `window.__spearpointDebug.project(x,y,z)` returns screen coordinates. The tests in `tests/` use both. See [TESTING.md](TESTING.md).

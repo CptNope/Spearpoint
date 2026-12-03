@@ -1,16 +1,66 @@
 # Architecture decision records
 
-| # | Decision | Status |
-|---|---|---|
-| 0001 | [Record architecture decisions](0001-record-architecture-decisions.md) | Accepted |
-| 0002 | [Three.js on a static site, loaded from a CDN](0002-three-js-static-site.md) | Accepted |
-| 0003 | [Native ES modules without a bundler](0003-es-modules-without-bundler.md) | Accepted |
-| 0004 | [Every unit belongs to a squad, and a vehicle is a squad of one](0004-squads-as-universal-control-group.md) | Accepted |
-| 0005 | [Harvester-and-refinery economy, with refineries allowed at any ore field](0005-harvester-economy.md) | Accepted |
-| 0006 | [A* on a 4 m grid with string pulling](0006-grid-astar-navigation.md) | Accepted |
-| 0007 | [Capture points become income, and victory means destroying the enemy base](0007-capture-points-as-income.md) | Accepted |
-| 0008 | [Possessed units become the acting leader; vehicles hand over their turret](0008-possession-model.md) | Accepted |
-| 0009 | [All tuning numbers live in config.js](0009-data-driven-tuning.md) | Accepted |
-| 0010 | [A scripted build-order AI, with AI-vs-AI used as the test harness](0010-ai-commander.md) | Accepted |
+Why Spearpoint is built the way it is. Read the relevant ADRs before changing a system, and write a new one (copy [the template](0000-template.md)) when you make a choice that's expensive to reverse.
 
-New decision? Copy the newest ADR, take the next number, and link it here. Never delete an ADR: mark it *Superseded by ADR xxxx* instead.
+| # | Decision | Area | Status |
+|---|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Process | Accepted |
+| [0002](0002-three-js-static-site.md) | Three.js on a static site, loaded from a CDN | Rendering | Accepted |
+| [0003](0003-es-modules-without-bundler.md) | Native ES modules without a bundler | Code structure | Accepted |
+| [0004](0004-squads-as-universal-control-group.md) | Every unit belongs to a squad, and a vehicle is a squad of one | Gameplay | Accepted |
+| [0005](0005-harvester-economy.md) | Harvester-and-refinery economy, with refineries allowed at any ore field | Gameplay | Accepted |
+| [0006](0006-grid-astar-navigation.md) | A* on a 4 m grid with string pulling | Simulation | Accepted |
+| [0007](0007-capture-points-as-income.md) | Capture points become income, and victory means destroying the enemy base | Gameplay | Accepted |
+| [0008](0008-possession-model.md) | Possessed units become the acting leader; vehicles hand over their turret | Gameplay | Accepted |
+| [0009](0009-data-driven-tuning.md) | All tuning numbers live in config.js | Code structure | Accepted, amended by ADR 0018 |
+| [0010](0010-ai-commander.md) | A scripted build-order AI, with AI-vs-AI used as the test harness | AI | Accepted |
+| [0011](0011-procedural-low-poly-art.md) | Procedural low-poly art, no asset pipeline | Rendering | Accepted |
+| [0012](0012-dom-hud.md) | HUD in the DOM, re-rendered at 5 Hz, with pointerdown delegation | UI | Accepted |
+| [0013](0013-variable-timestep.md) | Variable timestep capped at 50 ms, with a speed multiplier | Simulation | Accepted |
+| [0014](0014-fog-of-war.md) | Fog of war: units seen by proximity, structures remembered once spotted | Gameplay | Accepted |
+| [0015](0015-synthesised-audio.md) | Synthesised WebAudio instead of sound files | Audio | Accepted |
+| [0016](0016-asymmetric-combat.md) | Asymmetric combat: AI shots roll to hit, player shots are ray casts | Combat | Accepted |
+| [0017](0017-testing-strategy.md) | Testing with AI-vs-AI matches and scripted browser sessions | Quality | Accepted |
+| [0018](0018-generated-stat-tables.md) | Stat tables in the docs are generated from config.js | Docs | Accepted |
+
+## How the decisions connect
+
+```mermaid
+flowchart LR
+    A0001[0001 Record decisions]
+    subgraph Platform
+      A0002[0002 Three.js static site] --> A0003[0003 ES modules, no bundler]
+      A0002 --> A0011[0011 Procedural low-poly art]
+      A0003 --> A0012[0012 DOM HUD]
+      A0011 --> A0015[0015 Synthesised audio]
+    end
+    subgraph Game
+      A0004[0004 Squads everywhere] --> A0008[0008 Possession model]
+      A0005[0005 Harvester economy] --> A0007[0007 Points as income, base victory]
+      A0007 --> A0014[0014 Fog of war]
+      A0008 --> A0016[0016 Asymmetric combat]
+      A0006[0006 Grid A*]
+    end
+    subgraph Quality
+      A0009[0009 Tuning in config.js] -->|amended by| A0018[0018 Generated stat tables]
+      A0010[0010 Scripted AI] --> A0017[0017 AI-vs-AI testing]
+      A0013[0013 Variable timestep] --> A0017
+      A0018 --> A0017
+    end
+    A0004 --> A0006
+    A0016 --> A0009
+```
+
+## Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Proposed: open a PR with the ADR
+    Proposed --> Accepted: merged
+    Proposed --> Rejected: closed, but keep the file and explain why
+    Accepted --> Amended: a later ADR changes part of it
+    Accepted --> Superseded: a later ADR replaces it
+    Amended --> Superseded
+```
+
+Never delete or rewrite an accepted ADR's decision. Add a new ADR and update the old one's status line to point at it.

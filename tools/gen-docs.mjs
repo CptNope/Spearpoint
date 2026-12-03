@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+// Regenerates the stat tables in the docs from src/config.js, so docs never drift from the game.
+//   node tools/gen-docs.mjs          rewrite the tables in place
+//   node tools/gen-docs.mjs --check  exit 1 if any table is out of date (used by CI)
+// Tables live between <!-- gen:name --> and <!-- /gen:name --> markers.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, upgradeCostFor } from '../src/config.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const n = v => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const s = v => `${n(v)} s`;
+const pct = v => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
+const table = (head, rows, align) => {
+  const al = align || head.map(() => '---');
+  return [`| ${head.join(' | ')} |`, `|${al.map(a => (a === 'r' ? '---:' : a === 'c' ? ':---:' : '---')).join('|')}|`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n');
+};
+const WEAPON_USERS = {};
+for (const [k, I] of Object.entries(INFANTRY)) (WEAPON_USERS[I.weapon] ||= []).push(I.name);
+for (const V of Object.values(VEHICLES)) if (V.weapon) (WEAPON_USERS[V.weapon] ||= []).push(V.name);
+for (const B of Object.values(BUILDINGS)) if (B.weapon) (WEAPON_USERS[B.weapon] ||= []).push(B.name);
+const reqTxt = r => (r ? `${BUILDINGS[r.b].name} L${r.lvl}` : '—');
+
+/* ---------- combat maths (mirrors sim.js fireAt) ---------- */
+// average hit chance at a given range fraction against a stationary target of a class
+const hitChance = (W, cls, rangeFrac = 0.5) => Math.min(0.95, W.acc * (1 - 0.45 * rangeFrac) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1));
+// sustained damage per second including reloads
+function dps(W, cls, rangeFrac) {
+  const cyc = W.mag >= 900 || W.reload === 0 ? W.rof * 1.1 : (W.mag * W.rof * 1.1 + W.reload) / W.mag;
+  return (W.dmg * W.vs[cls] * hitChance(W, cls, rangeFrac)) / cyc;
+}
+const squadDps = (roster, cls) => roster.reduce((a, role) => a + dps(WEAPONS[INFANTRY[role].weapon], cls), 0);
+const squadHp = roster => roster.reduce((a, role, i) => a + INFANTRY[role].hp * (i === 0 ? 1.15 : 1), 0);
+const attackers = [
+  ['Rifle squad', SQUADS.rifle.cost, cls => squadDps(SQUADS.rifle.roster, cls)],
+  ['AT team', SQUADS.at.cost, cls => squadDps(SQUADS.at.roster, cls)],
+  ['Scout car', VEHICLES.scout.cost, cls => dps(WEAPONS.mg, cls)],
+  ['Battle tank', VEHICLES.tank.cost, cls => dps(WEAPONS.cannon, cls)],
+  ['Gun tower L1', BUILDINGS.gtower.cost, cls => dps(WEAPONS.towerMg, cls)],
+  ['Cannon tower L1', BUILDINGS.ctower.cost, cls => dps(WEAPONS.towerGun, cls)],
+];
+const targets = [
+  ['Rifle squad', 'inf', squadHp(SQUADS.rifle.roster)],
+  ['AT team', 'inf', squadHp(SQUADS.at.roster)],
+  ['Scout car', 'veh', VEHICLES.scout.hp],
+  ['Battle tank', 'veh', VEHICLES.tank.hp],
+  ['Harvester', 'veh', VEHICLES.harvester.hp],
+  ['Gun tower', 'bld', BUILDINGS.gtower.hp],
+  ['Barracks', 'bld', BUILDINGS.barracks.hp],
+  ['Headquarters', 'bld', BUILDINGS.hq.hp],
+];
+const ttk = sec => { const t = Math.round(sec); return t > 600 ? '—' : t >= 60 ? `${Math.floor(t / 60)}m ${String(t % 60).padStart(2, '0')}s` : `${t} s`; };
+
+/* ---------- economy maths (mirrors sim.js harvester) ---------- */
+function harvesterPerMin(dist) {
+  const v = VEHICLES.harvester.speed * 0.85;                // average speed incl. turning and accel
+  const cycle = ECON.harvesterLoad / ECON.harvestRate + 2 * dist / v + ECON.unloadTime + 2;
+  return ECON.harvesterLoad / cycle * 60;
+}
+
+/* ---------- blocks ---------- */
+const B = {};
+B.economy = table(['Setting', 'Value'], [
+  ['Starting credits', n(ECON.startCredits)],
+  ['Harvester load', `${n(ECON.harvesterLoad)} ore`],
+  ['Mining rate', `${n(ECON.harvestRate)} ore/s while parked in a field`],
+  ['Unload time', s(ECON.unloadTime)],
+  ['Ore per field', `${n(ECON.oreFieldAmount)}, regrowing ${n(ECON.oreRegen)}/s up to the cap`],
+  ['Ore fields', `${MAP.ore.length} (mirrored pairs)`],
+  ['Harvesters move on below', `${n(ECON.fieldLow)} ore`],
+  ['Capture point income', `+${n(ECON.pointIncome)} credits/s per point held (${MAP.points.length} points)`],
+  ['Capture speed', `${n(ECON.captureRate)} of the bar per second per soldier, up to 4 soldiers`],
+  ['Build radius', `${n(ECON.buildRadius)} m from a finished structure (refineries: any ore field)`],
+  ['Population cap', `${n(ECON.popCap)} (infantry 1 each, vehicles ${Object.values(VEHICLES).map(v => v.pop).join('/')})`],
+  ['Sell refund', `${Math.round(ECON.sellRefund * 100)}% of the money invested, scaled by health`],
+]);
+B.structures = table(['Structure', 'Cost', 'Build', 'Health', 'Radius', 'Height', 'Notes'],
+  Object.entries(BUILDINGS).map(([k, b]) => [b.name, b.buildable === false ? 'start only' : n(b.cost), b.buildable === false ? '—' : s(b.time), n(b.hp), n(b.r), n(b.h),
+    [b.freeUnit && `comes with a free ${b.freeUnit}`, b.trains && `trains ${b.trains.map(t => SQUADS[t].name).join(', ')}`, b.builds && `builds ${b.builds.map(t => VEHICLES[t].name).join(', ')}`, b.research && 'researches upgrades', b.weapon && `weapon: ${b.weapon}`].filter(Boolean).join('; ') || 'base anchor']),
+  ['---', 'r', 'r', 'r', 'r', 'r', '---']);
+B.upgrades = table(['Structure', 'L2 cost', 'L2 time', 'L3 cost', 'L3 time', 'Health L1/L2/L3', 'Other per level'],
+  Object.entries(BUILDINGS).map(([k, b]) => {
+    const a = upgradeCostFor(k, 1), c = upgradeCostFor(k, 2);
+    const other = [b.lvlRadius && `build radius +${b.lvlRadius.join('/+')} m`, b.lvlSpeed && `production ×${b.lvlSpeed.join('/×')}`, b.lvlIncome && `ore value ×${b.lvlIncome.join('/×')}`, b.lvlDmg && `damage ×${b.lvlDmg.join('/×')}`, b.lvlRange && `range ×${b.lvlRange.join('/×')}`].filter(Boolean).join('; ') || '—';
+    return [b.name, n(a.cost), s(a.time), n(c.cost), s(c.time), b.lvlHp.map(x => n(b.hp * x)).join(' / '), other];
+  }), ['---', 'r', 'r', 'r', 'r', 'r', '---']);
+B.unlocks = table(['Unlock', 'Requires'], [
+  ...Object.values(SQUADS).map(q => [q.name, reqTxt(q.req)]), ...Object.values(VEHICLES).map(v => [v.name, reqTxt(v.req)]),
+  ['Research', 'Armory'], ['Structures', 'any finished structure within the build radius'],
+]);
+B.research = table(['Research', 'Cost', 'Time', 'Effect'], Object.values(RESEARCH).map(r => [r.name, n(r.cost), s(r.time), r.desc]), ['---', 'r', 'r', '---']);
+B.squads = table(['Squad', 'Cost', 'Time', 'Soldiers', 'Total health', 'Requires'],
+  Object.values(SQUADS).map(q => [q.name, n(q.cost), s(q.time), q.roster.map((r, i) => (i === 0 ? 'Leader ' : '') + INFANTRY[r].name.toLowerCase()).join(', '), n(Math.round(squadHp(q.roster))), reqTxt(q.req)]),
+  ['---', 'r', 'r', '---', 'r', '---']);
+B.infantry = table(['Soldier', 'Health', 'Speed (m/s)', 'Weapon'], Object.values(INFANTRY).map(i => [i.name, n(i.hp), n(i.speed), i.weapon]), ['---', 'r', 'r', '---']);
+B.vehicles = table(['Vehicle', 'Cost', 'Time', 'Health', 'Speed (m/s)', 'Turn (rad/s)', 'Weapon', 'Pop', 'Requires'],
+  Object.values(VEHICLES).map(v => [v.name, n(v.cost), s(v.time), n(v.hp), n(v.speed), n(v.turn), v.weapon || '—', n(v.pop), reqTxt(v.req)]),
+  ['---', 'r', 'r', 'r', 'r', 'r', '---', 'r', '---']);
+B.weapons = table(['Weapon', 'Used by', 'Range', 'Damage', 'Interval', 'Accuracy', 'Mag / reload', 'vs inf', 'vs veh', 'vs bld', 'Projectile'],
+  Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan']),
+  ['---', '---', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', '---']);
+B.dps = table(['Attacker', 'Cost', 'DPS vs infantry', 'DPS vs vehicles', 'DPS vs buildings', 'Vehicle DPS per 1,000 credits'],
+  attackers.map(([name, cost, f]) => [name, n(cost), n(f('inf').toFixed(1)), n(f('veh').toFixed(1)), n(f('bld').toFixed(1)), n((f('veh') / cost * 1000).toFixed(1))]),
+  ['---', 'r', 'r', 'r', 'r', 'r']);
+B.ttk = table(['Attacker ↓ / target →', ...targets.map(t => t[0])],
+  attackers.map(([name, , f]) => [name, ...targets.map(([, cls, hp]) => ttk(hp / f(cls)))]),
+  ['---', ...targets.map(() => 'r')]);
+B.harvest = table(['One-way distance to the field', 'Credits per minute per harvester', 'Minutes to pay back a harvester'],
+  [20, 40, 80, 120, 180].map(d => { const r = harvesterPerMin(d); return [`${d} m`, n(Math.round(r)), n((VEHICLES.harvester.cost / r).toFixed(1))]; }),
+  ['---', 'r', 'r']);
+B.ai = table(['Setting', 'Value'], [
+  ['Thinks every', s(AI.thinkEvery)],
+  ['Build order', AI.buildOrder.map(x => (x.startsWith('up:') ? `upgrade ${BUILDINGS[x.slice(3)].name.toLowerCase()}` : BUILDINGS[x].name.toLowerCase())).join(' → ')],
+  ['Harvesters per refinery', n(AI.harvestersPerRefinery)],
+  ['First wave no earlier than', `${Math.floor(AI.firstWaveAt / 60)}:${String(AI.firstWaveAt % 60).padStart(2, '0')}`],
+  ['Wave size', `${AI.waveBase} groups, +${AI.waveGrowth} per wave, max ${AI.waveMax}`],
+  ['Infantry squad cap', `${AI.maxInfantrySquads} + waves sent`],
+  ['Defends against units within', `${AI.defendRadius} m of a structure`],
+]);
+
+/* ---------- write ---------- */
+const FILES = ['docs/GAME_DESIGN.md', 'docs/BALANCE.md'];
+const check = process.argv.includes('--check');
+let stale = 0, used = new Set();
+for (const f of FILES) {
+  const p = join(ROOT, f), src = readFileSync(p, 'utf8');
+  const out = src.replace(/(<!-- gen:([\w-]+) -->)[\s\S]*?(<!-- \/gen:\2 -->)/g, (m, open, name, close) => {
+    if (!B[name]) throw new Error(`${f}: unknown generated block "${name}"`);
+    used.add(name);
+    return `${open}\n${B[name]}\n${close}`;
+  });
+  if (out !== src) { stale++; if (check) console.error(`✗ ${f} is out of date: run node tools/gen-docs.mjs`); else { writeFileSync(p, out); console.log(`✓ updated ${f}`); } }
+  else console.log(`✓ ${f} up to date`);
+}
+const unused = Object.keys(B).filter(k => !used.has(k));
+if (unused.length) console.log('note: blocks not used in any doc:', unused.join(', '));
+if (check && stale) process.exit(1);

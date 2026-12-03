@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Area:** Gameplay
 
 ## Context
 
@@ -20,3 +21,8 @@ Remove tickets. A/B/C stay as contested points that give **+2 credits/s each** w
 ## Alternatives considered
 
 Destroy every structure: slow endings. Destroy only the HQ: one lucky rush ends the game.
+
+## Related
+
+- [ADR 0005](0005-harvester-economy.md)
+- [ADR 0014](0014-fog-of-war.md)

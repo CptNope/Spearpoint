@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Area:** Simulation
 
 ## Context
 
@@ -21,3 +22,7 @@ A 110 × 110 grid of 4 m cells, with obstacles marked by reference count (trees,
 ## Alternatives considered
 
 Navmesh (recast): best quality but a heavy dependency. Flow fields: great for big blobs, more work. Revisit when unit counts grow.
+
+## Related
+
+- [ADR 0004](0004-squads-as-universal-control-group.md)

@@ -2,15 +2,34 @@
 
 Spearpoint is a base-building RTS in the browser with one twist: at any moment you can drop into **any** soldier or vehicle you own and fight in first or third person. The squad you take over forms up on you and follows. Return to the map and the AI picks the unit back up.
 
+![Command view of the blue base mid-game](img/base.jpg)
+
+> **Numbers on this page are generated from `src/config.js`** by `node tools/gen-docs.mjs` ([ADR 0018](adr/0018-generated-stat-tables.md)). Edit the config and rerun the script; don't edit tables between `gen` markers by hand. For damage per second, time-to-kill and income maths, see [BALANCE.md](BALANCE.md).
+
+## Contents
+
+- [Pillars](#pillars)
+- [Core loop](#core-loop)
+- [Win and loss](#win-and-loss)
+- [The map](#the-map)
+- [Economy](#economy)
+- [Tech tree](#tech-tree)
+- [Structures](#structures)
+- [Units](#units)
+- [Weapons](#weapons)
+- [Taking control](#taking-control)
+- [Enemy commander](#enemy-commander)
+- [Design questions still open](#design-questions-still-open)
+
 ## Pillars
 
-| Pillar | What it means in practice |
-|---|---|
-| One battle, two scales | Command view and soldier view run the same simulation. Switching is a 0.75 s camera fly-to, never a loading screen. |
-| Any unit, not just heroes | Riflemen, AT soldiers, tanks, scout cars and harvesters can all be possessed. |
-| Classic RTS backbone | Harvest → build → train → upgrade → destroy the enemy base. Familiar to anyone who has played C&C or StarCraft. |
-| Readable at a glance | Low-poly shapes, cobalt vs signal red, gold for ore and command. Every number on screen means something. |
-| Runs anywhere | Static files on GitHub Pages, no install, no build step. |
+| Pillar | What it means in practice | How we check it |
+|---|---|---|
+| One battle, two scales | Command view and direct control run the same simulation. Switching is a 0.75 s camera fly-to. | Possession works from the map, the army list and the command card, mid-fight. |
+| Any unit, not just heroes | Riflemen, AT soldiers, tanks, scout cars and harvesters can all be possessed. | Each unit type has a control scheme and a HUD readout. |
+| Classic RTS backbone | Harvest → build → train → upgrade → destroy the enemy base. | An AI-vs-AI match reaches a finish without any player input. |
+| Readable at a glance | Low-poly shapes, cobalt vs signal red, gold for ore and command. | A screenshot tells you who's winning and where the fight is. |
+| Runs anywhere | Static files, no install, no build step. | Opening the GitHub Pages URL is the whole install. |
 
 ## Core loop
 
@@ -31,26 +50,56 @@ flowchart LR
     E --> W{Victory}
 ```
 
+A typical match runs **12–18 minutes**: in AI-vs-AI testing the first decisive base kill came at 15:20.
+
+| Phase | Time | Player goals |
+|---|---|---|
+| Opening | 0:00–2:00 | Send the starting rifle squad to a capture point. Build a factory or a second harvester. |
+| Build-up | 2:00–6:00 | Gun tower facing the centre, factory upgrade for tanks, expansion refinery, armory. |
+| First contact | ~3:20 onward | The AI's first wave (3 groups) hits your nearest structure. Hold with towers and squads. |
+| Mid game | 6:00–12:00 | Tanks and AT teams appear, research comes online, fights for the forward and flank fields. |
+| Closing | 12:00+ | Push waves of 5–8 groups into the enemy base. Kill the factory and barracks first, then the HQ. |
+
 ## Win and loss
 
-A side is **defeated when it has no headquarters, barracks or vehicle factory left**. Refineries, armories and towers don't keep you alive, so a base that's lost its production is finished even if a few towers remain. There are no tickets.
+A side is **defeated when it has no headquarters, barracks or vehicle factory left** (counting ones still under construction). Refineries, armories and towers don't keep you alive. There are no tickets ([ADR 0007](adr/0007-capture-points-as-income.md)).
+
+## The map
+
+![Overview of the map from above](img/map.jpg)
+
+One 440 m map, mirrored through the centre so both sides get the same terrain. Blue starts at the bottom (south) and red at the top.
+
+| Feature | Blue side | Centre | Red side |
+|---|---|---|---|
+| Base (flattened, about 40 m) | (0, −170) | — | (0, 170) |
+| Home ore field | (58, −148) | — | (−58, 148) |
+| Forward ore field | (−66, −62) | — | (66, 62) |
+| Flank ore field (exposed) | (160, −70) | — | (−160, 70) |
+| Capture points | A (−112, −12) | B (0, 0) | C (112, 12) |
+
+The terrain is a seeded procedural heightfield, so it's the same every match. Rock clusters ring each capture point, and tree clusters break up lines of sight in the mid-field.
 
 ## Economy
 
+<!-- gen:economy -->
 | Setting | Value |
 |---|---|
 | Starting credits | 2,000 |
 | Harvester load | 300 ore |
 | Mining rate | 42 ore/s while parked in a field |
-| Unload time | 1.2 s at a refinery dock |
+| Unload time | 1.2 s |
 | Ore per field | 10,000, regrowing 2/s up to the cap |
-| Fields | 6 (mirrored): two home, two forward, two exposed on the flanks |
-| Harvesters move on from a field below | 400 ore |
-| Capture point income | +2 credits/s per point held |
-| Population cap | 100 (infantry 1 each, vehicles 2–4) |
-| Sell refund | 50% of the money invested, scaled by remaining health |
+| Ore fields | 6 (mirrored pairs) |
+| Harvesters move on below | 400 ore |
+| Capture point income | +2 credits/s per point held (3 points) |
+| Capture speed | 0.05 of the bar per second per soldier, up to 4 soldiers |
+| Build radius | 42 m from a finished structure (refineries: any ore field) |
+| Population cap | 100 (infantry 1 each, vehicles 2/2/4) |
+| Sell refund | 50% of the money invested, scaled by health |
+<!-- /gen:economy -->
 
-**Build radius.** Structures must be within 42 m of a finished friendly structure (more with HQ upgrades). **Refineries are the exception:** they can be placed beside any ore field, which is how you expand.
+**Expansion.** Refineries are the one structure that can be placed beside any ore field, outside the build radius ([ADR 0005](adr/0005-harvester-economy.md)). A new refinery comes with a free harvester. Harvester income per trip length is in [BALANCE.md](BALANCE.md#harvester-income).
 
 ### Harvester behaviour
 
@@ -66,7 +115,7 @@ stateDiagram-v2
     note right of toRef: no refinery → wait in place
 ```
 
-A player who drives a harvester by hand can mine by stopping inside a field and unload by stopping on a refinery dock.
+Right-clicking an ore field with a harvester selected makes that field its preferred one. A player driving a harvester mines by stopping inside a field and unloads by stopping on a refinery dock.
 
 ## Tech tree
 
@@ -90,84 +139,140 @@ flowchart TD
     ARM --> R4[Ore processing]
 ```
 
+<!-- gen:unlocks -->
+| Unlock | Requires |
+|---|---|
+| Rifle squad | — |
+| AT team | Barracks L2 |
+| Harvester | — |
+| Scout car | — |
+| Battle tank | Vehicle factory L2 |
+| Research | Armory |
+| Structures | any finished structure within the build radius |
+<!-- /gen:unlocks -->
+
 ## Structures
 
-| Structure | Cost | Build time | Health | Footprint radius | Role |
-|---|---:|---:|---:|---:|---|
-| Headquarters | start only | — | 4,000 | 8 | Anchor of the base. Losing it counts towards defeat. |
-| Refinery | 1,400 | 20 s | 2,000 | 7 | Harvester dock. Comes with a free harvester. Can be built at any ore field. |
-| Barracks | 500 | 15 s | 1,800 | 6.5 | Trains infantry squads. |
-| Vehicle factory | 1,200 | 25 s | 2,600 | 8 | Builds harvesters, scout cars and tanks. |
-| Armory | 800 | 20 s | 1,500 | 5.5 | Researches global upgrades. |
-| Gun tower | 450 | 10 s | 900 | 2.4 | Anti-infantry machine gun. |
-| Cannon tower | 750 | 14 s | 1,300 | 2.8 | Anti-armour cannon with splash. |
+![Vehicle factory selected, with its command card](img/build.jpg)
 
-### Structure upgrades (levels 1 → 3)
+<!-- gen:structures -->
+| Structure | Cost | Build | Health | Radius | Height | Notes |
+|---|---:|---:|---:|---:|---:|---|
+| Headquarters | start only | — | 4,000 | 8 | 9 | base anchor |
+| Refinery | 1,400 | 20 s | 2,000 | 7 | 7 | comes with a free harvester |
+| Barracks | 500 | 15 s | 1,800 | 6.5 | 5 | trains Rifle squad, AT team |
+| Vehicle factory | 1,200 | 25 s | 2,600 | 8 | 7 | builds Harvester, Scout car, Battle tank |
+| Armory | 800 | 20 s | 1,500 | 5.5 | 6 | researches upgrades |
+| Gun tower | 450 | 10 s | 900 | 2.4 | 6 | weapon: towerMg |
+| Cannon tower | 750 | 14 s | 1,300 | 2.8 | 6.5 | weapon: towerGun |
+<!-- /gen:structures -->
 
-Every structure can be upgraded twice. An upgrade uses the structure's queue, so a barracks that is upgrading isn't training.
+### Upgrades (levels 1 → 3)
 
-| Structure | L2 cost / time | L3 cost / time | Each level gives |
-|---|---|---|---|
-| Headquarters | 1,200 / 25 s | 2,000 / 35 s | +35% health, +10 m build radius |
-| Refinery | 700 / 22 s | 1,400 / 28 s | +30% health, +15% ore value |
-| Barracks | 250 / 18 s | 500 / 23 s | +30% health, +25% training speed; L2 unlocks the AT team |
-| Vehicle factory | 600 / 26 s | 1,200 / 34 s | +30% health, +25% build speed; L2 unlocks the battle tank |
-| Armory | 400 / 22 s | 800 / 28 s | +30% health |
-| Gun tower | 250 / 14 s | 450 / 17 s | +40% damage, +12% range, +50% health |
-| Cannon tower | 400 / 17 s | 750 / 21 s | +40% damage, +12% range, +50% health |
+Every structure can be upgraded twice. An upgrade uses the structure's queue, so a barracks that's upgrading isn't training. Upgrades restore 25% of health on completion.
+
+<!-- gen:upgrades -->
+| Structure | L2 cost | L2 time | L3 cost | L3 time | Health L1/L2/L3 | Other per level |
+|---|---:|---:|---:|---:|---:|---|
+| Headquarters | 1,200 | 25 s | 2,000 | 35 s | 4,000 / 5,400 / 6,800 | build radius +0/+10/+20 m |
+| Refinery | 700 | 22 s | 1,400 | 28 s | 2,000 / 2,600 / 3,200 | ore value ×1/×1.15/×1.3 |
+| Barracks | 250 | 18 s | 500 | 23 s | 1,800 / 2,340 / 2,880 | production ×1/×1.25/×1.5 |
+| Vehicle factory | 600 | 26 s | 1,200 | 34 s | 2,600 / 3,380 / 4,160 | production ×1/×1.25/×1.5 |
+| Armory | 400 | 22 s | 800 | 28 s | 1,500 / 1,950 / 2,400 | — |
+| Gun tower | 250 | 14 s | 450 | 17 s | 900 / 1,350 / 1,800 | damage ×1/×1.4/×1.9; range ×1/×1.12/×1.25 |
+| Cannon tower | 400 | 17 s | 750 | 21 s | 1,300 / 1,950 / 2,600 | damage ×1/×1.4/×1.9; range ×1/×1.12/×1.25 |
+<!-- /gen:upgrades -->
 
 ### Research (Armory)
 
+Research is global and permanent for the match. Health research also raises the health of units already on the field.
+
+<!-- gen:research -->
 | Research | Cost | Time | Effect |
 |---|---:|---:|---|
 | Infantry weapons | 700 | 30 s | +20% infantry damage |
-| Body armour | 700 | 30 s | +20% infantry health (existing soldiers too) |
-| Vehicle plating | 900 | 35 s | +25% vehicle health (existing vehicles too) |
-| Ore processing | 900 | 35 s | +25% credits per harvester load |
+| Body armour | 700 | 30 s | +20% infantry health |
+| Vehicle plating | 900 | 35 s | +25% vehicle health |
+| Ore processing | 900 | 35 s | +25% harvest value |
+<!-- /gen:research -->
+
+### Placement rules
+
+A structure can be placed when all of these hold. The ghost turns red and the command card names the first rule that fails.
+
+1. At least 12 m inside the playable area (the map's outer 24 m is raised border).
+2. Within the build radius of a **finished** friendly structure. Refineries can instead go beside any ore field.
+3. Not overlapping another structure (2.5 m gap), an ore field, a capture point or any unit.
+4. The ground varies by less than 3.2 m across the footprint.
+5. You can afford it. Credits are charged at placement, and construction then takes the listed build time.
 
 ## Units
 
 ### Squads (Barracks)
 
-| Squad | Cost | Time | Soldiers | Requires |
-|---|---:|---:|---|---|
-| Rifle squad | 350 | 14 s | Leader rifle, 3 riflemen, gunner, marksman | — |
-| AT team | 450 | 16 s | Leader rifle, 3 AT soldiers | Barracks L2 |
+<!-- gen:squads -->
+| Squad | Cost | Time | Soldiers | Total health | Requires |
+|---|---:|---:|---|---:|---|
+| Rifle squad | 350 | 14 s | Leader rifleman, rifleman, rifleman, gunner, marksman, rifleman | 630 | — |
+| AT team | 450 | 16 s | Leader rifleman, at soldier, at soldier, at soldier | 430 | Barracks L2 |
+<!-- /gen:squads -->
+
+<!-- gen:infantry -->
+| Soldier | Health | Speed (m/s) | Weapon |
+|---|---:|---:|---|
+| Rifleman | 100 | 3.8 | rifle |
+| Gunner | 125 | 3.3 | gunner |
+| Marksman | 90 | 3.6 | marksman |
+| AT soldier | 105 | 3.4 | rocket |
+<!-- /gen:infantry -->
+
+Squads move in a wedge around their leader. If the leader dies, the soldier with the lowest slot number takes over.
 
 ### Vehicles (Factory)
 
-| Vehicle | Cost | Time | Health | Speed | Weapon | Pop | Requires |
-|---|---:|---:|---:|---:|---|---:|---|
-| Harvester | 800 | 18 s | 900 | 5.5 | — | 2 | — |
-| Scout car | 450 | 12 s | 380 | 10 | Machine gun | 2 | — |
-| Battle tank | 1,000 | 24 s | 1,400 | 5.2 | 120 mm cannon | 4 | Factory L2 |
+<!-- gen:vehicles -->
+| Vehicle | Cost | Time | Health | Speed (m/s) | Turn (rad/s) | Weapon | Pop | Requires |
+|---|---:|---:|---:|---:|---:|---|---:|---|
+| Harvester | 800 | 18 s | 900 | 5.5 | 1.8 | — | 2 | — |
+| Scout car | 450 | 12 s | 380 | 10 | 2.8 | mg | 2 | — |
+| Battle tank | 1,000 | 24 s | 1,400 | 5.2 | 1.5 | cannon | 4 | Vehicle factory L2 |
+<!-- /gen:vehicles -->
 
-### Weapons
+Vehicles are squads of one ([ADR 0004](adr/0004-squads-as-universal-control-group.md)). When you drive them, tanks turn on the spot and wheeled vehicles only steer while moving. Below 35% health a vehicle smokes, and destroyed vehicles leave burnt wrecks for a few seconds.
 
-Damage is multiplied by the target class: infantry, vehicle or building.
+## Weapons
 
-| Weapon | Used by | Range | Damage | Fire interval | vs inf | vs veh | vs bld | Notes |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| Rifle | Rifleman | 44 | 14 | 0.32 s | 1 | 0.12 | 0.08 | 30-round mag |
-| LMG | Gunner | 40 | 8 | 0.10 s | 1 | 0.15 | 0.10 | 90-round belt |
-| Marksman rifle | Marksman | 72 | 48 | 1.35 s | 1 | 0.08 | 0.05 | Scoped zoom |
-| Rocket | AT soldier | 52 | 110 | 3.4 s | 0.45 | 1.6 | 1.3 | Projectile, 2.5 m splash |
-| Machine gun | Scout car | 44 | 9 | 0.11 s | 1 | 0.25 | 0.15 | Turret |
-| Cannon | Battle tank | 58 | 165 | 3.0 s | 0.7 | 1 | 1 | Projectile, 3.2 m splash |
-| Tower MG | Gun tower | 50 | 12 | 0.14 s | 1 | 0.25 | 0.1 | Scales with level |
-| Tower cannon | Cannon tower | 62 | 150 | 3.2 s | 0.6 | 1.1 | 0.9 | Scales with level |
+Damage is multiplied by the target class (infantry, vehicle or building). AI hit chance is accuracy × (1 − 0.45 × distance/range), × 0.7 while moving, × 1.25 against vehicles and × 1.8 against buildings, capped at 95% ([ADR 0016](adr/0016-asymmetric-combat.md)).
 
-Head shots by the player deal 2.2×. A possessed soldier takes 30% less damage, and AI shooters are 45% less accurate against them, so dropping in feels heroic but not invincible.
+<!-- gen:weapons -->
+| Weapon | Used by | Range | Damage | Interval | Accuracy | Mag / reload | vs inf | vs veh | vs bld | Projectile |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| rifle | Rifleman | 44 m | 14 | 0.32 s | 50% | 30 / 1.9 s | 1 | 0.12 | 0.08 | hitscan |
+| gunner | Gunner | 40 m | 8 | 0.1 s | 30% | 90 / 3.4 s | 1 | 0.15 | 0.1 | hitscan |
+| marksman | Marksman | 72 m | 48 | 1.35 s | 72% | 8 / 2.6 s | 1 | 0.08 | 0.05 | hitscan |
+| rocket | AT soldier | 52 m | 110 | 3.4 s | 62% | 1 / — | 0.45 | 1.6 | 1.3 | rocket, 42 m/s, 2.5 m splash |
+| mg | Scout car | 44 m | 9 | 0.11 s | 42% | 120 / 3 s | 1 | 0.25 | 0.15 | hitscan |
+| cannon | Battle tank | 58 m | 165 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash |
+| towerMg | Gun tower | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan |
+| towerGun | Cannon tower | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 1.1 | 0.9 | shell, 90 m/s, 3 m splash |
+<!-- /gen:weapons -->
 
-## Taking control (possession)
+**Counters at a glance:** rifles shred infantry but barely scratch armour; rockets and cannons are what kill vehicles and structures; towers make a base expensive to attack without tanks. The numbers behind this are in [BALANCE.md](BALANCE.md).
 
-| You take control of | Controls | Squad behaviour |
+## Taking control
+
+<table>
+<tr><td><img src="img/third-person.jpg" alt="Third-person view leading a rifle squad"></td><td><img src="img/tank.jpg" alt="Driving a battle tank in third person"></td></tr>
+<tr><td align="center">Leading a squad in third person</td><td align="center">Driving a tank</td></tr>
+</table>
+
+| You control | Controls | Squad behaviour |
 |---|---|---|
-| Any soldier | WASD, sprint, aim, fire, reload | If the squad is following, you become its leader and it forms a wedge on you. T sends it to the crosshair, G toggles follow or hold. |
-| Tank or scout car | W/S throttle, A/D steer, mouse aims the turret | Single vehicle; fires where you aim once the turret lines up. |
-| Harvester | Drive it | Mines when stopped in ore, unloads when stopped on a dock. Resumes automatic harvesting when you leave it. |
+| Any soldier | WASD, Shift sprint, aim, fire, R reload, right mouse to aim down sights | If the squad is following, you become its leader and it forms a wedge on you. **T** sends it to the crosshair, **G** toggles follow or hold, **Q/E** jump to another squadmate. |
+| Tank or scout car | W/S throttle, A/D steer, mouse aims the turret | Fires where you aim once the turret lines up. The tank's first-person view is the gunner's sight. |
+| Harvester | Drive it | Mines when stopped in ore and unloads when stopped on a dock. Automatic harvesting resumes when you leave. |
 
-When the unit you control dies, control passes to the next soldier in the squad, and back to the command view if none are left.
+A possessed unit takes 30% less damage, and AI shooters are 45% less accurate against it ([ADR 0008](adr/0008-possession-model.md)). When it dies, control passes to the next soldier in the squad, or back to the command view if none are left.
 
 ## Enemy commander
 
@@ -182,9 +287,31 @@ stateDiagram-v2
     Stage --> Raid: fewer than 2 squads contesting points
     Stage --> Wave: time ≥ next wave and staged squads ≥ wave size
     Wave --> Wave: target destroyed → next nearest structure
-    Stage --> Defend: player units within 55 m of a structure
+    Stage --> Defend: player units near a structure
     Raid --> Defend
     Defend --> Stage: threat gone
 ```
 
-The build order lives in `AI.buildOrder` in `src/config.js`: factory → gun tower → factory upgrade → second refinery → armory → barracks upgrade → cannon tower and so on. The first wave comes no earlier than 3:20 with 3 groups, and each later wave adds one group, up to 8.
+<!-- gen:ai -->
+| Setting | Value |
+|---|---|
+| Thinks every | 2 s |
+| Build order | vehicle factory → gun tower → upgrade vehicle factory → refinery → armory → upgrade barracks → cannon tower → gun tower → upgrade refinery → barracks → cannon tower → upgrade headquarters → gun tower → upgrade gun tower → upgrade cannon tower |
+| Harvesters per refinery | 2 |
+| First wave no earlier than | 3:20 |
+| Wave size | 3 groups, +1 per wave, max 8 |
+| Infantry squad cap | 7 + waves sent |
+| Defends against units within | 55 m of a structure |
+<!-- /gen:ai -->
+
+The commander **saves up** for the next build-order item and only trains infantry with money beyond that reserve (or when it has fewer than 2 squads). Waves target the nearest player structure, with towers weighted 30% further away so it prefers soft targets, and keep moving to the next structure until the wave dies. The same AI can play blue with `?auto=1` ([ADR 0010](adr/0010-ai-commander.md)).
+
+## Design questions still open
+
+| Question | Current answer | Revisit when |
+|---|---|---|
+| Should vehicles capture points? | No, only infantry, so squads stay relevant late. | If tank-heavy play feels stuck. |
+| Is the possession damage bonus too strong? | 30% less damage and 45% lower AI accuracy. | After playtests: watch for "solo tank wins". |
+| One resource or two? | One (ore). Power arrives in v0.4 as a second limit. | v0.4 power grid. |
+| Can you rebuild an HQ? | No, losing it is permanent, but you survive while a barracks or factory stands. | If comebacks feel impossible. |
+| Difficulty levels | One. The AI gets no cheats. | v0.6 skirmish setup. |

@@ -1,0 +1,22 @@
+name: docs and syntax
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JavaScript modules parse
+        run: |
+          for f in src/*.js tools/*.mjs; do
+            cp "$f" "$RUNNER_TEMP/check.mjs"
+            node --check "$RUNNER_TEMP/check.mjs" || { echo "::error file=$f::syntax error"; exit 1; }
+          done
+      - name: Generated stat tables are current
+        run: node tools/gen-docs.mjs --check

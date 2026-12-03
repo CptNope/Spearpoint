@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Area:** Gameplay
 
 ## Context
 
@@ -20,3 +21,8 @@ Possessing a soldier makes them the **acting leader** (slots are swapped with th
 ## Alternatives considered
 
 Possessing doesn't change leadership: the squad wanders off without you. A separate "hero" unit: against the brief of controlling any unit.
+
+## Related
+
+- [ADR 0004](0004-squads-as-universal-control-group.md)
+- [ADR 0016](0016-asymmetric-combat.md)

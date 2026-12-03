@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Area:** Rendering
 
 ## Context
 
@@ -21,3 +22,8 @@ Use **Three.js 0.160** loaded from jsDelivr through an `<script type="importmap"
 ## Alternatives considered
 
 Babylon.js: heavier, and its tooling assumes a bundler. PlayCanvas: editor-centric. Unity WebGL: huge downloads and no GitHub Pages simplicity.
+
+## Related
+
+- [ADR 0003](0003-es-modules-without-bundler.md)
+- [ADR 0011](0011-procedural-low-poly-art.md)

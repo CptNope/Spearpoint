@@ -2,6 +2,33 @@
 
 All notable changes to Spearpoint are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Planned for the next balance pass
+- AT team vs battle tank, scout car harassment, AI research and match pacing (see `docs/BALANCE.md` and the roadmap).
+
+## [0.2.1] — 2026-12-03
+
+Documentation and tooling overhaul.
+
+### Added
+- `tools/gen-docs.mjs`: generates every stat table in the docs from `src/config.js`, with `--check` for CI (ADR 0018).
+- `docs/BALANCE.md`: generated DPS, time-to-kill and harvester income tables, known balance problems with options, and the balance log.
+- `docs/CONTROLS.md`, `docs/TESTING.md`, `docs/README.md` (docs index and glossary), `CONTRIBUTING.md`.
+- 8 new ADRs (0011–0018): procedural art, DOM HUD, variable timestep, fog of war, synthesised audio, asymmetric combat, testing strategy, generated stat tables. Plus an ADR template, Area and Related fields on every ADR, and a relationship diagram and lifecycle in the ADR index.
+- Roadmap rebuilt: now/next/later, a v0.2.x hardening milestone, acceptance criteria and sizes, a dependency graph, 16 known issues, risks and performance targets.
+- `tests/`: Playwright harness (serves from disk, no server needed), `smoke.py` (12 checks), `ai_vs_ai.py` soak test, `screenshots.py`.
+- `.github/workflows/docs.yml`: CI checks module syntax and that the generated tables are current.
+- Screenshots in `docs/img/`, used in the README and design docs.
+
+### Changed
+- `GAME_DESIGN.md`: match phases, map coordinates, placement rules, open design questions, and generated tables.
+- `ARCHITECTURE.md`: a "where to change what" cookbook, the rendering budget, and the tooling and test flow.
+- The upgrade cost formula moved into `config.js` (`upgradeCostFor`) so the game and the docs share it.
+
+### Fixed
+- The red damage tint stayed on screen after returning to command view.
+
 ## [0.2.0] — 2026-12-03
 
 Spearpoint becomes a base-building RTS.

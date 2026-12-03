@@ -2,9 +2,22 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/>
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.2.1 · keyboard and mouse · no build step
 
-> Version 0.2 · keyboard and mouse · no build step, so serve the folder with any static server
+![The blue base mid-game: refineries, factory, armory, towers, harvesters at work](docs/img/base.jpg)
+
+<table>
+<tr>
+<td><img src="docs/img/battle.jpg" alt="Rifle squads trading fire near capture point A"></td>
+<td><img src="docs/img/tank.jpg" alt="Driving a battle tank in third person"></td>
+</tr>
+<tr><td align="center">Command a firefight from above…</td><td align="center">…or take the wheel of any tank</td></tr>
+<tr>
+<td><img src="docs/img/third-person.jpg" alt="Leading a rifle squad in third person"></td>
+<td><img src="docs/img/build.jpg" alt="The vehicle factory's command card with production and upgrades"></td>
+</tr>
+<tr><td align="center">Lead a squad from the front</td><td align="center">Build, train and upgrade</td></tr>
+</table>
 
 ## What's in the game
 
@@ -15,8 +28,20 @@ A base-building real-time strategy game in the browser, built with Three.js. Har
 | **Upgrades** | Every structure has three levels. Upgrades unlock AT teams and battle tanks, speed up production, and harden defences. The armory researches four army-wide upgrades. |
 | **Units** | Rifle squads (rifles, gunner, marksman), AT teams (rockets), harvesters, scout cars, battle tanks |
 | **Take control** | Double-click anything you own. Soldiers: WASD, aim and fire. Vehicles: drive and aim the turret. Your squad follows you, T sends it to your crosshair, and G makes it hold. |
-| **Enemy commander** | Follows a build order, expands, upgrades, researches, raids capture points, defends its base and sends growing attack waves. |
+| **Enemy commander** | Follows a build order, expands, upgrades, raids capture points, defends its base and sends growing attack waves. |
 | **Win** | Destroy the enemy's HQ, barracks and vehicle factory. |
+
+## Quick controls
+
+| Command view | Taking control |
+|---|---|
+| **Build menu** → click to place · **Shift**+click places another | **Double-click** a unit, or **F** |
+| **Left-click / drag** to select · **Right-click** to move, attack, harvest or set a rally point | Soldiers: **WASD** · **Shift** sprint · **click** fire · **right-click** aim · **R** reload |
+| **Ctrl + right-click** to attack-move · **H** to halt | Vehicles: **W/S** drive · **A/D** steer · mouse aims the turret |
+| **WASD** to pan · **Q/E** to rotate · wheel to zoom · **Home** for the HQ | **V** view · **T** send squad · **G** follow or hold · **Q/E** switch soldier |
+| **1–9** groups · **Space** centre · **P** pause · **M** mute | **Tab** back to command view |
+
+The full list is in [docs/CONTROLS.md](docs/CONTROLS.md).
 
 ## How a match flows
 
@@ -35,27 +60,19 @@ flowchart LR
     A -->|destroy HQ, barracks, factory| W{Victory}
 ```
 
-## Controls
-
-| Command view | Taking control |
-|---|---|
-| **Build menu** (right) → click to place · Shift+click to place another · Esc to cancel | **Double-click** a soldier or vehicle, press **F**, or click a unit in the command card |
-| **Left-click** to select a unit or structure · drag to box-select · Shift to add | Soldiers: **WASD** · **Shift** sprint · mouse aim · **click** fire · **right-click** aim · **R** reload |
-| **Right-click** to move, attack an enemy unit or structure, send harvesters to an ore field, or set a rally point (with a structure selected) | Vehicles: **W/S** drive · **A/D** steer · mouse aims the turret · **click** fire |
-| **Ctrl + right-click** to attack-move · **H** to halt | **V** first or third person · wheel sets the camera distance |
-| **WASD** or middle-drag to pan · **Q/E** to rotate · wheel to zoom · **Home** jumps to the HQ | **T** send your squad to the crosshair · **G** squad follows or holds · **Q/E** switch squadmate |
-| **1–9** select a group (tap twice to centre) · **Space** centres on the selection | **Tab** back to command view |
-| Minimap: click to look, right-click to order | **P** pause · **M** mute |
-
 ## Documentation
 
 | Doc | What's in it |
 |---|---|
-| [Game design](docs/GAME_DESIGN.md) | Pillars, economy, tech tree, stat tables for every structure, unit, weapon, upgrade and research item, plus the AI's behaviour |
-| [Architecture](docs/ARCHITECTURE.md) | Module map, entity model, frame loop, unit decision flow, navigation, test options |
-| [Roadmap](docs/ROADMAP.md) | Milestones v0.3 to v1.0 |
-| [Decision records](docs/adr/README.md) | Why it's built the way it is (10 ADRs) |
-| [Design prompt](PROMPT.md) | The brief to paste into future build sessions |
+| [Game design](docs/GAME_DESIGN.md) | Pillars, match phases, map, economy, tech tree, placement rules, and generated stat tables for every structure, unit, weapon, upgrade and research item |
+| [Balance](docs/BALANCE.md) | Generated DPS, time-to-kill and harvester income tables, known balance problems with options, and the balance log |
+| [Controls](docs/CONTROLS.md) | Every input in every mode |
+| [Architecture](docs/ARCHITECTURE.md) | Module map, entity model, frame loop, unit decision flow, navigation, rendering budget, a "where to change what" cookbook |
+| [Decision records](docs/adr/README.md) | 18 ADRs with a relationship diagram and a template |
+| [Roadmap](docs/ROADMAP.md) | Now/next/later, milestones with acceptance criteria, dependencies, **known issues**, risks, targets |
+| [Testing](docs/TESTING.md) | Smoke test, AI-vs-AI soak test, release checklist |
+| [Contributing](CONTRIBUTING.md) | Workflow and definition of done |
+| [Design prompt](PROMPT.md) | The brief for AI-assisted build sessions |
 | [Changelog](CHANGELOG.md) | Every release |
 
 ## Architecture at a glance
@@ -68,39 +85,34 @@ flowchart TD
     sim & entities & player --> world[world.js<br/>terrain · nav grid · rays]
     sim & player & entities --> fx[fx.js]
     config[(config.js<br/>all tuning)] -.-> sim & ai & entities & hud
+    config -.->|generates tables| docs[docs/*.md]
     state[(state.js<br/>shared G)] -.-> sim & ai & input & player & hud
 ```
 
 ```text
-index.html        HUD markup, import map, start/end screens
-css/style.css     HUD styling
-src/config.js     every tuning number (units, buildings, weapons, economy, AI)
-src/engine.js     renderer, scene, camera, lights, helpers
-src/world.js      terrain, ore, capture points, obstacles, A* grid, ray queries
-src/state.js      shared state
-src/models.js     low-poly meshes
-src/entities.js   spawning, damage, placement rules, levels
-src/sim.js        movement, harvesting, combat, projectiles, production
-src/ai.js         enemy commander
-src/player.js     possession and camera
-src/input.js      mouse, keyboard, selection, orders, placement
-src/hud.js        HUD, overlay, minimap
-src/fx.js         tracers, explosions, smoke, audio
-src/main.js       boot and main loop
-docs/             design, architecture, roadmap, ADRs
+index.html               HUD markup, import map, start/end screens
+css/style.css            HUD styling
+src/                     game code as native ES modules (no bundler)
+  config.js              every tuning number: units, buildings, weapons, economy, AI
+  engine.js world.js     renderer and lights · terrain, ore, nav grid, rays
+  state.js entities.js   shared state · spawning, damage, placement, levels
+  sim.js ai.js           simulation tick · enemy commander
+  player.js input.js     possession and camera · mouse, keyboard, orders
+  hud.js fx.js models.js HUD and minimap · effects and audio · low-poly meshes
+tools/gen-docs.mjs       regenerates stat tables in docs from config.js
+tests/                   Playwright smoke test, AI-vs-AI soak test, screenshots
+docs/                    design, balance, controls, architecture, ADRs, roadmap, testing
 ```
 
 ## Run locally
 
-ES modules don't load from `file://`, so serve the folder:
-
 ```bash
-npx serve .            # or: python3 -m http.server
+npx serve .            # or: python3 -m http.server 8000
 ```
 
-Then open <http://localhost:3000> (or port 8000 for Python). To deploy, enable GitHub Pages on `main` with the root folder.
+ES modules don't load from `file://`, so use a server. Add `?speed=8` to fast-forward, or `?auto=1` to watch AI vs AI. GitHub Pages serves `main` from the repository root.
 
-**Test options:** `?speed=8` runs the simulation 8× faster. `?auto=1` lets the AI play blue as well, which gives a hands-off AI-vs-AI match that's useful for balance checks.
+**Tests:** `pip install playwright && python3 -m playwright install chromium`, then `python3 tests/smoke.py` and `python3 tests/ai_vs_ai.py`. **Docs:** `node tools/gen-docs.mjs` after any change to `src/config.js`.
 
 ## License
 

@@ -1,105 +1,106 @@
 # Spearpoint
 
-A browser real-time tactics game built with Three.js. Command your squads from above like an RTS, then drop into **any soldier on the field**, in third or first person. Whoever you control becomes the tip of the spear: the squad forms up on you and follows. Leave that soldier and the AI takes over again.
+A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> (once GitHub Pages is enabled for `main`)
+**Play:** <https://cptnope.github.io/Spearpoint/>
 
-> Prototype v0.1 · built for keyboard and mouse · no build step, just open `index.html`
+> Version 0.2 · keyboard and mouse · no build step, so serve the folder with any static server
 
-## How a match works
+## What's in the game
 
-Capture **A**, **B** and **C**. Every 3 seconds, each point you hold beyond the enemy's count costs them a ticket, and every soldier lost costs their side one. A side at zero tickets loses. Both bases send a fresh squad every 30 seconds, up to a cap.
+| | |
+|---|---|
+| **Economy** | Harvesters mine gold ore and unload at refineries. Build refineries beside any ore field to expand. Capture points A/B/C pay +2 credits/s each. |
+| **Base building** | Headquarters, refinery, barracks, vehicle factory, armory, gun tower, cannon tower. Place them with a ghost preview that checks build radius, slope and overlaps. |
+| **Upgrades** | Every structure has three levels. Upgrades unlock AT teams and battle tanks, speed up production, and harden defences. The armory researches four army-wide upgrades. |
+| **Units** | Rifle squads (rifles, gunner, marksman), AT teams (rockets), harvesters, scout cars, battle tanks |
+| **Take control** | Double-click anything you own. Soldiers: WASD, aim and fire. Vehicles: drive and aim the turret. Your squad follows you, T sends it to your crosshair, and G makes it hold. |
+| **Enemy commander** | Follows a build order, expands, upgrades, researches, raids capture points, defends its base and sends growing attack waves. |
+| **Win** | Destroy the enemy's HQ, barracks and vehicle factory. |
+
+## How a match flows
+
+```mermaid
+flowchart LR
+    O[Ore fields] -->|harvesters| R[Refinery]
+    R --> C((Credits))
+    P[Capture points] -->|+2/s each| C
+    C --> B[Structures]
+    C --> T[Squads and vehicles]
+    C --> U[Upgrades and research]
+    B --> T
+    T --> A[Army]
+    U --> A
+    A --> P
+    A -->|destroy HQ, barracks, factory| W{Victory}
+```
 
 ## Controls
 
-| Command view | In the field |
+| Command view | Taking control |
 |---|---|
-| **Left-click** a soldier to select their squad · drag to box-select · Shift to add | **WASD** move · **Shift** sprint · mouse to aim |
-| **Right-click** ground to move, an enemy to attack | **Left-click** fire · **Right-click** steady aim |
-| **Double-click** any soldier or **F** to take control | **V** switch between first and third person · wheel sets the camera distance |
-| **WASD** or middle-drag to pan · **Q/E** rotate · wheel zoom | **Q/E** jump to the previous or next squadmate |
-| **1–9** select a squad (tap twice to centre) · **Space** centre | **T** send your squad to the crosshair · **G** squad follows you or holds |
-| **H** halt the selected squads · minimap: click to look, right-click to order | **R** reload · **Tab** back to command view |
-| **P** pause · **M** mute | **1–9** jump to that squad's leader |
+| **Build menu** (right) → click to place · Shift+click to place another · Esc to cancel | **Double-click** a soldier or vehicle, press **F**, or click a unit in the command card |
+| **Left-click** to select a unit or structure · drag to box-select · Shift to add | Soldiers: **WASD** · **Shift** sprint · mouse aim · **click** fire · **right-click** aim · **R** reload |
+| **Right-click** to move, attack an enemy unit or structure, send harvesters to an ore field, or set a rally point (with a structure selected) | Vehicles: **W/S** drive · **A/D** steer · mouse aims the turret · **click** fire |
+| **Ctrl + right-click** to attack-move · **H** to halt | **V** first or third person · wheel sets the camera distance |
+| **WASD** or middle-drag to pan · **Q/E** to rotate · wheel to zoom · **Home** jumps to the HQ | **T** send your squad to the crosshair · **G** squad follows or holds · **Q/E** switch squadmate |
+| **1–9** select a group (tap twice to centre) · **Space** centres on the selection | **Tab** back to command view |
+| Minimap: click to look, right-click to order | **P** pause · **M** mute |
 
-You can also click any soldier in the squad panel to take control of them. If the soldier you control dies, you move to the next soldier in that squad.
+## Documentation
 
-## Architecture
+| Doc | What's in it |
+|---|---|
+| [Game design](docs/GAME_DESIGN.md) | Pillars, economy, tech tree, stat tables for every structure, unit, weapon, upgrade and research item, plus the AI's behaviour |
+| [Architecture](docs/ARCHITECTURE.md) | Module map, entity model, frame loop, unit decision flow, navigation, test options |
+| [Roadmap](docs/ROADMAP.md) | Milestones v0.3 to v1.0 |
+| [Decision records](docs/adr/README.md) | Why it's built the way it is (10 ADRs) |
+| [Design prompt](PROMPT.md) | The brief to paste into future build sessions |
+| [Changelog](CHANGELOG.md) | Every release |
 
-Everything lives in `index.html`. Three.js r128 loads from cdnjs, and there is nothing to build.
-
-### View modes
-
-```mermaid
-stateDiagram-v2
-    [*] --> Command: Deploy
-    Command --> ThirdPerson: double-click / F / squad panel
-    ThirdPerson --> FirstPerson: V
-    FirstPerson --> ThirdPerson: V
-    ThirdPerson --> Command: Tab
-    FirstPerson --> Command: Tab
-    ThirdPerson --> ThirdPerson: Q / E (another squadmate)
-    FirstPerson --> FirstPerson: Q / E (another squadmate)
-    ThirdPerson --> Command: whole squad wiped out
-    FirstPerson --> Command: whole squad wiped out
-```
-
-### Who a soldier follows
+## Architecture at a glance
 
 ```mermaid
 flowchart TD
-    U[Soldier] --> P{Possessed by player?}
-    P -- yes --> I[Keyboard + mouse input]
-    P -- no --> L{Squad leader?}
-    L -- yes --> O{Squad order}
-    O -- move --> M[Walk to order point]
-    O -- attack --> A[Close to 70% range of target squad]
-    O -- none --> H[Hold, fight from position]
-    L -- no --> Q{Squad has a hold point?}
-    Q -- yes, set with T or G --> S1[Formation slot around hold point]
-    Q -- no --> S2[Formation slot around the leader, player or AI]
-    M & A & H & S1 & S2 & I --> C[Combat: scan, line of sight, aim, fire, reload]
+    main[main.js loop] --> input[input.js] & player[player.js] & sim[sim.js] & ai[ai.js] & hud[hud.js]
+    input --> player
+    sim --> entities[entities.js] --> models[models.js]
+    sim & entities & player --> world[world.js<br/>terrain · nav grid · rays]
+    sim & player & entities --> fx[fx.js]
+    config[(config.js<br/>all tuning)] -.-> sim & ai & entities & hud
+    state[(state.js<br/>shared G)] -.-> sim & ai & input & player & hud
 ```
 
-### Frame loop
-
-```mermaid
-sequenceDiagram
-    participant R as requestAnimationFrame
-    participant S as sim(dt ≤ 50 ms)
-    participant C as camera
-    participant H as HUD
-    R->>S: player input, unit AI, separation and collision
-    S->>S: captures, tickets, enemy squad thinking, spotting, reinforcements
-    R->>C: target pose for the current mode, fly-to blend, FOV, shadow follow
-    R->>R: tracers, WebGL render
-    R->>H: overlay (health bars, order lines), minimap, squad panel (5 Hz)
+```text
+index.html        HUD markup, import map, start/end screens
+css/style.css     HUD styling
+src/config.js     every tuning number (units, buildings, weapons, economy, AI)
+src/engine.js     renderer, scene, camera, lights, helpers
+src/world.js      terrain, ore, capture points, obstacles, A* grid, ray queries
+src/state.js      shared state
+src/models.js     low-poly meshes
+src/entities.js   spawning, damage, placement rules, levels
+src/sim.js        movement, harvesting, combat, projectiles, production
+src/ai.js         enemy commander
+src/player.js     possession and camera
+src/input.js      mouse, keyboard, selection, orders, placement
+src/hud.js        HUD, overlay, minimap
+src/fx.js         tracers, explosions, smoke, audio
+src/main.js       boot and main loop
+docs/             design, architecture, roadmap, ADRs
 ```
-
-### Code map (inside `index.html`)
-
-| Section | What it holds |
-|---|---|
-| Terrain | Heightfield `hgt()`, a cached grid, and `groundY()`, which returns the exact height on the mesh's triangles |
-| Obstacles | Instanced trees and rocks, bunkers, and a spatial hash used for collision and line of sight |
-| Units | `ROLES`, `ROSTER`, `SLOTS`, `CALLS` tables, the `Unit` record and `spawnSquad()` |
-| Brains | `unitAI`, `combat`, `findTarget`, `aiThink` (enemy objectives) |
-| Player | `possess`, `toCommand`, `playerUpdate`, `playerFire`, `sendSquad`, `toggleFollow` |
-| Camera | `camDesired()` for each mode, plus the fly-to blend in `updateCamera()` |
-| HUD | Squad panel, scoreboard, crosshair, overlay canvas and minimap |
-
-## Roadmap
-
-See [`PROMPT.md`](PROMPT.md) for the full design brief. Next up:
-
-- **v0.2 Tactics:** suppression, cover around objectives, queued waypoints, squad stances, enemy flanking
-- **v0.3 Combined arms:** an APC the squad can mount, AT soldiers, explosions
-- **v0.4 Feel:** layered audio, decals, better deaths, a settings menu
-- **v0.5 Content:** more maps, skirmish setup, difficulty levels
 
 ## Run locally
 
-Open `index.html` in a browser, or serve the folder with any static server (`npx serve .`). To publish, enable GitHub Pages on `main`, root folder.
+ES modules don't load from `file://`, so serve the folder:
+
+```bash
+npx serve .            # or: python3 -m http.server
+```
+
+Then open <http://localhost:3000> (or port 8000 for Python). To deploy, enable GitHub Pages on `main` with the root folder.
+
+**Test options:** `?speed=8` runs the simulation 8× faster. `?auto=1` lets the AI play blue as well, which gives a hands-off AI-vs-AI match that's useful for balance checks.
 
 ## License
 

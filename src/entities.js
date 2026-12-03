@@ -1,0 +1,163 @@
+// Creating, damaging and destroying units, vehicles and buildings.
+import { THREE, V, fwd, rgt, rand, dxz } from './engine.js';
+import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, UPGRADE, MAP } from './config.js';
+import { G } from './state.js';
+import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable } from './world.js';
+import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
+import { explosion } from './fx.js';
+import { toast } from './hud.js';
+
+let UID = 0, SID = 0, BID = 0;
+const res = team => G.players[team].research;
+
+/* ---------- units ---------- */
+function baseUnit(sq, x, z, h) {
+  return { id: UID++, sq, team: sq.team, p: V(x, groundY(x, z), z), h, mh: h, th: h, pitch: 0, spd: 0, vel: 0, tgt: null, scan: Math.random() * 0.4, cool: 0, rl: 0,
+    alive: true, dead: 0, walk: Math.random() * 6, flash: 0, seen: false, gone: false, path: null, pi: 0, stuck: 0, lastD: 1e9, repath: 0 };
+}
+function newSquad(team, type, call) {
+  const pl = G.players[team], k = call ? 0 : pl.callIdx++;
+  const sq = { id: SID++, team, type, call: call || CALLS[team][k % 16] + (k >= 16 ? ' ' + (1 + (k / 16 | 0)) : ''), units: [], leader: null, order: null, hold: null, follow: true, sel: false, dead: false, think: 0.5 + Math.random() * 2, role: null };
+  G.squads.push(sq);
+  return sq;
+}
+export function spawnSquad(team, type, x, z, h) {
+  const S = SQUADS[type], sq = newSquad(team, type);
+  const [fx, fz] = fwd(h), [rx, rz] = rgt(h);
+  S.roster.forEach((role, i) => {
+    const s = SLOTS[i], u = baseUnit(sq, x + rx * s[0] + fx * s[1], z + rz * s[0] + fz * s[1], h);
+    const I = INFANTRY[role];
+    Object.assign(u, { kind: 'inf', type: role, slot: i, I, W: WEAPONS[I.weapon], name: sq.call + ' ' + (i + 1), radius: 0.45, speed: I.speed });
+    u.maxhp = I.hp * (i === 0 ? 1.15 : 1) * (res(team).infArmor ? 1.2 : 1); u.hp = u.maxhp; u.mag = u.W.mag;
+    u.m = makeInfantry(team, role);
+    sq.units.push(u); G.units.push(u);
+  });
+  sq.leader = sq.units[0];
+  return sq;
+}
+export function spawnVehicle(team, type, x, z, h) {
+  const Vt = VEHICLES[type], sq = newSquad(team, 'veh', Vt.name + ' ' + (G.squads.filter(s => s.team === team && s.type === 'veh' && s.units[0]?.type === type).length + 1));
+  const u = baseUnit(sq, x, z, h);
+  Object.assign(u, { kind: 'veh', type, slot: 0, V: Vt, W: Vt.weapon ? WEAPONS[Vt.weapon] : null, name: sq.call, radius: Vt.radius, speed: Vt.speed, carry: 0, hs: 'toField', field: null, unloadT: 0, dock: null });
+  u.maxhp = Vt.hp * (res(team).vehArmor ? 1.25 : 1); u.hp = u.maxhp; u.mag = u.W ? u.W.mag : 0;
+  u.m = makeVehicle(team, type);
+  sq.units.push(u); sq.leader = u; G.units.push(u);
+  return sq;
+}
+export function setLeader(sq, u) { const o = sq.leader; if (o && o !== u) { const s = o.slot; o.slot = u.slot; u.slot = s; } sq.leader = u; }
+export const tclass = t => (t.isBuilding ? 'bld' : t.kind === 'veh' ? 'veh' : 'inf');
+export function aimPoint(t) { return t.isBuilding ? V(t.x, t.y + t.B.h * 0.45, t.z) : V(t.p.x, t.p.y + (t.kind === 'veh' ? 1.3 : 1.3), t.p.z); }
+export const tpos = t => (t.isBuilding ? t : t.p);
+export const tdist = (a, t) => dxz(a, tpos(t)) - (t.isBuilding ? t.r : 0);
+export function dmgMult(src) {
+  if (!src || src.isBuilding) return src && src.isBuilding ? BUILDINGS[src.type].lvlDmg?.[src.lvl - 1] || 1 : 1;
+  return src.kind === 'inf' && res(src.team).infWeapons ? 1.2 : 1;
+}
+
+/* ---------- damage ---------- */
+export function damage(t, amount, src) {
+  if (!t.alive) return;
+  const mine = t === G.P;
+  t.hp -= amount * (mine ? 0.7 : 1);
+  t.lastHit = G.time;
+  if (mine) G.hurt = Math.min(1, G.hurt + amount / t.maxhp * 2.2);
+  if (src === G.P) { G.hitT = 0.15; G.hitKill = t.hp <= 0; }
+  if (t.isBuilding) { if (t.team === 0 && G.time - (t.warned || -99) > 20) { t.warned = G.time; toast(t.B.name + ' under attack', 'bad'); } if (t.hp <= 0) destroyBuilding(t, src); return; }
+  if (t.hp <= 0) kill(t, src);
+}
+export function kill(u, src) {
+  u.alive = false; u.hp = 0; u.dead = 0; u.tgt = null; u.path = null;
+  if (src === G.P) { G.stats.kills++; toast('You took down ' + u.name, 'good'); }
+  if (u.team === 0) G.stats.lost++;
+  if (u.kind === 'veh') explosion(V(u.p.x, u.p.y + 1.2, u.p.z), u.type === 'tank' ? 1.4 : 1);
+  const sq = u.sq;
+  if (sq.leader === u) {
+    const nx = sq.units.filter(x => x.alive).sort((a, b) => a.slot - b.slot)[0];
+    if (nx) { setLeader(sq, nx); if (sq.team === 0 && u !== G.P && nx !== G.P) toast(sq.call + ': ' + nx.name + ' takes the lead'); }
+  }
+  if (!sq.units.some(x => x.alive)) { sq.dead = true; sq.sel = false; if (sq.team === 0) toast(sq.call + (u.kind === 'veh' ? ' destroyed' : ' squad lost'), 'bad'); }
+  if (u === G.P) { G.switchT = 1.4; toast(u.name + ' is down', 'bad'); }
+}
+
+/* ---------- buildings ---------- */
+export function placeBuilding(team, type, x, z, instant) {
+  const B = BUILDINGS[type], rot = team ? Math.PI : 0, y = groundY(x, z);
+  const b = { id: BID++, isBuilding: true, team, type, B, x, y, z, rot, r: B.r, lvl: 1, alive: true, seen: team === 0, known: team === 0,
+    built: instant ? 1 : 0, maxhp: B.hp, hp: instant ? B.hp : B.hp * 0.1, queue: [], rally: null, cool: 0, tgt: null, scan: 0, h: rot, invested: B.cost, dead: 0, smokeT: 0 };
+  b.p = b;   // so generic code can use t.p
+  b.m = makeBuilding(team, type, B);
+  b.m.g.position.set(x, y, z); b.m.g.rotation.y = rot;
+  b.obs = addObs(x, z, B.r, y + B.h, b);
+  const [fx, fz] = fwd(rot);
+  b.exit = { x: x + fx * (B.r + 4), z: z + fz * (B.r + 4) };
+  if (type === 'refinery') b.dock = { x: x + fx * (B.r + 1.5), z: z + fz * (B.r + 1.5) };
+  b.rally = { x: x + fx * (B.r + 14) + rand(-3, 3), z: z + fz * (B.r + 14) };
+  G.buildings.push(b);
+  syncBuilding(b);
+  if (instant) finishBuilding(b, true);
+  return b;
+}
+export function finishBuilding(b, silent) {
+  b.built = 1; b.hp = Math.max(b.hp, b.maxhp * 0.999);
+  if (b.B.freeUnit === 'harvester') { const s = spawnVehicle(b.team, 'harvester', b.exit.x, b.exit.z, b.rot); s.units[0].home = b; }
+  if (!silent && b.team === 0) toast(b.B.name + ' complete', 'good');
+}
+export function syncBuilding(b) {
+  const m = b.m, k = b.built;
+  m.body.scale.y = 0.12 + 0.88 * k;
+  m.scaffold.visible = k < 1;
+  m.chev.forEach((c, i) => (c.visible = b.lvl > i + 1));
+  const s = 1 + (b.lvl - 1) * 0.04; m.body.scale.x = m.body.scale.z = s;
+}
+export function upgradeCost(b) {
+  const i = b.lvl - 1; if (b.lvl >= UPGRADE.maxLvl) return null;
+  if (b.type === 'hq') return { cost: UPGRADE.hqCost[i], time: UPGRADE.hqTime[i] };
+  return { cost: Math.round(b.B.cost * UPGRADE.costFrac[i] / 50) * 50, time: Math.round(b.B.time * UPGRADE.timeFrac[i] + 6) };
+}
+export function applyLevel(b) {
+  const B = b.B, frac = b.hp / b.maxhp;
+  b.lvl++;
+  b.maxhp = B.hp * (B.lvlHp ? B.lvlHp[b.lvl - 1] : 1); b.hp = b.maxhp * Math.min(1, frac + 0.25);
+  syncBuilding(b);
+}
+export function buildRadius(team) {
+  const hq = G.buildings.find(b => b.alive && b.team === team && b.type === 'hq');
+  return ECON.buildRadius + (hq ? BUILDINGS.hq.lvlRadius[hq.lvl - 1] : 0);
+}
+// returns '' if ok, otherwise a reason
+export function canPlace(team, type, x, z) {
+  const B = BUILDINGS[type];
+  if (Math.abs(x) > EDGE - 12 || Math.abs(z) > EDGE - 12) return 'Too close to the map edge';
+  const R = buildRadius(team);
+  const expansion = type === 'refinery' && ORE.some(f => Math.hypot(f.x - x, f.z - z) < f.r + B.r + 14);
+  if (!expansion && !G.buildings.some(b => b.alive && b.team === team && b.built >= 1 && Math.hypot(b.x - x, b.z - z) < R + b.r + B.r)) return 'Must be near your base';
+  for (const b of G.buildings) if (b.alive && Math.hypot(b.x - x, b.z - z) < b.r + B.r + 2.5) return 'Overlaps a building';
+  for (const f of ORE) if (Math.hypot(f.x - x, f.z - z) < f.r + B.r + 2) return 'Blocks an ore field';
+  for (const p of POINTS) if (Math.hypot(p.x - x, p.z - z) < 11 + B.r) return 'Blocks a capture point';
+  for (const u of G.units) if (u.alive && Math.hypot(u.p.x - x, u.p.z - z) < B.r + 0.5) return 'Units are in the way';
+  const y0 = groundY(x, z); let lo = y0, hi = y0;
+  for (let a = 0; a < 8; a++) { const yy = groundY(x + Math.cos(a / 8 * 6.283) * B.r, z + Math.sin(a / 8 * 6.283) * B.r); lo = Math.min(lo, yy); hi = Math.max(hi, yy); }
+  if (hi - lo > 3.2) return 'Ground is too steep';
+  if (!walkable(x, z) && !G.buildings.length) return 'Blocked';
+  return '';
+}
+export function destroyBuilding(b, src, sold) {
+  if (!b.alive) return;
+  b.alive = false; b.hp = 0; b.dead = 0.001; b.sold = !!sold;
+  removeObs(b.obs);
+  if (G.selB === b) G.selB = null;
+  // refund queued items
+  for (const q of b.queue) if (q.paid) G.players[b.team].credits += q.cost;
+  b.queue.length = 0;
+  if (!sold) {
+    for (let i = 0; i < 4; i++) setTimeout(() => explosion(V(b.x + rand(-b.r, b.r) * 0.6, b.y + rand(1, b.B.h), b.z + rand(-b.r, b.r) * 0.6), 1.2 + b.r * 0.12), i * 220);
+    if (b.team === 1) G.stats.destroyed++;
+    toast((b.team ? 'Enemy ' : 'Our ') + b.B.name.toLowerCase() + ' destroyed', b.team ? 'good' : 'bad');
+  }
+  checkDefeat(b.team);
+}
+export function checkDefeat(team) {
+  const alive = G.buildings.some(b => b.alive && b.team === team && ['hq', 'barracks', 'factory'].includes(b.type));
+  if (!alive) G.players[team].defeated = true;
+}
+export function startPos(team) { return MAP.bases[team]; }

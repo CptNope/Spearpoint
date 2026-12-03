@@ -1,0 +1,196 @@
+// Keyboard, mouse, selection, orders, building placement and HUD button wiring.
+import { renderer, camera, scene, clamp, fwd, rgt, V } from './engine.js';
+import { G, mineSquads, selectedSquads } from './state.js';
+import { BUILDINGS, ECON } from './config.js';
+import { rayGround, raySph, groundY, oreAt, EDGE } from './world.js';
+import { canPlace, placeBuilding, destroyBuilding } from './entities.js';
+import { enqueue, cancelQueue, clearGoal } from './sim.js';
+import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, setCancelPlacing } from './player.js';
+import { toast, project, m2w } from './hud.js';
+import { doPing } from './fx.js';
+import { makeGhost } from './models.js';
+
+const $ = s => document.querySelector(s);
+export const K = {};
+const cv = renderer.domElement, TV = V();
+let drag = null, pan = null, lastClick = { t: 0, u: null }, numTap = { k: '', t: 0 }, mouse = { x: 0, y: 0 };
+
+function mouseRay(mx, my) { return TV.set(mx / innerWidth * 2 - 1, -(my / innerHeight) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize().clone(); }
+function groundAt(mx, my) { const d = mouseRay(mx, my), o = camera.position, t = rayGround(o, d, 900); return t > 0 ? { x: o.x + d.x * t, z: o.z + d.z * t } : null; }
+function pickAt(mx, my) {
+  const d = mouseRay(mx, my), o = camera.position, grow = G.cmd.dist * 0.007;
+  let bt = 1e9, best = null;
+  for (const u of G.units) {
+    if (!u.alive || (u.team === 1 && !u.seen)) continue;
+    const t = raySph(o, d, u.p.x, u.p.y + (u.kind === 'veh' ? 1.3 : 1.1), u.p.z, (u.kind === 'veh' ? u.radius + 0.4 : 1.1) + grow);
+    if (t > 0 && t < bt) { bt = t; best = u; }
+  }
+  for (const b of G.buildings) {
+    if (!b.alive || (b.team === 1 && !b.known)) continue;
+    const t = raySph(o, d, b.x, b.y + b.B.h * 0.4, b.z, b.r * 1.05);
+    if (t > 0 && t < bt - 1) { bt = t; best = b; }
+  }
+  return best;
+}
+
+/* ---------- selection & orders ---------- */
+function clearSel() { G.squads.forEach(s => (s.sel = false)); G.selB = null; }
+function selectSquad(sq, add) { if (!add) clearSel(); G.selB = null; sq.sel = add ? !sq.sel : true; }
+function selectBuilding(b) { clearSel(); G.selB = b; }
+function centerOn(list) { const L = list.map(s => s.leader).filter(Boolean); if (!L.length) return; G.cmd.x = L.reduce((a, u) => a + u.p.x, 0) / L.length; G.cmd.z = L.reduce((a, u) => a + u.p.z, 0) / L.length; }
+function orderAt(x, z, target, amove) {
+  const sel = selectedSquads(); if (!sel.length) return false;
+  const ore = oreAt(x, z, 2);
+  const harv = sel.filter(s => s.units[0].type === 'harvester'), rest = sel.filter(s => s.units[0].type !== 'harvester');
+  for (const s of harv) {
+    const u = s.units[0];
+    if (ore) { u.prefField = ore; u.field = ore; u.spot = null; u.hs = 'toField'; s.order = null; clearGoal(u); }
+    else s.order = { type: 'move', x, z };
+  }
+  if (target && target.team === 1) {
+    for (const s of rest) { s.order = { type: 'attack', tgt: target }; s.hold = null; }
+    const p = target.isBuilding ? target : target.p; doPing(p.x, p.z, 0xff5a3c);
+    if (rest.length) toast((rest.length > 1 ? rest.length + ' groups' : rest[0].call) + ' attacking ' + (target.isBuilding ? 'enemy ' + target.B.name.toLowerCase() : target.sq.call));
+    return true;
+  }
+  const [rx, rz] = rgt(G.cmd.yaw), n = rest.length;
+  rest.forEach((s, i) => { const o = (i - (n - 1) / 2) * 11; s.order = { type: amove ? 'amove' : 'move', x: clamp(x + rx * o, -EDGE, EDGE), z: clamp(z + rz * o, -EDGE, EDGE) }; s.hold = null; });
+  doPing(x, z, amove ? 0xff9a5c : ore && harv.length ? 0xf2c14e : 0x8dffb0);
+  return true;
+}
+
+/* ---------- building placement ---------- */
+export function startPlacing(type) {
+  const B = BUILDINGS[type];
+  if (!G.buildings.some(b => b.alive && b.team === 0)) return;
+  if (G.players[0].credits < B.cost) { toast('Not enough credits for a ' + B.name.toLowerCase()); return; }
+  cancelPlacing();
+  if (G.mode !== 'cmd') toCommand();
+  clearSel();
+  G.placing = { type, ghost: makeGhost(type, B), ok: false, reason: '' };
+  updatePlacing(mouse.x, mouse.y);
+}
+export function cancelPlacing() { if (!G.placing) return; scene.remove(G.placing.ghost.g); G.placing = null; }
+setCancelPlacing(cancelPlacing);
+function updatePlacing(mx, my) {
+  const pl = G.placing; if (!pl) return;
+  const p = groundAt(mx, my); if (!p) return;
+  const x = Math.round(p.x), z = Math.round(p.z);
+  pl.x = x; pl.z = z; pl.reason = canPlace(0, pl.type, x, z); pl.ok = !pl.reason;
+  if (pl.ok && G.players[0].credits < BUILDINGS[pl.type].cost) { pl.ok = false; pl.reason = 'Not enough credits'; }
+  pl.ghost.g.position.set(x, groundY(x, z), z); pl.ghost.g.rotation.y = 0;
+  pl.ghost.mat.color.setHex(pl.ok ? 0x8dffb0 : 0xff5a3c);
+}
+function confirmPlacing(shift) {
+  const pl = G.placing; if (!pl) return;
+  updatePlacing(mouse.x, mouse.y);
+  if (!pl.ok) { toast(pl.reason || 'Can’t build there'); return; }
+  const B = BUILDINGS[pl.type];
+  G.players[0].credits -= B.cost; G.stats.built++;
+  const b = placeBuilding(0, pl.type, pl.x, pl.z);
+  doPing(pl.x, pl.z, 0xffcf5a);
+  if (shift && G.players[0].credits >= B.cost) updatePlacing(mouse.x, mouse.y); else { cancelPlacing(); G.selB = b; }
+}
+
+/* ---------- pointer lock ---------- */
+function tryLock() { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* drag-to-look fallback */ } }
+document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; });
+
+export function bindInput(callbacks) {
+  addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('blur', () => { for (const k in K) K[k] = false; G.firing = G.aiming = false; });
+  addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (['tab', ' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+    K[k] = true; K.ctrl = e.ctrlKey || e.metaKey;
+    if (e.repeat || !G.started || G.over) return;
+    if (k === 'p') { G.paused = !G.paused; return; }
+    if (k === 'm') { G.muted = !G.muted; toast(G.muted ? 'Sound off' : 'Sound on'); return; }
+    if (G.paused) return;
+    if (G.mode === 'cmd') {
+      if (k === 'escape') { if (G.placing) cancelPlacing(); else clearSel(); }
+      else if (k >= '1' && k <= '9') { const s = mineSquads(0)[+k - 1]; if (s) { selectSquad(s, e.shiftKey); const now = performance.now(); if (numTap.k === k && now - numTap.t < 400) centerOn([s]); numTap = { k, t: now }; } }
+      else if (k === 'f' || k === 'tab') { const s = selectedSquads()[0] || mineSquads(0).find(q => q.type !== 'veh') || mineSquads(0)[0]; if (s && s.leader) possess(s.leader); }
+      else if (k === ' ') centerOn(selectedSquads().length ? selectedSquads() : mineSquads(0));
+      else if (k === 'h') selectedSquads().forEach(s => { s.order = null; s.units.forEach(clearGoal); });
+      else if (k === 'home') { const hq = G.buildings.find(b => b.alive && b.team === 0 && b.type === 'hq'); if (hq) { G.cmd.x = hq.x; G.cmd.z = hq.z; } }
+    } else {
+      if (k === 'tab' || k === 'escape') { if (k === 'tab') toCommand(); }
+      else if (k === 'v') { G.mode = G.mode === 'fp' ? 'tp' : 'fp'; callbacks.startTrans(); }
+      else if (k === 'r' && G.P && G.P.alive && G.P.W && G.P.mag < G.P.W.mag && G.P.rl <= 0 && G.P.W.reload) G.P.rl = G.P.W.reload;
+      else if (k === 'g') toggleFollow(); else if (k === 't') sendSquad();
+      else if (k === 'q') cycleUnit(-1); else if (k === 'e') cycleUnit(1);
+      else if (k >= '1' && k <= '9') { const s = mineSquads(0)[+k - 1]; if (s && s.leader) possess(s.leader); }
+    }
+  });
+  addEventListener('keyup', e => { K[e.key.toLowerCase()] = false; if (e.key === 'Shift') K.shift = false; K.ctrl = e.ctrlKey || e.metaKey; });
+
+  cv.addEventListener('mousedown', e => {
+    if (!G.started || G.over || G.paused) return;
+    if (G.mode === 'cmd') {
+      if (G.placing) { if (e.button === 0) confirmPlacing(e.shiftKey); else if (e.button === 2) cancelPlacing(); return; }
+      if (e.button === 0) drag = { x: e.clientX, y: e.clientY, on: false };
+      else if (e.button === 2) rightClick(e);
+      else if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; }
+    } else { if (!G.locked) tryLock(); if (e.button === 0) G.firing = true; if (e.button === 2) G.aiming = true; }
+  });
+  addEventListener('mouseup', e => {
+    if (e.button === 0) { G.firing = false; if (drag) { finishDrag(e); drag = null; $('#box').style.display = 'none'; } }
+    if (e.button === 2) G.aiming = false; if (e.button === 1) pan = null;
+  });
+  addEventListener('mousemove', e => {
+    mouse.x = e.clientX; mouse.y = e.clientY;
+    if (G.mode !== 'cmd' && G.started && !G.paused) { if (G.locked || e.buttons) { const s = 0.0024 * (G.aiming ? 0.5 : 1); G.yaw -= e.movementX * s; G.pitch = clamp(G.pitch - e.movementY * s, G.mode === 'fp' ? -1.2 : -0.85, 1.1); } return; }
+    if (G.placing) { updatePlacing(e.clientX, e.clientY); return; }
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) drag.on = true; if (drag.on) { const b = $('#box').style; b.display = 'block'; b.left = Math.min(drag.x, e.clientX) + 'px'; b.top = Math.min(drag.y, e.clientY) + 'px'; b.width = Math.abs(dx) + 'px'; b.height = Math.abs(dy) + 'px'; } }
+    if (pan) { const [fx, fz] = fwd(G.cmd.yaw), [rx, rz] = rgt(G.cmd.yaw), k = G.cmd.dist * 0.0016, dx = e.clientX - pan.x, dy = e.clientY - pan.y; G.cmd.x -= (rx * dx - fx * dy) * k; G.cmd.z -= (rz * dx - fz * dy) * k; pan = { x: e.clientX, y: e.clientY }; }
+    if (G.mode === 'cmd' && G.started && !drag && e.target === cv) { const u = pickAt(e.clientX, e.clientY); cv.style.cursor = u ? (u.team ? 'crosshair' : 'pointer') : 'default'; }
+  });
+  cv.addEventListener('wheel', e => { if (G.mode === 'cmd') G.cmd.dist = clamp(G.cmd.dist * (1 + e.deltaY * 0.001), 22, 200); else G.tpDist = clamp(G.tpDist + e.deltaY * 0.005, G.P && G.P.kind === 'veh' ? 6 : 2.6, G.P && G.P.kind === 'veh' ? 18 : 8); }, { passive: true });
+
+  // minimap
+  $('#mini').addEventListener('mousedown', e => {
+    if (!G.started || G.over) return;
+    const r = $('#mm').getBoundingClientRect(), [x, z] = m2w(e.clientX - r.left, e.clientY - r.top, r.width);
+    if (e.button === 2) { if (G.selB && G.selB.team === 0) { G.selB.rally = { x, z }; doPing(x, z, 0xffcf5a); } else orderAt(x, z, null, K.ctrl); }
+    else if (G.mode === 'cmd') { G.cmd.x = clamp(x, -EDGE, EDGE); G.cmd.z = clamp(z, -EDGE, EDGE); }
+  });
+  // HUD buttons (pointerdown survives the 5 Hz re-render)
+  $('#armylist').addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b || !G.started) return;
+    const s = G.squads.find(x => x.id === +b.dataset.s); if (!s) return;
+    if (G.mode !== 'cmd') { if (s.leader) possess(s.leader); return; }
+    const was = s.sel && selectedSquads().length === 1; selectSquad(s, e.shiftKey); if (was) centerOn([s]);
+  });
+  $('#buildlist').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && G.started && !G.over) startPlacing(b.dataset.build); });
+  $('#card').addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b || !G.started) return;
+    if (b.dataset.u) { const u = G.units.find(x => x.id === +b.dataset.u); if (u) possess(u); return; }
+    const sb = G.selB; if (!sb || sb.team !== 0) return;
+    if (b.dataset.q) { const [kind, key] = b.dataset.q.split(':'); const err = enqueue(sb, kind, key); if (err) toast(err); }
+    else if (b.dataset.cancel) cancelQueue(sb, +b.dataset.cancel);
+    else if (b.dataset.sell) { const refund = Math.floor(sb.invested * ECON.sellRefund * sb.hp / sb.maxhp); G.players[0].credits += refund; toast(sb.B.name + ' sold for ' + refund); destroyBuilding(sb, null, true); }
+  });
+}
+
+function rightClick(e) {
+  const hit = pickAt(e.clientX, e.clientY), g = groundAt(e.clientX, e.clientY);
+  if (G.selB && G.selB.team === 0 && (G.selB.B.trains || G.selB.B.builds) && g) { G.selB.rally = { x: g.x, z: g.z }; doPing(g.x, g.z, 0xffcf5a); return; }
+  if (hit && hit.team === 1) { orderAt(0, 0, hit); return; }
+  if (g) orderAt(g.x, g.z, null, e.ctrlKey || e.metaKey);
+}
+function finishDrag(e) {
+  if (!drag.on) {
+    const u = pickAt(e.clientX, e.clientY), now = performance.now();
+    if (u && u.isBuilding) { selectBuilding(u); return; }
+    if (u && u.team === 0) { if (lastClick.u === u && now - lastClick.t < 380) { possess(u); lastClick = { t: 0, u: null }; return; } selectSquad(u.sq, e.shiftKey); lastClick = { t: now, u }; }
+    else if (!e.shiftKey) clearSel();
+    return;
+  }
+  const x0 = Math.min(drag.x, e.clientX), x1 = Math.max(drag.x, e.clientX), y0 = Math.min(drag.y, e.clientY), y1 = Math.max(drag.y, e.clientY);
+  if (!e.shiftKey) clearSel();
+  const inBox = u => { if (!u.alive) return false; const p = project(u.p.x, u.p.y + 1, u.p.z); return p && p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1; };
+  const hits = mineSquads(0).filter(s => s.units.some(inBox));
+  const combat = hits.filter(s => s.units[0].type !== 'harvester');
+  (combat.length ? combat : hits).forEach(s => (s.sel = true));
+}

@@ -1,0 +1,437 @@
+// The simulation tick: movement, pathing, harvesting, combat, projectiles, construction, production, economy.
+import { V, rand, clamp, wrapA, fwd, rgt, dxz } from './engine.js';
+import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS } from './config.js';
+import { G, pop } from './state.js';
+import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } from './world.js';
+import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader } from './entities.js';
+import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust } from './fx.js';
+import { toast } from './hud.js';
+
+/* ---------- movement ---------- */
+export function setGoal(u, x, z) {
+  x = clamp(x, -EDGE + 2, EDGE - 2); z = clamp(z, -EDGE + 2, EDGE - 2);
+  if (u.goal && Math.hypot(u.goal.x - x, u.goal.z - z) < 1.5 && u.path) return;
+  u.goal = { x, z }; u.path = findPath(u.p.x, u.p.z, x, z) || [{ x, z }]; u.pi = 0; u.stuck = 0; u.lastD = 1e9; u.repath = 0;
+}
+export function clearGoal(u) { u.goal = null; u.path = null; }
+// returns [dirX, dirZ, distToFinal] toward the next waypoint, or null when arrived
+function follow(u, dt, arrive = 1.2) {
+  if (!u.path) return null;
+  let wp = u.path[u.pi];
+  while (wp && u.pi < u.path.length - 1 && Math.hypot(wp.x - u.p.x, wp.z - u.p.z) < 2.6) wp = u.path[++u.pi];
+  if (!wp) { u.path = null; return null; }
+  const dx = wp.x - u.p.x, dz = wp.z - u.p.z, d = Math.hypot(dx, dz);
+  const fin = u.path[u.path.length - 1], df = Math.hypot(fin.x - u.p.x, fin.z - u.p.z);
+  if (df < arrive) { u.path = null; return null; }
+  // stuck detection → repath
+  u.repath += dt;
+  if (u.repath > 1.5) { if (df > u.lastD - 0.8) { u.stuck++; u.path = findPath(u.p.x, u.p.z, fin.x, fin.z) || u.path; u.pi = 0; if (u.stuck > 4) { u.path = null; return null; } } else u.stuck = 0; u.lastD = df; u.repath = 0; }
+  return [dx / d, dz / d, df];
+}
+function moveInf(u, dx, dz, speed, dt) {
+  u.p.x += dx * speed * dt; u.p.z += dz * speed * dt; u.spd = speed;
+  if (speed > 0.2 && u !== G.P) u.mh = Math.atan2(dx, dz);
+}
+// vehicles turn toward the direction, slow down while turning
+function driveVeh(u, dx, dz, dist, dt) {
+  const want = Math.atan2(dx, dz), diff = wrapA(want - u.h);
+  u.h += clamp(diff, -u.V.turn * dt, u.V.turn * dt);
+  const align = Math.max(0, Math.cos(diff)), target = u.speed * align * Math.min(1, dist / 4 + 0.25);
+  u.vel += clamp(target - u.vel, -12 * dt, 4 * dt);
+  const [fx, fz] = fwd(u.h);
+  u.p.x += fx * u.vel * dt; u.p.z += fz * u.vel * dt; u.spd = Math.abs(u.vel); u.mh = u.h;
+}
+function brake(u, dt) { if (u.kind === 'veh') { u.vel *= Math.max(0, 1 - 4 * dt); const [fx, fz] = fwd(u.h); u.p.x += fx * u.vel * dt; u.p.z += fz * u.vel * dt; u.spd = Math.abs(u.vel); } else u.spd = 0; }
+
+/* ---------- orders → goals for AI-controlled units ---------- */
+function leaderGoal(sq, u) {
+  const o = sq.order; if (!o) return null;
+  if (o.type === 'move' || o.type === 'amove') {
+    if (Math.hypot(o.x - u.p.x, o.z - u.p.z) < 3) { sq.order = null; return null; }
+    if (o.type === 'amove' && u.tgt && tdist(u.p, u.tgt) < (u.W ? u.W.range : 40) * 0.75) return 'halt';
+    return o;
+  }
+  if (o.type === 'attack') {
+    const t = o.tgt;
+    if (!t || !t.alive) { sq.order = null; return null; }
+    const rng = u.W ? u.W.range : 40;
+    if (tdist(u.p, t) < rng * 0.75 && los(u.p, tpos3(t), t)) return 'halt';
+    const p = t.isBuilding ? t : t.p;
+    return { x: p.x, z: p.z, moving: !t.isBuilding };
+  }
+  return null;
+}
+const tpos3 = t => (t.isBuilding ? { x: t.x, y: t.y + 1, z: t.z } : t.p);
+
+function unitAI(u, dt) {
+  const sq = u.sq, L = sq.leader;
+  if (u.kind === 'veh' && u.type === 'harvester') { harvesterAI(u, dt); return; }
+  let goal = null;
+  if (u === L) {
+    const g = leaderGoal(sq, u);
+    if (!g || g === 'halt') clearGoal(u);
+    else if (!u.goal || Math.hypot(u.goal.x - g.x, u.goal.z - g.z) > (g.moving ? 6 : 1.5)) setGoal(u, g.x, g.z);
+    const st = u.path ? follow(u, dt) : null;
+    if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order && sq.order.type !== 'attack') { sq.order = null; clearGoal(u); }
+    if (st) { if (u.kind === 'veh') driveVeh(u, st[0], st[1], st[2], dt); else moveInf(u, st[0], st[1], u.speed, dt); }
+    else brake(u, dt);
+  } else {
+    const c = sq.hold || (L && L.alive ? { x: L.p.x, z: L.p.z, h: L.mh } : null);
+    if (c) {
+      const s = SLOTS[u.slot] || [0, -3], [fx, fz] = fwd(c.h), [rx, rz] = rgt(c.h);
+      const gx = c.x + rx * s[0] + fx * s[1], gz = c.z + rz * s[0] + fz * s[1];
+      const dx = gx - u.p.x, dz = gz - u.p.z, d = Math.hypot(dx, dz);
+      if (d > 14) { if (!u.path || !u.goal || Math.hypot(u.goal.x - gx, u.goal.z - gz) > 8) setGoal(u, gx, gz); const st = follow(u, dt, 3); if (st) moveInf(u, st[0], st[1], u.speed * 1.4, dt); else u.spd = 0; }
+      else if (d > 0.6) { clearGoal(u); moveInf(u, dx / d, dz / d, Math.min(u.speed * (d > 5 ? 1.4 : 1), d * 2.5), dt); }
+      else u.spd = 0;
+    } else u.spd = 0;
+  }
+  combat(u, dt);
+}
+
+/* ---------- harvesting ---------- */
+function nearestRef(u) {
+  let best = null, bd = 1e9;
+  for (const b of G.buildings) if (b.alive && b.team === u.team && b.type === 'refinery' && b.built >= 1) { const d = Math.hypot(b.dock.x - u.p.x, b.dock.z - u.p.z); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function pickField(u) {
+  let best = null, bd = 1e9; const ref = nearestRef(u) || u.p;
+  const rx = ref.dock ? ref.dock.x : ref.x, rz = ref.dock ? ref.dock.z : ref.z;
+  for (const pass of [ECON.fieldLow, 30]) {
+    for (const f of ORE) { if (f.amt < pass) continue; let d = Math.hypot(f.x - rx, f.z - rz) + (f.amt < 2000 ? 60 : 0); if (u.prefField === f) d *= 0.3; if (d < bd) { bd = d; best = f; } }
+    if (best) return best;
+  }
+  return best;
+}
+function harvestTick(u, dt) {
+  // shared by AI and possessed harvesters: mine when inside a field and slow, unload at a dock
+  const f = oreAt(u.p.x, u.p.z, 1);
+  const cap = ECON.harvesterLoad;
+  if (f && u.spd < 1.5 && u.carry < cap && f.amt > 0) {
+    const a = Math.min(ECON.harvestRate * dt, cap - u.carry, f.amt); u.carry += a; f.amt -= a; f.dirty = true;
+    if (Math.random() < dt * 4) dust(V(u.p.x + rand(-1, 1), u.p.y + 0.4, u.p.z + rand(-1, 1)));
+    return 'mining';
+  }
+  const r = nearestRef(u);
+  if (r && u.carry > 0 && Math.hypot(r.dock.x - u.p.x, r.dock.z - u.p.z) < 4.5 && u.spd < 1.5) {
+    u.unloadT += dt;
+    if (u.unloadT >= ECON.unloadTime) {
+      const mult = (G.players[u.team].research.oreProc ? 1.25 : 1) * (BUILDINGS.refinery.lvlIncome[r.lvl - 1]);
+      const val = Math.round(u.carry * mult); G.players[u.team].credits += val; G.players[u.team].mined += val; u.carry = 0; u.unloadT = 0;
+      G.players[u.team].incomeLog.push([G.time, val]);
+      return 'unloaded';
+    }
+    return 'unloading';
+  }
+  u.unloadT = 0;
+  return null;
+}
+function harvesterAI(u, dt) {
+  const sq = u.sq;
+  if (sq.order && sq.order.type === 'move') {      // manual move overrides harvesting until it arrives
+    if (!u.goal || Math.hypot(u.goal.x - sq.order.x, u.goal.z - sq.order.z) > 1.5) setGoal(u, sq.order.x, sq.order.z);
+    const st = follow(u, dt, 3); if (st) driveVeh(u, st[0], st[1], st[2], dt); else { brake(u, dt); sq.order = null; u.hs = u.carry >= ECON.harvesterLoad ? 'toRef' : 'toField'; clearGoal(u); }
+    return;
+  }
+  const t = harvestTick(u, dt);
+  if (u.hs === 'toField') {
+    if (!u.field || u.field.amt < ECON.fieldLow) u.field = pickField(u);
+    if (!u.field) { brake(u, dt); return; }
+    if (!u.spot || u.spotField !== u.field) { const a = Math.random() * 6.283, d = Math.random() * (u.field.r - 3); u.spot = { x: u.field.x + Math.cos(a) * d, z: u.field.z + Math.sin(a) * d }; u.spotField = u.field; clearGoal(u); }
+    if (!u.goal) setGoal(u, u.spot.x, u.spot.z);
+    const st = follow(u, dt, 2);
+    if (st) driveVeh(u, st[0], st[1], st[2], dt); else { brake(u, dt); clearGoal(u); u.hs = 'mine'; }
+  } else if (u.hs === 'mine') {
+    brake(u, dt);
+    if (u.spd > 1.4) return;
+    if (u.carry >= ECON.harvesterLoad || (t !== 'mining' && u.carry > 0)) { u.hs = 'toRef'; u.spot = null; }
+    else if (t !== 'mining') { u.hs = 'toField'; u.field = null; u.spot = null; }
+  } else if (u.hs === 'toRef') {
+    const r = nearestRef(u);
+    if (!r) { brake(u, dt); return; }
+    if (!u.goal || u.goalRef !== r) { setGoal(u, r.dock.x, r.dock.z); u.goalRef = r; }
+    const st = follow(u, dt, 2.5);
+    if (st) driveVeh(u, st[0], st[1], st[2], dt); else { brake(u, dt); if (Math.hypot(r.dock.x - u.p.x, r.dock.z - u.p.z) < 4.5) u.hs = 'unload'; else { clearGoal(u); } }
+  } else if (u.hs === 'unload') {
+    brake(u, dt);
+    if (t === 'unloaded' || u.carry <= 0) { u.hs = 'toField'; clearGoal(u); u.goalRef = null; }
+  }
+}
+
+/* ---------- combat ---------- */
+function findTarget(u, from, W, team) {
+  const o = u.sq ? u.sq.order : null, fav = o && o.type === 'attack' ? o.tgt : null, c = [];
+  const pref = W.pref || { inf: 1, veh: 1.15, bld: 1.6 };
+  for (const e of G.units) {
+    if (!e.alive || e.team === team) continue;
+    let d = dxz(e.p, from); if (d > W.range) continue;
+    d *= pref[e.kind === 'veh' ? 'veh' : 'inf']; if (e.sq === fav?.sq) d *= 0.5; if (e === G.P) d *= 0.85; c.push([d, e]);
+  }
+  for (const b of G.buildings) {
+    if (!b.alive || b.team === team) continue;
+    let d = dxz(b, from) - b.r; if (d > W.range) continue;
+    d = Math.max(1, d) * pref.bld + 8; if (b === fav) d *= 0.2; c.push([d, b]);
+  }
+  c.sort((a, b) => a[0] - b[0]);
+  const eye = u.isBuilding ? 4 : 1.6;
+  for (let i = 0; i < Math.min(4, c.length); i++) { const t = c[i][1]; if (los(from, tpos3(t), t.isBuilding ? t : null, eye, t.isBuilding ? 2 : 1.3)) return t; }
+  return null;
+}
+export function muzzle(u) {
+  if (u.isBuilding) { const [fx, fz] = fwd(u.h); return V(u.x + fx * 2, u.y + 4.3, u.z + fz * 2); }
+  if (u.kind === 'veh') { const [fx, fz] = fwd(u.th), L = u.type === 'tank' ? 4.9 : 1.6; return V(u.p.x + fx * L, u.p.y + (u.type === 'tank' ? 1.95 : 1.95) + Math.sin(u.pitch) * L, u.p.z + fz * L); }
+  const [fx, fz] = fwd(u.h), [rx, rz] = rgt(u.h), L = u.type === 'marksman' ? 1.35 : u.type === 'rocket' ? 0.9 : 1.0;
+  return V(u.p.x + rx * 0.3 + fx * L, u.p.y + (u.type === 'rocket' ? 1.62 : 1.34), u.p.z + rz * 0.3 + fz * L);
+}
+function combat(u, dt) {
+  if (!u.W) return;
+  const W = u.W;
+  u.cool -= dt; if (u.rl > 0) { u.rl -= dt; if (u.rl <= 0) { u.rl = 0; u.mag = W.mag; } }
+  u.scan -= dt;
+  if (u.scan <= 0) { u.scan = 0.35 + Math.random() * 0.2; u.tgt = findTarget(u, u.p, W, u.team); }
+  const t = u.tgt, isVeh = u.kind === 'veh';
+  let want = isVeh ? u.h : (u.spd > 0.2 ? u.mh : u.h);
+  if (t) {
+    if (!t.alive) u.tgt = null;
+    else {
+      const tp = tpos3(t), dx = tp.x - u.p.x, dz = tp.z - u.p.z, d = tdist(u.p, t);
+      if (d > W.range * 1.08) u.tgt = null;
+      else {
+        want = Math.atan2(dx, dz);
+        const aimH = isVeh ? u.th : u.h;
+        if (Math.abs(wrapA(want - aimH)) < (W.proj ? 0.08 : 0.25) && u.cool <= 0 && u.rl <= 0) fireAt(u, t, d);
+      }
+    }
+  }
+  if (isVeh) u.th += clamp(wrapA(want - u.th), -2.6 * dt, 2.6 * dt);
+  else u.h += clamp(wrapA(want - u.h), -7 * dt, 7 * dt);
+}
+export function fireAt(u, t, d) {
+  const W = u.W;
+  u.cool = W.rof * rand(0.95, 1.25) * (u.team ? 1.1 : 1);
+  if (W.mag < 900 && --u.mag <= 0) { if (W.reload > 0) u.rl = W.reload; else u.mag = W.mag; }
+  const moving = u.spd > 0.4, cls = tclass(t);
+  let ch = W.acc * (1 - 0.45 * d / W.range) * (moving ? 0.7 : 1) * (t === G.P ? 0.55 : 1) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1);
+  ch = Math.min(0.95, ch);
+  const hit = Math.random() < ch, from = muzzle(u), to = aimPoint(t);
+  if (!hit) { to.x += rand(-1.8, 1.8); to.y += rand(-1, 1.4); to.z += rand(-1.8, 1.8); }
+  const dmg = W.dmg * W.vs[cls] * dmgMult(u) * rand(0.85, 1.15);
+  launch(u, W, from, to, hit ? t : null, dmg);
+}
+// shared by AI and player: tracer or projectile
+export function launch(u, W, from, to, hitT, dmg) {
+  u.flash = 0.06;
+  sound(from, W.proj === 'rocket' ? 'rocket' : W.proj === 'shell' ? 'cannon' : u.type || 'rifle', u === G.P);
+  if (W.proj) {
+    const dir = to.clone().sub(from), len = dir.length(); dir.normalize();
+    const m = projMesh(W.proj); m.position.copy(from); m.lookAt(to);
+    G.projectiles.push({ m, from, to, dir, len, t: 0, speed: W.speed, hitT, dmg, base: W.dmg * dmgMult(u), W, src: u, team: u.team, trail: 0 });
+  } else {
+    tracer(from, to, u.team);
+    if (hitT) damage(hitT, dmg, u);
+  }
+}
+function updateProjectiles(dt) {
+  for (let i = G.projectiles.length - 1; i >= 0; i--) {
+    const pr = G.projectiles[i];
+    pr.t += pr.speed * dt;
+    pr.m.position.copy(pr.from).addScaledVector(pr.dir, Math.min(pr.t, pr.len));
+    if (pr.W.proj === 'rocket') { pr.trail -= dt; if (pr.trail <= 0) { pr.trail = 0.04; smoke(pr.m.position.clone(), 0.35); } }
+    if (pr.t >= pr.len) {
+      dropMesh(pr.m); G.projectiles.splice(i, 1);
+      if (pr.hitT && pr.hitT.alive) damage(pr.hitT, pr.dmg, pr.src);
+      const sp = pr.W.splash || 0;
+      explosion(pr.to, pr.W.proj === 'shell' ? 0.9 : 0.6);
+      if (sp) for (const e of G.units) {
+        if (!e.alive || e.team === pr.team || e === pr.hitT) continue;
+        const d = e.p.distanceTo(pr.to); if (d < sp) damage(e, pr.base * 0.5 * (1 - d / sp) * pr.W.vs[tclass(e)], pr.src);
+      }
+    }
+  }
+}
+
+/* ---------- buildings: construction, production, towers ---------- */
+function buildingTick(b, dt) {
+  const pl = G.players[b.team];
+  if (b.built < 1) {
+    b.built = Math.min(1, b.built + dt / b.B.time);
+    b.hp = Math.min(b.maxhp, b.hp + b.maxhp * 0.9 * dt / b.B.time);
+    syncBuilding(b);
+    if (b.built >= 1) finishBuilding(b);
+    return;
+  }
+  // production / upgrade / research queue
+  const q = b.queue[0];
+  if (q) {
+    if (q.pop && pop(b.team) - q.pop >= ECON.popCap) { q.blocked = true; }
+    else {
+      q.blocked = false;
+      const sp = b.B.lvlSpeed ? b.B.lvlSpeed[b.lvl - 1] : 1;
+      q.t += dt * sp;
+      if (q.t >= q.time) { b.queue.shift(); complete(b, q); }
+    }
+  }
+  // towers
+  if (b.B.weapon) {
+    const W = b.W || (b.W = { ...b.weaponBase, range: 0 });
+    const base = b.weaponBase; W.range = base.range * (b.B.lvlRange[b.lvl - 1]);
+    b.cool -= dt; b.scan -= dt;
+    if (b.scan <= 0) { b.scan = 0.4; b.tgt = findTarget(b, b, W, b.team); }
+    const t = b.tgt;
+    if (t && (!t.alive || tdist(b, t) > W.range * 1.05)) b.tgt = null;
+    if (b.tgt) {
+      const tp = tpos3(b.tgt), want = Math.atan2(tp.x - b.x, tp.z - b.z);
+      b.h += clamp(wrapA(want - b.h), -3 * dt, 3 * dt);
+      if (Math.abs(wrapA(want - b.h)) < 0.1 && b.cool <= 0) {
+        b.cool = W.rof * rand(0.95, 1.15);
+        const d = tdist(b, b.tgt), cls = tclass(b.tgt);
+        const ch = Math.min(0.95, W.acc * (1 - 0.4 * d / W.range) * (cls === 'veh' ? 1.25 : cls === 'bld' ? 1.8 : 1) * (b.tgt === G.P ? 0.6 : 1));
+        const hit = Math.random() < ch, to = aimPoint(b.tgt); if (!hit) { to.x += rand(-2, 2); to.z += rand(-2, 2); to.y += rand(-1, 1); }
+        launch(b, W, muzzle(b), to, hit ? b.tgt : null, W.dmg * W.vs[cls] * dmgMult(b) * rand(0.9, 1.1));
+      }
+    }
+    if (b.m.head) b.m.head.rotation.y = b.h - b.rot;
+  }
+}
+function complete(b, q) {
+  const pl = G.players[b.team];
+  if (q.kind === 'squad' || q.kind === 'veh') {
+    const sq = q.kind === 'squad' ? spawnSquad(b.team, q.key, b.exit.x, b.exit.z, b.rot) : spawnVehicle(b.team, q.key, b.exit.x, b.exit.z, b.rot);
+    if (q.key !== 'harvester') sq.order = { type: 'move', x: b.rally.x + rand(-4, 4), z: b.rally.z + rand(-4, 4) };
+    if (b.team === 0) toast((q.kind === 'squad' ? SQUADS[q.key].name : VEHICLES[q.key].name) + ' ready: ' + sq.call, 'good');
+    sq.fresh = true;
+  } else if (q.kind === 'upgrade') {
+    applyLevel(b);
+    if (b.team === 0) toast(b.B.name + ' upgraded to level ' + b.lvl, 'good');
+  } else if (q.kind === 'research') {
+    pl.research[q.key] = true; delete pl.researching[q.key];
+    if (q.key === 'infArmor') for (const u of G.units) if (u.alive && u.team === b.team && u.kind === 'inf') { u.maxhp *= 1.2; u.hp *= 1.2; }
+    if (q.key === 'vehArmor') for (const u of G.units) if (u.alive && u.team === b.team && u.kind === 'veh') { u.maxhp *= 1.25; u.hp *= 1.25; }
+    if (b.team === 0) toast(RESEARCH[q.key].name + ' researched', 'good');
+  }
+}
+// queue an item; returns '' or a reason
+export function enqueue(b, kind, key) {
+  const pl = G.players[b.team];
+  if (!b.alive || b.built < 1) return 'Not ready';
+  if (b.queue.length >= 5) return 'Queue full';
+  let cost, time, popc = 0;
+  if (kind === 'squad') { const S = SQUADS[key]; if (S.req && !meets(b.team, S.req)) return reqText(S.req); cost = S.cost; time = S.time; popc = S.roster.length; }
+  else if (kind === 'veh') { const Vt = VEHICLES[key]; if (Vt.req && !meets(b.team, Vt.req)) return reqText(Vt.req); cost = Vt.cost; time = Vt.time; popc = Vt.pop; }
+  else if (kind === 'upgrade') { const u = upgradeCost(b); if (!u || b.queue.some(q => q.kind === 'upgrade')) return 'Max level'; cost = u.cost; time = u.time; }
+  else if (kind === 'research') { if (pl.research[key] || pl.researching[key]) return 'Already researched'; cost = RESEARCH[key].cost; time = RESEARCH[key].time; pl.researching[key] = true; }
+  if (popc && pop(b.team) + popc > ECON.popCap) { if (kind === 'research') delete pl.researching[key]; return 'Army is at the population cap'; }
+  if (pl.credits < cost) { if (kind === 'research') delete pl.researching[key]; return 'Not enough credits'; }
+  pl.credits -= cost;
+  b.queue.push({ kind, key, cost, time, t: 0, pop: popc, paid: true });
+  return '';
+}
+export function cancelQueue(b, i) {
+  const q = b.queue[i]; if (!q) return;
+  b.queue.splice(i, 1); G.players[b.team].credits += q.cost;
+  if (q.kind === 'research') delete G.players[b.team].researching[q.key];
+}
+export function meets(team, req) { return G.buildings.some(b => b.alive && b.team === team && b.type === req.b && b.built >= 1 && b.lvl >= req.lvl); }
+export const reqText = req => 'Needs ' + BUILDINGS[req.b].name.toLowerCase() + ' level ' + req.lvl;
+
+/* ---------- world systems ---------- */
+function separate() {
+  const A = G.units.filter(u => u.alive);
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i];
+    for (let j = i + 1; j < A.length; j++) {
+      const b = A[j], dx = b.p.x - a.p.x, dz = b.p.z - a.p.z, rr = a.radius + b.radius + 0.2, d2 = dx * dx + dz * dz;
+      if (d2 < rr * rr && d2 > 1e-6) {
+        const d = Math.sqrt(d2), k = (rr - d) / d * 0.5;
+        let wa = a === G.P ? 0.15 : a.kind === 'veh' ? 0.3 : 1, wb = b === G.P ? 0.15 : b.kind === 'veh' ? 0.3 : 1;
+        if (a.kind === 'veh' && b.kind !== 'veh') { wa = 0.05; wb = 1; } else if (b.kind === 'veh' && a.kind !== 'veh') { wb = 0.05; wa = 1; }
+        a.p.x -= dx * k * wa; a.p.z -= dz * k * wa; b.p.x += dx * k * wb; b.p.z += dz * k * wb;
+      }
+    }
+  }
+  for (const a of A) {
+    eachObs(a.p.x, a.p.z, o => { const dx = a.p.x - o.x, dz = a.p.z - o.z, d = Math.hypot(dx, dz), m = o.r + a.radius; if (d < m && d > 1e-4) { a.p.x = o.x + dx / d * m; a.p.z = o.z + dz / d * m; if (a.kind === 'veh') a.vel *= 0.9; } });
+    a.p.x = clamp(a.p.x, -EDGE, EDGE); a.p.z = clamp(a.p.z, -EDGE, EDGE); a.p.y = groundY(a.p.x, a.p.z);
+  }
+}
+function capture(dt) {
+  for (const p of POINTS) {
+    let c0 = 0, c1 = 0;
+    for (const u of G.units) if (u.alive && u.kind === 'inf' && dxz(u.p, p) < 10) { if (u.team) c1++; else c0++; }
+    const r = ECON.captureRate;
+    if (c0 && !c1) p.prog = Math.min(1, p.prog + dt * r * Math.min(c0, 4));
+    else if (c1 && !c0) p.prog = Math.max(-1, p.prog - dt * r * Math.min(c1, 4));
+    else if (!c0 && !c1 && p.own < 0) p.prog *= 1 - dt * 0.05;
+    const was = p.own;
+    if (p.prog >= 1) p.own = 0; else if (p.prog <= -1) p.own = 1; else if ((p.own === 0 && p.prog <= 0) || (p.own === 1 && p.prog >= 0)) p.own = -1;
+    if (was !== p.own) { if (p.own === 0) toast('Point ' + p.n + ' captured: +' + ECON.pointIncome + ' credits/s', 'good'); else if (p.own === 1) toast('Enemy took point ' + p.n, 'bad'); else toast('Point ' + p.n + ' neutralised'); }
+    if (p.own >= 0) { G.players[p.own].credits += ECON.pointIncome * dt; p.acc = (p.acc || 0) + ECON.pointIncome * dt; }
+    const c = p.own < 0 ? 0xf2e6cc : TEAM[p.own].color;
+    p.ring.material.color.setHex(c); p.disc.material.color.setHex(Math.abs(p.prog) > 0.02 ? TEAM[p.prog > 0 ? 0 : 1].color : 0xf2e6cc);
+    p.disc.material.opacity = 0.1 + Math.abs(p.prog) * 0.16; p.flag.material.color.setHex(c); p.flag.position.y = p.y + 1.5 + Math.abs(p.prog) * 5.8; p.flag.rotation.y = Math.sin(G.time * 2 + p.x) * 0.25;
+  }
+}
+let spotT = 0, oreT = 0;
+function spotting(dt) {
+  spotT -= dt; if (spotT > 0) return; spotT = 0.3;
+  const eyes = [...G.units.filter(u => u.alive && u.team === 0).map(u => [u.p, 65]), ...G.buildings.filter(b => b.alive && b.team === 0).map(b => [b, 50])];
+  const see = p => eyes.some(([e, r]) => Math.abs(e.x - p.x) < r && Math.abs(e.z - p.z) < r && Math.hypot(e.x - p.x, e.z - p.z) < r);
+  for (const e of G.units) if (e.alive && e.team === 1) e.seen = see(e.p);
+  for (const b of G.buildings) if (b.alive && b.team === 1) { b.seen = see(b); if (b.seen) b.known = true; }
+}
+export function syncUnit(u, dt) {
+  const m = u.m, g = m.g;
+  g.position.set(u.p.x, u.p.y, u.p.z); g.rotation.y = u.h;
+  if (u.alive) {
+    if (u.kind === 'inf') {
+      if (u.spd > 0.3) { u.walk += dt * u.spd * 2.4; const s = Math.sin(u.walk) * 0.65; m.lL.rotation.x = s; m.lR.rotation.x = -s; g.position.y += Math.abs(Math.cos(u.walk)) * 0.06; }
+      else { m.lL.rotation.x *= 0.8; m.lR.rotation.x *= 0.8; }
+    } else {
+      // follow terrain pitch
+      const [fx, fz] = fwd(u.h), L = 2;
+      const yf = groundY(u.p.x + fx * L, u.p.z + fz * L), yb = groundY(u.p.x - fx * L, u.p.z - fz * L);
+      g.rotation.x = -Math.atan2(yf - yb, 2 * L); g.position.y = (yf + yb) / 2;
+      for (const w of m.wheels) w.rotation.x += u.vel * dt * 1.8;
+      if (m.turret) m.turret.rotation.y = u.th - u.h;
+      if (m.barrel) m.barrel.rotation.x = -u.pitch;
+      if (m.fill) m.fill.scale.y = Math.max(0.01, u.carry / ECON.harvesterLoad);
+      if (u.hp < u.maxhp * 0.35 && Math.random() < dt * 3) smoke(V(u.p.x, u.p.y + 2, u.p.z), 0.7);
+    }
+    m.ant.visible = u.kind === 'inf' ? u === u.sq.leader && u.sq.units.length > 1 : false;
+    m.ring.visible = G.mode === 'cmd' && u.sq.sel;
+    u.flash -= dt; if (m.fl) m.fl.visible = u.flash > 0;
+    g.visible = !(u === G.P && G.mode === 'fp' && G.trans > 0.55 && u.kind === 'inf') && (u.team === 0 || u.seen || (!!G.P && dxz(u.p, G.P.p) < 95));
+  } else {
+    u.dead += dt; m.ring.visible = false; if (m.fl) m.fl.visible = false; m.ant.visible = false;
+    if (u.kind === 'inf') { g.rotation.x = -Math.min(1, u.dead * 2.2) * Math.PI / 2 * 0.97; if (u.dead > 6) g.position.y -= (u.dead - 6) * 0.7; }
+    else { g.traverse(o => { if (o.isMesh && o.material.color && !o.userData.burnt) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.3); o.userData.burnt = true; } }); if (u.dead < 5 && Math.random() < dt * 6) smoke(V(u.p.x, u.p.y + 2, u.p.z), 1.2); if (u.dead > 9) g.position.y -= (u.dead - 9) * 0.5; }
+    if (u.dead > (u.kind === 'veh' ? 13 : 8) && !u.gone) { u.gone = true; g.parent && g.parent.remove(g); }
+  }
+}
+function buildingVisual(b, dt) {
+  const m = b.m;
+  m.ring.visible = G.selB === b;
+  if (m.fl) { b.flash = (b.flash || 0) - dt; m.fl.visible = b.flash > 0; }
+  if (b.alive && b.built >= 1 && b.hp < b.maxhp * 0.4) { b.smokeT -= dt; if (b.smokeT <= 0) { b.smokeT = 0.25; smoke(V(b.x + rand(-b.r, b.r) * 0.5, b.y + b.B.h, b.z + rand(-b.r, b.r) * 0.5), 1.4); } }
+  if (!b.alive) { b.dead += dt; m.g.position.y = b.y - b.dead * (b.sold ? 2 : 1.4); if (b.dead > 6 && !b.gone) { b.gone = true; m.g.parent && m.g.parent.remove(m.g); } }
+}
+
+export function sim(dt) {
+  G.time += dt;
+  for (const u of G.units) if (u.alive && u !== G.P) unitAI(u, dt);
+  if (G.P && G.P.alive && G.P.kind === 'veh' && G.P.type === 'harvester') harvestTick(G.P, dt);
+  separate();
+  for (const u of G.units) syncUnit(u, dt);
+  if (G.units.length > 300 || G.time % 5 < dt) G.units = G.units.filter(u => !u.gone);
+  for (const b of G.buildings) { if (b.alive) { if (b.B.weapon && !b.weaponBase) b.weaponBase = WEAPON_OF(b); buildingTick(b, dt); } buildingVisual(b, dt); }
+  G.buildings = G.buildings.filter(b => !b.gone);
+  updateProjectiles(dt);
+  capture(dt);
+  spotting(dt);
+  oreT -= dt;
+  if (oreT <= 0) { oreT = 0.5; for (const f of ORE) { if (f.amt < f.max) { f.amt = Math.min(f.max, f.amt + ECON.oreRegen * 0.5); f.dirty = true; } if (f.dirty) { updateOre(f); f.dirty = false; } } }
+  for (const pl of G.players) { const cut = G.time - 30; while (pl.incomeLog.length && pl.incomeLog[0][0] < cut) pl.incomeLog.shift(); }
+}
+const WEAPON_OF = b => WEAPONS[b.B.weapon];
+export { harvestTick };

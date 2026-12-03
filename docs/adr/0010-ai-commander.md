@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Area:** AI
 
 ## Context
 
@@ -20,3 +21,8 @@ A commander that ticks every 2 s: keep harvesters per refinery → walk `AI.buil
 ## Alternatives considered
 
 Utility AI or GOAP: more emergent, much more work. Behaviour trees: good later for unit micro.
+
+## Related
+
+- [ADR 0013](0013-variable-timestep.md)
+- [ADR 0017](0017-testing-strategy.md)

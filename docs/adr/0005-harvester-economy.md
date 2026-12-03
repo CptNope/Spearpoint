@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Area:** Gameplay
 
 ## Context
 
@@ -22,3 +23,7 @@ One resource (ore). **Harvesters** drive to ore fields, fill up to 300, return t
 ## Alternatives considered
 
 Workers with two resources: more UI, more micro. Territory-only income: no harvesting, which goes against the brief.
+
+## Related
+
+- [ADR 0007](0007-capture-points-as-income.md)

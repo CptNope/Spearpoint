@@ -1,0 +1,84 @@
+# Spearpoint — testing
+
+Spearpoint is tested by playing it: a scripted player session and a full AI-vs-AI match, both in a headless browser ([ADR 0017](adr/0017-testing-strategy.md)). On top of that, CI checks that the generated docs are current and that every module parses.
+
+```mermaid
+flowchart LR
+    subgraph CI["Every push (CI)"]
+      A[node --check src/*.js] --> B[gen-docs --check]
+    end
+    subgraph PR["Before merging a gameplay change"]
+      C[tests/smoke.py] --> D[tests/ai_vs_ai.py ×1–3]
+    end
+    subgraph REL["Before a release"]
+      E[Manual checklist] --> F[tests/screenshots.py if visuals changed]
+    end
+```
+
+## Setup (once)
+
+```bash
+pip install playwright
+python3 -m playwright install chromium      # or point SPEARPOINT_CHROME at an installed Chrome
+```
+
+| Variable | Purpose |
+|---|---|
+| `SPEARPOINT_CHROME` | Path to a Chrome or Chromium binary (default: Playwright's bundled Chromium) |
+| `SPEARPOINT_THREE` | Path to a local `three.module.js` 0.160.0, for offline runs (default: fetch from jsDelivr) |
+
+The harness serves the repo from disk through Playwright's request routing at `http://spearpoint.test/`, so **no web server is needed**. Web fonts are blocked in tests, and their load errors are ignored.
+
+## The tests
+
+| Command | What it does | Time | Passes when |
+|---|---|---|---|
+| `python3 tests/smoke.py` | Places a factory, waits for construction, upgrades it, builds a tank, takes control of it, drives and fires, switches to first person and back, takes control of a soldier, checks a harvester delivery | about 2–4 min | All 12 checks pass with no console errors |
+| `python3 tests/ai_vs_ai.py [seconds]` | Two AIs play at 16× speed. Logs economy, structures and armies once per game minute | about 3–8 min | The match ends within 40 minutes of game time with no console errors. Over 25 minutes prints a balance warning. |
+| `python3 tests/screenshots.py` | Recaptures the 7 images in `docs/img/` from a mid-game match | about 5 min | Images written |
+| `node tools/gen-docs.mjs --check` | Verifies the stat tables match `config.js` | < 1 s | Exit code 0 |
+
+Run the Python tests from anywhere: they find the repo root themselves.
+
+### Reading the soak log
+
+```json
+{"time": 369, "credits": [238, 567], "mined": [11336, 7458],
+ "blue": "hq re2 ba2 fa2 gt re ar ct gt", "red": "hq re ba2 fa2 gt re ar ct gt",
+ "blueArmy": "18inf 4harv 0tank 0scout", "redArmy": "18inf 4harv 0tank 0scout",
+ "research": [["infWeapons"], []], "over": false, "defeated": [false, false]}
+```
+
+Structures use their first two letters, with the level appended and `*` while under construction. Things to watch:
+
+- `mined` flat for 3+ game minutes means the economy has stalled (harvesters or expansion are broken).
+- No `fa2` by about 4 minutes means the AI isn't following its build order.
+- Empty `research` past 10 minutes is a known issue (#16 in the roadmap).
+
+## Manual checklist (before a release)
+
+Play one real match against the AI on real hardware, with the developer tools console open.
+
+- [ ] The start screen renders; Deploy works; there are no console errors
+- [ ] Place every structure type; an invalid spot turns the ghost red and the card says why
+- [ ] Shift+click places a second tower; Esc and right-click cancel placement
+- [ ] Train a rifle squad; set a rally point; the squad walks there
+- [ ] Upgrade the barracks to L2 → the AT team unlocks; upgrade the factory to L2 → the tank unlocks
+- [ ] Research one item and see the effect (for example health bars grow with Body armour)
+- [ ] Cancel a queued item and get a full refund; sell a structure and get a partial refund
+- [ ] Right-click an ore field with a harvester selected and it goes there
+- [ ] Take control of a soldier: WASD, sprint, aim, fire, reload, V, T, G, Q/E all work
+- [ ] Take control of a tank and a scout car: drive, steer, aim the turret, fire, V
+- [ ] Take control of a harvester: mine by stopping in ore, unload on a dock
+- [ ] Let the soldier you control die, and control passes to a squadmate
+- [ ] Ctrl+right-click attack-move; right-click an enemy structure to attack it
+- [ ] Minimap: click to look, right-click to move
+- [ ] Survive the first AI wave (around 3:20–5:00)
+- [ ] Destroy the enemy HQ, barracks and factory and the Victory screen appears
+- [ ] Note the frame rate with both armies large (the targets are in the [roadmap](ROADMAP.md#targets))
+
+## Known testing limits
+
+- Headless Chrome renders in software (SwiftShader), so **frame-rate numbers from these tests mean nothing**. Measure on real hardware.
+- Soak outcomes are random (`Math.random` with a variable timestep). The test asserts a clean finish, not a winner ([ADR 0013](adr/0013-variable-timestep.md)).
+- Pointer lock doesn't work headless. The drag-to-look fallback is what gets exercised.

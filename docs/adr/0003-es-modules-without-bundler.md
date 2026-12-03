@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Area:** Code structure
 
 ## Context
 
@@ -22,3 +23,8 @@ Split the code into `src/*.js` native ES modules, loaded by the browser with `<s
 ## Alternatives considered
 
 Keep one file: simplest, but painful past about 1,000 lines. Vite: best developer experience, but adds a build workflow to Pages and node_modules to every session. Revisit if the code passes about 8k lines or needs TypeScript.
+
+## Related
+
+- [ADR 0002](0002-three-js-static-site.md)
+- [ADR 0012](0012-dom-hud.md)

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Area:** Gameplay
 
 ## Context
 
@@ -21,3 +22,7 @@ Model **every controllable unit as a member of a Squad**. A vehicle is a squad o
 ## Alternatives considered
 
 Separate vehicle and infantry systems: duplicated order and selection logic. An ECS: overkill for this size.
+
+## Related
+
+- [ADR 0008](0008-possession-model.md)

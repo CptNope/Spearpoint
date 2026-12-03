@@ -40,7 +40,7 @@ export function toCommand() {
     sq.hold = null; sq.follow = true;
     if (P.kind === 'veh') { P.vel = 0; if (P.type === 'harvester') P.hs = P.carry > 0 ? 'toRef' : 'toField'; }
   }
-  G.P = null; G.mode = 'cmd'; G.firing = G.aiming = false;
+  G.P = null; G.mode = 'cmd'; G.firing = G.aiming = false; G.hurt = 0;
   document.body.classList.remove('direct');
   if (document.pointerLockElement) document.exitPointerLock();
   startTrans();

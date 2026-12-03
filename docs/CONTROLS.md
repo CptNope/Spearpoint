@@ -1,0 +1,97 @@
+# Spearpoint — controls
+
+Keyboard and mouse. Touch isn't supported yet (see the [roadmap](ROADMAP.md)).
+
+```mermaid
+stateDiagram-v2
+    [*] --> Command: Deploy
+    Command --> Placing: click a Build menu item
+    Placing --> Command: click to place / Esc / right-click
+    Placing --> Placing: Shift+click places another
+    Command --> ThirdPerson: double-click a unit / F / unit in the command card
+    ThirdPerson --> FirstPerson: V
+    FirstPerson --> ThirdPerson: V
+    ThirdPerson --> ThirdPerson: Q / E another squadmate
+    ThirdPerson --> Command: Tab, or squad wiped out
+    FirstPerson --> Command: Tab, or squad wiped out
+```
+
+## Everywhere
+
+| Key | Action |
+|---|---|
+| **P** | Pause or resume |
+| **M** | Mute or unmute |
+
+## Command view
+
+| Input | Action |
+|---|---|
+| **W A S D** / arrow keys | Pan the camera |
+| Middle mouse drag | Pan the camera |
+| **Q / E** | Rotate the camera |
+| Mouse wheel | Zoom (the view tilts toward top-down as you zoom out) |
+| **Home** | Jump to your headquarters |
+| **Space** | Centre on the selection (or your whole army) |
+| Left-click a unit | Select its squad or vehicle |
+| Left-click a structure | Select it and open its command card |
+| Left-drag | Box-select (combat units first; harvesters only if the box holds nothing else) |
+| **Shift** + click or drag | Add to or remove from the selection |
+| Double-click a unit | Take control of it |
+| **F** / **Tab** | Take control of the selected squad's leader (or your first squad) |
+| **1–9** | Select a group from the army list; tap twice to centre on it |
+| **H** | Halt the selected groups |
+| **Esc** | Cancel placement, or clear the selection |
+| Right-click ground | Move the selection there |
+| **Ctrl** + right-click | Attack-move (stop and fight anything met on the way) |
+| Right-click an enemy unit or structure | Attack it |
+| Right-click an ore field (harvesters selected) | Harvest from that field |
+| Right-click ground (production structure selected) | Set the rally point |
+| Minimap left-click | Move the camera there |
+| Minimap right-click | Order the selection there, or set the rally point |
+
+### Building
+
+| Input | Action |
+|---|---|
+| Click a **Build** menu item | Start placing that structure (the ghost turns red where you can't build) |
+| Left-click | Place it (credits are charged now; construction then takes the build time) |
+| **Shift** + left-click | Place it and keep placing another |
+| Right-click / **Esc** | Cancel placement |
+| Command card buttons | Train, build, research, upgrade, sell |
+| Click a queued item | Cancel it for a full refund |
+
+## Controlling a soldier
+
+| Input | Action |
+|---|---|
+| Click the view | Capture the mouse (or hold any mouse button and drag to look) |
+| **W A S D** | Move |
+| **Shift** | Sprint (forward only) |
+| Mouse | Aim |
+| Left mouse | Fire (hold for automatic weapons) |
+| Right mouse | Aim down sights: tighter spread, zoom, slower movement (the marksman gets a scope) |
+| **R** | Reload |
+| **V** | Switch between first and third person |
+| Mouse wheel | Third-person camera distance |
+| **T** | Send your squad to the crosshair (they hold there) |
+| **G** | Squad follows you or holds where you stand |
+| **Q / E** | Jump to the previous or next soldier in the squad |
+| **1–9** | Jump to the leader of that group |
+| **Tab** | Back to the command view |
+
+## Controlling a vehicle
+
+| Input | Action |
+|---|---|
+| **W / S** | Accelerate forward or reverse (reverse is half speed) |
+| **A / D** | Steer (tanks pivot on the spot; wheeled vehicles steer only while moving) |
+| **Shift** | Boost (+20% forward speed) |
+| Mouse | Aim the turret (it turns at a limited rate) |
+| Left mouse | Fire once the turret has lined up |
+| Right mouse | Zoom (the tank gets a gunner's sight) |
+| **V** | Third person or the gunner's/driver's view |
+| Mouse wheel | Third-person camera distance |
+| **Tab** | Back to the command view (harvesters resume harvesting on their own) |
+
+**Harvesters:** stop inside an ore field to mine, and stop on a refinery's dock to unload.

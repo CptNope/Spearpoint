@@ -1,6 +1,6 @@
 // Creating, damaging and destroying units, vehicles and buildings.
 import { THREE, V, fwd, rgt, rand, dxz } from './engine.js';
-import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, UPGRADE, MAP } from './config.js';
+import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, upgradeCostFor } from './config.js';
 import { G } from './state.js';
 import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
@@ -109,11 +109,7 @@ export function syncBuilding(b) {
   m.chev.forEach((c, i) => (c.visible = b.lvl > i + 1));
   const s = 1 + (b.lvl - 1) * 0.04; m.body.scale.x = m.body.scale.z = s;
 }
-export function upgradeCost(b) {
-  const i = b.lvl - 1; if (b.lvl >= UPGRADE.maxLvl) return null;
-  if (b.type === 'hq') return { cost: UPGRADE.hqCost[i], time: UPGRADE.hqTime[i] };
-  return { cost: Math.round(b.B.cost * UPGRADE.costFrac[i] / 50) * 50, time: Math.round(b.B.time * UPGRADE.timeFrac[i] + 6) };
-}
+export const upgradeCost = b => upgradeCostFor(b.type, b.lvl);
 export function applyLevel(b) {
   const B = b.B, frac = b.hp / b.maxhp;
   b.lvl++;

@@ -1,6 +1,6 @@
 # Spearpoint — controls
 
-Keyboard and mouse. Touch isn't supported yet (see the [roadmap](ROADMAP.md)).
+Keyboard and mouse, a controller (Xbox or PlayStation layout through the Gamepad API), or touch. The HUD switches its hints and on-screen controls to whichever device you used last ([ADR 0019](adr/0019-input-abstraction.md)).
 
 ```mermaid
 stateDiagram-v2
@@ -69,8 +69,8 @@ stateDiagram-v2
 | **W A S D** | Move |
 | **Shift** | Sprint (forward only) |
 | Mouse | Aim |
-| Left mouse | Fire (hold for automatic weapons) |
-| Right mouse | Aim down sights: tighter spread, zoom, slower movement (the marksman gets a scope) |
+| Left mouse | Fire. Rifle and LMG are automatic (hold); the marksman rifle and rocket fire once per click |
+| Right mouse | Aim down sights: tighter spread, zoom, slower movement, sights line up (the marksman gets a scope) |
 | **R** | Reload |
 | **V** | Switch between first and third person |
 | Mouse wheel | Third-person camera distance |
@@ -95,3 +95,76 @@ stateDiagram-v2
 | **Tab** | Back to the command view (harvesters resume harvesting on their own) |
 
 **Harvesters:** stop inside an ore field to mine, and stop on a refinery's dock to unload.
+
+## Controller
+
+Standard mapping (Xbox names; PlayStation: A = ✕, B = ○, X = □, Y = △). Plug in or press any button and the HUD switches to controller hints.
+
+### Command view
+
+| Input | Action |
+|---|---|
+| Left stick | Move the cursor (pushing it against an edge pans) |
+| Right stick | Pan the camera |
+| D-pad up / down | Zoom in / out |
+| D-pad left / right | Rotate the camera |
+| **A** | Select what's under the cursor, or press the HUD button under it (Build menu, command card, army list, minimap) |
+| Hold **A** and move | Box-select |
+| **A** twice on a unit | Take control of it |
+| **X** | Move, attack, harvest or set the rally point at the cursor (like right-click) |
+| **RT** + **X** | Attack-move |
+| **Y** | Take control of the selected group's leader |
+| **LB / RB** | Previous / next group (selects and centres) |
+| **LT** | Halt the selected groups |
+| **B** | Cancel placement, or clear the selection |
+| **Start** | Pause · **Back/View**: mute |
+
+### In the field
+
+| Input | Action |
+|---|---|
+| Left stick | Move (partial tilt walks slowly) or drive |
+| Left stick click | Sprint (stays on until you stop) |
+| Right stick | Look, or aim the turret. Look slows slightly over an enemy (light aim assist) |
+| **RT** | Fire |
+| **LT** | Aim down sights |
+| **X** | Reload |
+| **Y** | First or third person |
+| **LB / RB** | Previous / next squadmate |
+| D-pad up | Send your squad to the crosshair |
+| D-pad down | Squad follows you or holds |
+| **B** | Back to the command view |
+
+## Touch
+
+Panels fold on small screens; tap a panel title (**Army**, **Build**) to open or close it. **Full screen** in the action bar hides the browser's own controls on phones.
+
+### Command view
+
+| Gesture | Action |
+|---|---|
+| Tap a unit or structure | Select it |
+| Double-tap a unit | Take control of it |
+| Tap the ground or an enemy (with a selection) | Move there, attack it, harvest, or set the rally point |
+| Long-press the ground (with a selection) | Attack-move |
+| Drag one finger | Pan |
+| Pinch | Zoom |
+| Twist two fingers | Rotate |
+| **Box select** button, then drag | Box-select |
+| **Attack-move** button, then tap | Attack-move to that point |
+| **Take control**, **Halt**, **Clear**, **Home**, **Pause**, **Full screen** | As named |
+| Build menu, then tap the map, then **Place here** | Build (drag or tap to move the ghost first; **Cancel** to stop) |
+
+### In the field
+
+| Control | Action |
+|---|---|
+| Left side of the screen | Virtual stick: move (push fully forward to sprint) |
+| Drag on the right side | Look or aim |
+| **Fire** | Fire (hold for automatic weapons) |
+| **Aim** | Toggle aiming down sights |
+| **Reload**, **View**, **‹ ›** (switch soldier), **Send squad**, **Follow / hold** | As named |
+| **Command** | Back to the command view |
+
+![Touch command view on a phone-sized screen](img/touch-command.jpg)
+![Touch controls in the field](img/touch-field.jpg)

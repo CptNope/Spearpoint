@@ -1,10 +1,11 @@
 // The simulation tick: movement, pathing, harvesting, combat, projectiles, construction, production, economy.
-import { V, rand, clamp, wrapA, fwd, rgt, dxz } from './engine.js';
+import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp } from './engine.js';
 import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS } from './config.js';
 import { G, pop } from './state.js';
 import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } from './world.js';
 import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader } from './entities.js';
-import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust } from './fx.js';
+import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
+import { MUZZLE, SHOULDER_Y, HIP_Y } from './models.js';
 import { toast } from './hud.js';
 
 /* ---------- movement ---------- */
@@ -181,8 +182,10 @@ function findTarget(u, from, W, team) {
 export function muzzle(u) {
   if (u.isBuilding) { const [fx, fz] = fwd(u.h); return V(u.x + fx * 2, u.y + 4.3, u.z + fz * 2); }
   if (u.kind === 'veh') { const [fx, fz] = fwd(u.th), L = u.type === 'tank' ? 4.9 : 1.6; return V(u.p.x + fx * L, u.p.y + (u.type === 'tank' ? 1.95 : 1.95) + Math.sin(u.pitch) * L, u.p.z + fz * L); }
-  const [fx, fz] = fwd(u.h), [rx, rz] = rgt(u.h), L = u.type === 'marksman' ? 1.35 : u.type === 'rocket' ? 0.9 : 1.0;
-  return V(u.p.x + rx * 0.3 + fx * L, u.p.y + (u.type === 'rocket' ? 1.62 : 1.34), u.p.z + rz * 0.3 + fz * L);
+  // infantry: the muzzle point of the role's weapon, carried by the aiming rig (pitch, then heading)
+  const [mx, my, mz] = MUZZLE[u.type], p = u.aimPitch || 0, cp = Math.cos(p), sp = Math.sin(p);
+  const y = my * cp + mz * sp, z = -my * sp + mz * cp, ch = Math.cos(u.h), sh = Math.sin(u.h);
+  return V(u.p.x + mx * ch + z * sh, u.p.y + SHOULDER_Y + y, u.p.z - mx * sh + z * ch);
 }
 function combat(u, dt) {
   if (!u.W) return;
@@ -199,6 +202,7 @@ function combat(u, dt) {
       if (d > W.range * 1.08) u.tgt = null;
       else {
         want = Math.atan2(dx, dz);
+        if (!isVeh) { const ap = aimPoint(t); u.aimPitch = lerp(u.aimPitch || 0, Math.atan2(ap.y - (u.p.y + SHOULDER_Y), Math.max(1, d)), 1 - Math.exp(-8 * dt)); }
         const aimH = isVeh ? u.th : u.h;
         if (Math.abs(wrapA(want - aimH)) < (W.proj ? 0.08 : 0.25) && u.cool <= 0 && u.rl <= 0) fireAt(u, t, d);
       }
@@ -222,15 +226,18 @@ export function fireAt(u, t, d) {
 }
 // shared by AI and player: tracer or projectile
 export function launch(u, W, from, to, hitT, dmg) {
-  u.flash = 0.06;
+  u.flash = 0.06; u.recoil = 1;
+  muzzleLight(from, W.proj ? 2.2 : u.kind === 'veh' || u.isBuilding ? 1.3 : 1);
   sound(from, W.proj === 'rocket' ? 'rocket' : W.proj === 'shell' ? 'cannon' : u.type || 'rifle', u === G.P);
   if (W.proj) {
     const dir = to.clone().sub(from), len = dir.length(); dir.normalize();
     const m = projMesh(W.proj); m.position.copy(from); m.lookAt(to);
     G.projectiles.push({ m, from, to, dir, len, t: 0, speed: W.speed, hitT, dmg, base: W.dmg * dmgMult(u), W, src: u, team: u.team, trail: 0 });
   } else {
-    tracer(from, to, u.team);
-    if (hitT) damage(hitT, dmg, u);
+    tracer(from, to, u.team, u === G.P);
+    if (hitT) { impact(to, tclass(hitT)); damage(hitT, dmg, u); }
+    else if (u === G.P) impact(to, G.lastHitSurface || 'ground');
+    else if (Math.random() < 0.35) impact(V(to.x, groundY(to.x, to.z) + 0.05, to.z), 'ground');
   }
 }
 function updateProjectiles(dt) {
@@ -381,14 +388,33 @@ function spotting(dt) {
   for (const e of G.units) if (e.alive && e.team === 1) e.seen = see(e.p);
   for (const b of G.buildings) if (b.alive && b.team === 1) { b.seen = see(b); if (b.seen) b.known = true; }
 }
+// walk cycle with knees, low-ready vs raised weapon, aim pitch, recoil and hit flinch
+function animateSoldier(u, m, dt) {
+  const k = Math.min(1, u.spd / 4);
+  if (u.spd > 0.3) u.walk += dt * u.spd * 2.3;
+  const w = u.walk, sw = k > 0.05 ? 1 : 0;
+  m.thL.rotation.x = lerp(m.thL.rotation.x, Math.sin(w) * 0.6 * k * sw, 1 - Math.exp(-14 * dt));
+  m.thR.rotation.x = lerp(m.thR.rotation.x, -Math.sin(w) * 0.6 * k * sw, 1 - Math.exp(-14 * dt));
+  m.shL.rotation.x = lerp(m.shL.rotation.x, Math.max(0, Math.sin(w + 1.3)) * 1.0 * k * sw, 1 - Math.exp(-14 * dt));
+  m.shR.rotation.x = lerp(m.shR.rotation.x, Math.max(0, -Math.sin(w + 1.3)) * 1.0 * k * sw, 1 - Math.exp(-14 * dt));
+  m.body.position.y = HIP_Y + Math.abs(Math.cos(w)) * 0.045 * k - 0.02 * k;
+  u.recoil = Math.max(0, (u.recoil || 0) - dt * 9);
+  u.flinch = Math.max(0, (u.flinch || 0) - dt * 4);
+  m.body.rotation.x = 0.1 * k - u.recoil * 0.04;
+  m.body.rotation.z = Math.sin(u.flinch * 22) * 0.09 * u.flinch;
+  // raise the weapon when engaging or controlled, otherwise carry it at low ready
+  const engaged = u === G.P || u.tgt || u.flash > -1.5;
+  u.ready = lerp(u.ready || 0, engaged ? 1 : 0, 1 - Math.exp(-6 * dt));
+  m.rig.rotation.x = lerp(0.55, -(u.aimPitch || 0), u.ready) - u.recoil * 0.12;
+  m.rig.rotation.y = lerp(0.35, 0, u.ready);
+  m.rig.position.z = -u.recoil * 0.06;
+}
 export function syncUnit(u, dt) {
   const m = u.m, g = m.g;
   g.position.set(u.p.x, u.p.y, u.p.z); g.rotation.y = u.h;
   if (u.alive) {
-    if (u.kind === 'inf') {
-      if (u.spd > 0.3) { u.walk += dt * u.spd * 2.4; const s = Math.sin(u.walk) * 0.65; m.lL.rotation.x = s; m.lR.rotation.x = -s; g.position.y += Math.abs(Math.cos(u.walk)) * 0.06; }
-      else { m.lL.rotation.x *= 0.8; m.lR.rotation.x *= 0.8; }
-    } else {
+    if (u.kind === 'inf') animateSoldier(u, m, dt);
+    else {
       // follow terrain pitch
       const [fx, fz] = fwd(u.h), L = 2;
       const yf = groundY(u.p.x + fx * L, u.p.z + fz * L), yb = groundY(u.p.x - fx * L, u.p.z - fz * L);
@@ -401,7 +427,8 @@ export function syncUnit(u, dt) {
     }
     m.ant.visible = u.kind === 'inf' ? u === u.sq.leader && u.sq.units.length > 1 : false;
     m.ring.visible = G.mode === 'cmd' && u.sq.sel;
-    u.flash -= dt; if (m.fl) m.fl.visible = u.flash > 0;
+    if (m.fl) { if (u.flash > 0 && !m.fl.visible) { m.fl.rotation.z = Math.random() * 6.28; m.fl.scale.multiplyScalar(0); m.fl.scale.setScalar((u.kind === 'veh' ? (u.type === 'tank' ? 4 : 1.6) : u.type === 'rocket' ? 1.8 : 1) * (0.8 + Math.random() * 0.5)); } m.fl.visible = u.flash > 0; }
+    u.flash -= dt;
     g.visible = !(u === G.P && G.mode === 'fp' && G.trans > 0.55 && u.kind === 'inf') && (u.team === 0 || u.seen || (!!G.P && dxz(u.p, G.P.p) < 95));
   } else {
     u.dead += dt; m.ring.visible = false; if (m.fl) m.fl.visible = false; m.ant.visible = false;

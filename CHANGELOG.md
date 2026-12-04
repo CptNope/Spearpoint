@@ -5,7 +5,33 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- v0.3 AI siege behaviour to fix match pacing (see `docs/BALANCE.md` and the roadmap).
+- v0.4 Tactics, starting with AI siege behaviour to fix match pacing (see `docs/BALANCE.md` and the roadmap).
+
+## [0.3.0] — 2026-12-04
+
+Look, feel and input: new models, better shooting, controller and touch.
+
+### Added
+- **Soldier models**: knees, arms holding the weapon, a modelled weapon per role (rifle, LMG with box magazine and bipod, scoped marksman rifle, shoulder rocket launcher), helmet with goggles, vest with pouches, pack. Built from merged vertex-coloured parts: 6 visible draw calls per soldier (was 7) with far more detail (ADR 0020).
+- **Soldier animation**: knee-bending walk, weapons carried at low ready and raised when engaging, aim tracking up and down, recoil, flinch when hit.
+- **Vehicle models refreshed**: tank (road wheels, skirts, cupola, stowage, smoke launchers, fume extractor), scout car (windscreen, roll cage, driver), harvester (cab glazing, lights, exhaust).
+- **First-person weapons**: the soldier's own rig as the viewmodel, with aim down sights per role, sway, bob, a reload dip and recoil kick, plus a scope overlay for the marksman (ADR 0021).
+- **Shooting feel**: instanced glowing tracers, muzzle flashes that light the scene, impact sparks and dirt kicks, camera recoil with partial recovery, layered synthesised gunfire (crack, thump, echo) per weapon, hit and kill ticks, reload and empty-click sounds.
+- **Semi-automatic weapons**: the marksman rifle, rocket and tank cannon fire once per press.
+- **Controller support**: a command-view cursor that also presses HUD buttons (build menu, command card, army list, minimap), box select by holding A, X to order, RT+X to attack-move, Y to take control; twin-stick field controls with light aim assist (ADR 0019).
+- **Touch support**: tap to select or order, drag to pan, pinch to zoom, twist to rotate, double-tap to take control, long-press to attack-move, an action bar, Place/Cancel for building, a virtual stick with look-drag and field buttons, folding panels on small screens, and a Full screen button.
+- The HUD switches its hints and on-screen controls to the last device used.
+- `tests/input_test.py`: 29 touch and controller checks with emulated touches and a fake gamepad.
+- ADRs 0019 (input abstraction), 0020 (merged vertex-colour models) and 0021 (weapon feel); CONTROLS.md controller and touch sections; new screenshots.
+
+### Changed
+- Player hitboxes match the new model: head, chest, hips and legs (the chest sphere shrank from 0.5 to 0.33 m).
+- A double-tap or double-click anywhere on the same squad takes control (fingers needn't hit the same soldier).
+- Roadmap renumbered: v0.3 is this release, and Tactics (with the AI siege work) is now v0.4.
+- `?speed` is adjustable at runtime (`window.__spearpoint.speed`) for tests.
+
+### Fixed
+- `setPointerCapture` could throw on a lifted finger and drop the tap.
 
 ## [0.2.2] — 2026-12-04
 

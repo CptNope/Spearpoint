@@ -79,7 +79,7 @@ flowchart LR
 
 **Diagnosis (from the soak logs):** with two identical AIs, defence beats attack. Waves of 3–8 groups walk into upgraded gun and cannon towers one after another, the defender's barracks keeps sending fresh squads into the fight next to its own towers, and neither side ever gathers enough at once to break a base. Retargeting waves at production buildings, counting tanks double and capping late towers (run 4) made it worse in that sample, so those changes were reverted.
 
-**Likely fixes (v0.3 AI work, not more number tuning):**
+**Likely fixes (v0.4 AI work, not more number tuning):**
 1. Waves gather at a forward rally point and attack together, rather than streaming in.
 2. Squads under 30% strength retreat and regroup instead of feeding the defence.
 3. Tanks lead sieges and stay out of cannon-tower range until infantry has cleared gun towers.
@@ -128,4 +128,5 @@ Credits per minute for one harvester as a function of how far the field is from 
 | 2026-12-04 | AT team, tank and scout changes; research in the build order; tank priority with an infantry cap of 7 + up to 3 | Imbalance and no research (0.2.2) | Run 1: red won at 36:15, all research done by 12:24, but no tanks before about 12:00 (deadlock) |
 | 2026-12-04 | First two tanks ignore build-order savings | Tank/saving deadlock | Run 2: red won at 37:33, tanks by 6:00, but income flattened after about 12 minutes |
 | 2026-12-04 | Ore field 10,000 → 14,000, regrowth 2 → 5/s | The map was being mined out | Run 3: blue won at 41:06, mined credits rising all match, research done by 12:00 |
-| 2026-12-04 | (reverted) Waves target production, tanks count double, 3 extra towers, 90 s waves | Try to break defensive stalls | Run 4: no finish by 45:21. Reverted; pacing moved to v0.3 AI work |
+| 2026-12-04 | Player hitboxes match the new soldier model (chest sphere 0.5 → 0.33 m, head 0.27 → 0.17 m, new hips sphere); marksman rifle, rocket and tank cannon become semi-automatic | v0.3 models and shooting feel | Player shots are harder to land and reward aim; AI fire is unchanged (ADR 0016). Not soak-relevant |
+| 2026-12-04 | (reverted) Waves target production, tanks count double, 3 extra towers, 90 s waves | Try to break defensive stalls | Run 4: no finish by 45:21. Reverted; pacing moved to v0.4 AI work |

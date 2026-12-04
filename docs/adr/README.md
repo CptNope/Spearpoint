@@ -14,14 +14,17 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0008](0008-possession-model.md) | Possessed units become the acting leader; vehicles hand over their turret | Gameplay | Accepted |
 | [0009](0009-data-driven-tuning.md) | All tuning numbers live in config.js | Code structure | Accepted, amended by ADR 0018 |
 | [0010](0010-ai-commander.md) | A scripted build-order AI, with AI-vs-AI used as the test harness | AI | Accepted |
-| [0011](0011-procedural-low-poly-art.md) | Procedural low-poly art, no asset pipeline | Rendering | Accepted |
+| [0011](0011-procedural-low-poly-art.md) | Procedural low-poly art, no asset pipeline | Rendering | Accepted, amended by ADR 0020 |
 | [0012](0012-dom-hud.md) | HUD in the DOM, re-rendered at 5 Hz, with pointerdown delegation | UI | Accepted |
 | [0013](0013-variable-timestep.md) | Variable timestep capped at 50 ms, with a speed multiplier | Simulation | Accepted |
 | [0014](0014-fog-of-war.md) | Fog of war: units seen by proximity, structures remembered once spotted | Gameplay | Accepted |
-| [0015](0015-synthesised-audio.md) | Synthesised WebAudio instead of sound files | Audio | Accepted |
+| [0015](0015-synthesised-audio.md) | Synthesised WebAudio instead of sound files | Audio | Accepted, amended by ADR 0021 |
 | [0016](0016-asymmetric-combat.md) | Asymmetric combat: AI shots roll to hit, player shots are ray casts | Combat | Accepted |
 | [0017](0017-testing-strategy.md) | Testing with AI-vs-AI matches and scripted browser sessions | Quality | Accepted |
 | [0018](0018-generated-stat-tables.md) | Stat tables in the docs are generated from config.js | Docs | Accepted |
+| [0019](0019-input-abstraction.md) | One action layer for mouse, touch and controller | Input | Accepted |
+| [0020](0020-merged-vertex-colour-models.md) | Models built from merged, vertex-coloured parts | Rendering | Accepted |
+| [0021](0021-weapon-feel.md) | Weapon feel: shared-rig viewmodels, instanced tracers, layered synthesised sound | Combat | Accepted |
 
 ## How the decisions connect
 
@@ -33,6 +36,10 @@ flowchart LR
       A0002 --> A0011[0011 Procedural low-poly art]
       A0003 --> A0012[0012 DOM HUD]
       A0011 --> A0015[0015 Synthesised audio]
+      A0011 -->|amended by| A0020[0020 Merged vertex-colour models]
+      A0015 -->|amended by| A0021[0021 Weapon feel]
+      A0020 --> A0021
+      A0012 --> A0019[0019 Input abstraction]
     end
     subgraph Game
       A0004[0004 Squads everywhere] --> A0008[0008 Possession model]

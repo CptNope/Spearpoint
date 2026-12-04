@@ -112,6 +112,12 @@ body.direct #me{display:block}
 #toasts .t{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;transition:opacity .4s,transform .4s;white-space:nowrap}
 #toasts .t.bad{border-color:rgba(255,90,60,.6)}#toasts .t.good{border-color:rgba(77,139,255,.7)}
 #toasts .t.out{opacity:0;transform:translateY(-6px)}
+#scope{inset:0;pointer-events:none;display:none;background:radial-gradient(circle at center,transparent 0,transparent 31vmin,#050607 31.4vmin);z-index:1}
+body.scoped #scope{display:block}body.scoped #cross{display:none!important}
+#scope::before,#scope::after{content:"";position:absolute;background:#050607}
+#scope::before{left:50%;top:calc(50% - 31vmin);width:1.5px;height:62vmin;transform:translateX(-50%)}
+#scope::after{top:50%;left:calc(50% - 31vmin);height:1.5px;width:62vmin;transform:translateY(-50%)}
+#scope i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ff5a3c}
 #hurt{inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,10,.75));opacity:0;z-index:1}
 #box{border:1px solid var(--sel);background:rgba(141,255,176,.1);display:none;pointer-events:none}
 
@@ -131,6 +137,44 @@ body.direct #me{display:block}
 .fine{font-size:13px;color:var(--dim);margin:14px 0 0}
 #end .card{text-align:center;max-width:520px}
 #err{position:fixed;right:12px;bottom:12px;z-index:9;display:none;padding:10px 14px}
+/* controller cursor */
+#padcursor{left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none;display:none;z-index:4}
+#padcursor::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:var(--gold);border-radius:50%}
+body:not(.dev-pad) #padcursor,body.direct #padcursor{display:none!important}
+body:not(.dev-kbm) #lockhint{display:none!important}
+body.dev-touch.playing.direct #tstick{display:block}
+#tstick.idle{opacity:.45}
+/* touch */
+#app canvas{touch-action:none}
+#tbar,#tplace,#tfield,#tstick{display:none}
+body.dev-touch.playing.placing #tplace{display:flex}
+body.dev-touch.playing.direct #tfield{display:block}
+#tbar{left:12px;bottom:12px;gap:5px;padding:5px;width:236px;grid-template-columns:1fr 1fr}
+body.dev-touch.playing:not(.direct) #tbar{display:grid}
+#tbar button{padding:6px 8px;min-height:42px;font-size:13px}
+body.dev-touch #card{left:260px;right:144px;width:auto;transform:none;bottom:12px}
+@media(min-width:1101px){body.dev-touch #card{right:224px}}
+#tbar button,#tplace button,.tcol button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:8px 12px;min-height:44px;font:600 14px 'Chakra Petch',sans-serif}
+#tbar button.on{border-color:var(--gold);background:rgba(255,207,90,.18)}
+#tplace{left:50%;top:70px;transform:translateX(-50%);gap:8px;padding:8px}
+#tplace .go{font-size:16px;padding:8px 18px;min-height:44px}
+#tfield{inset:0;pointer-events:none}
+#tfield button{pointer-events:auto;touch-action:none}
+.tcol{position:absolute;right:12px;top:12px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:330px}
+.tcol button{background:rgba(12,16,20,.7)}
+#tfield .round{position:absolute;border-radius:50%;background:rgba(12,16,20,.55);border:2px solid rgba(255,255,255,.35);font:700 14px 'Chakra Petch',sans-serif;color:#fff}
+#fFire{right:26px;bottom:30px;width:96px;height:96px;border-color:rgba(255,90,60,.8)!important;background:rgba(255,90,60,.25)!important}
+#fAim{right:136px;bottom:40px;width:68px;height:68px}
+#fReload{right:44px;bottom:142px;width:62px;height:62px}
+#tfield .round.on{background:rgba(255,207,90,.35)!important}
+#tstick{left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(12,16,20,.25);pointer-events:none;z-index:3}
+#tstick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(255,255,255,.55)}
+body.dev-touch.direct #mini,body.dev-touch.direct #army,body.dev-touch #help{display:none!important}
+.panel.collapsed>:not(h2){display:none}
+.panel h2{cursor:pointer}
+body.dev-touch .panel.collapsed h2::after{content:" \25BE"}
+.dev{font-size:13px;color:#c9d1d9;margin:0 0 8px}
+@media(max-height:560px){body.dev-touch #res{width:200px;padding:6px 10px}body.dev-touch #res .cr .num{font-size:20px}body.dev-touch #army{top:96px;width:200px;max-height:calc(100% - 200px)}body.dev-touch #mini,body.dev-touch #mini canvas{width:120px;height:120px}body.dev-touch #card{max-height:36vh;bottom:64px}body.dev-touch #me{bottom:8px;min-width:240px;padding:6px 10px}}
 @media(max-width:1100px){#help{display:none!important}#card{width:min(520px,calc(100% - 300px));left:calc(50% - 100px)}}
 @media(max-width:760px){.ctl{grid-template-columns:1fr}#army{width:200px}#res{width:200px}#build{width:160px}#mini,#mini canvas{width:140px;height:140px}#card{left:12px;transform:none;width:calc(100% - 180px)}}
 @media(prefers-reduced-motion:reduce){#toasts .t{transition:none}}

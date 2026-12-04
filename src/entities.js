@@ -4,7 +4,7 @@ import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP
 import { G } from './state.js';
 import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
-import { explosion } from './fx.js';
+import { explosion, sound } from './fx.js';
 import { toast } from './hud.js';
 
 let UID = 0, SID = 0, BID = 0;
@@ -46,7 +46,7 @@ export function spawnVehicle(team, type, x, z, h) {
 }
 export function setLeader(sq, u) { const o = sq.leader; if (o && o !== u) { const s = o.slot; o.slot = u.slot; u.slot = s; } sq.leader = u; }
 export const tclass = t => (t.isBuilding ? 'bld' : t.kind === 'veh' ? 'veh' : 'inf');
-export function aimPoint(t) { return t.isBuilding ? V(t.x, t.y + t.B.h * 0.45, t.z) : V(t.p.x, t.p.y + (t.kind === 'veh' ? 1.3 : 1.3), t.p.z); }
+export function aimPoint(t) { return t.isBuilding ? V(t.x, t.y + t.B.h * 0.45, t.z) : V(t.p.x, t.p.y + (t.kind === 'veh' ? 1.3 : 1.25), t.p.z); }
 export const tpos = t => (t.isBuilding ? t : t.p);
 export const tdist = (a, t) => dxz(a, tpos(t)) - (t.isBuilding ? t.r : 0);
 export function dmgMult(src) {
@@ -59,9 +59,9 @@ export function damage(t, amount, src) {
   if (!t.alive) return;
   const mine = t === G.P;
   t.hp -= amount * (mine ? 0.7 : 1);
-  t.lastHit = G.time;
+  t.lastHit = G.time; if (t.kind === 'inf') t.flinch = 1;
   if (mine) G.hurt = Math.min(1, G.hurt + amount / t.maxhp * 2.2);
-  if (src === G.P) { G.hitT = 0.15; G.hitKill = t.hp <= 0; }
+  if (src === G.P) { G.hitT = 0.15; G.hitKill = t.hp <= 0; sound(null, G.hitKill ? 'kill' : 'hit'); }
   if (t.isBuilding) { if (t.team === 0 && G.time - (t.warned || -99) > 20) { t.warned = G.time; toast(t.B.name + ' under attack', 'bad'); } if (t.hp <= 0) destroyBuilding(t, src); return; }
   if (t.hp <= 0) kill(t, src);
 }

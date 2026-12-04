@@ -1,6 +1,6 @@
 # ADR 0011: Procedural low-poly art, no asset pipeline
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [ADR 0020](0020-merged-vertex-colour-models.md)
 - **Date:** 2026-12-03
 - **Area:** Rendering
 

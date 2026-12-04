@@ -208,6 +208,8 @@ A structure can be placed when all of these hold. The ghost turns red and the co
 
 ## Units
 
+![A rifle squad close up: helmets with goggles, vests, packs, weapons per role](img/soldiers.jpg)
+
 ### Squads (Barracks)
 
 <!-- gen:squads -->
@@ -245,16 +247,16 @@ Vehicles are squads of one ([ADR 0004](adr/0004-squads-as-universal-control-grou
 Damage is multiplied by the target class (infantry, vehicle or building). AI hit chance is accuracy × (1 − 0.45 × distance/range), × 0.7 while moving, × 1.25 against vehicles and × 1.8 against buildings, capped at 95% ([ADR 0016](adr/0016-asymmetric-combat.md)).
 
 <!-- gen:weapons -->
-| Weapon | Used by | Range | Damage | Interval | Accuracy | Mag / reload | vs inf | vs veh | vs bld | Projectile |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| rifle | Rifleman | 44 m | 14 | 0.32 s | 50% | 30 / 1.9 s | 1 | 0.12 | 0.08 | hitscan |
-| gunner | Gunner | 40 m | 8 | 0.1 s | 30% | 90 / 3.4 s | 1 | 0.15 | 0.1 | hitscan |
-| marksman | Marksman | 72 m | 48 | 1.35 s | 72% | 8 / 2.6 s | 1 | 0.08 | 0.05 | hitscan |
-| rocket | AT soldier | 52 m | 110 | 5 s | 62% | 1 / — | 0.45 | 1.6 | 0.6 | rocket, 42 m/s, 2.5 m splash |
-| mg | Scout car | 44 m | 14 | 0.11 s | 42% | 120 / 3 s | 0.7 | 0.45 | 0.15 | hitscan |
-| cannon | Battle tank | 58 m | 230 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash |
-| towerMg | Gun tower | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan |
-| towerGun | Cannon tower | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 1.1 | 0.9 | shell, 90 m/s, 3 m splash |
+| Weapon | Used by | Trigger | Range | Damage | Interval | Accuracy | Mag / reload | vs inf | vs veh | vs bld | Projectile |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| rifle | Rifleman | automatic | 44 m | 14 | 0.32 s | 50% | 30 / 1.9 s | 1 | 0.12 | 0.08 | hitscan |
+| gunner | Gunner | automatic | 40 m | 8 | 0.1 s | 30% | 90 / 3.4 s | 1 | 0.15 | 0.1 | hitscan |
+| marksman | Marksman | semi | 72 m | 48 | 1.35 s | 72% | 8 / 2.6 s | 1 | 0.08 | 0.05 | hitscan |
+| rocket | AT soldier | semi | 52 m | 110 | 5 s | 62% | 1 / — | 0.45 | 1.6 | 0.6 | rocket, 42 m/s, 2.5 m splash |
+| mg | Scout car | automatic | 44 m | 14 | 0.11 s | 42% | 120 / 3 s | 0.7 | 0.45 | 0.15 | hitscan |
+| cannon | Battle tank | semi | 58 m | 230 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash |
+| towerMg | Gun tower | automatic | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan |
+| towerGun | Cannon tower | automatic | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 1.1 | 0.9 | shell, 90 m/s, 3 m splash |
 <!-- /gen:weapons -->
 
 **Counters at a glance:** rifles shred infantry but barely scratch armour; rockets and cannons are what kill vehicles and structures; towers make a base expensive to attack without tanks. The numbers behind this are in [BALANCE.md](BALANCE.md).
@@ -268,9 +270,11 @@ Damage is multiplied by the target class (infantry, vehicle or building). AI hit
 
 | You control | Controls | Squad behaviour |
 |---|---|---|
-| Any soldier | WASD, Shift sprint, aim, fire, R reload, right mouse to aim down sights | If the squad is following, you become its leader and it forms a wedge on you. **T** sends it to the crosshair, **G** toggles follow or hold, **Q/E** jump to another squadmate. |
+| Any soldier | WASD, Shift sprint, aim, fire, R reload, right mouse to aim down sights (sights line up; the marksman gets a scope). Rifles and LMGs are automatic; the marksman rifle and rocket fire once per press | If the squad is following, you become its leader and it forms a wedge on you. **T** sends it to the crosshair, **G** toggles follow or hold, **Q/E** jump to another squadmate. |
 | Tank or scout car | W/S throttle, A/D steer, mouse aims the turret | Fires where you aim once the turret lines up. The tank's first-person view is the gunner's sight. |
 | Harvester | Drive it | Mines when stopped in ore and unloads when stopped on a dock. Automatic harvesting resumes when you leave. |
+
+Shooting by hand uses the soldier model's own hitboxes: head (2.2× damage), chest, hips and legs. Weapons climb with recoil (about 60% recovers on its own) and widen while moving. Controller and touch get light aim assist: look speed drops to 45% while the crosshair is over an enemy. Every control is in [CONTROLS.md](CONTROLS.md), including controller and touch.
 
 A possessed unit takes 30% less damage, and AI shooters are 45% less accurate against it ([ADR 0008](adr/0008-possession-model.md)). When it dies, control passes to the next soldier in the squad, or back to the command view if none are left.
 
@@ -313,6 +317,6 @@ The commander **saves up** for the next build-order item (structures, upgrades a
 |---|---|---|
 | Should vehicles capture points? | No, only infantry, so squads stay relevant late. | If tank-heavy play feels stuck. |
 | Is the possession damage bonus too strong? | 30% less damage and 45% lower AI accuracy. | After playtests: watch for "solo tank wins". |
-| One resource or two? | One (ore). Power arrives in v0.4 as a second limit. | v0.4 power grid. |
+| One resource or two? | One (ore). Power arrives in v0.5 as a second limit. | v0.5 power grid. |
 | Can you rebuild an HQ? | No, losing it is permanent, but you survive while a barracks or factory stands. | If comebacks feel impossible. |
-| Difficulty levels | One. The AI gets no cheats. | v0.6 skirmish setup. |
+| Difficulty levels | One. The AI gets no cheats. | v0.7 skirmish setup. |

@@ -8,6 +8,8 @@ import { sim, syncUnit } from './sim.js';
 import { aiTick } from './ai.js';
 import { playerUpdate, updateCamera, startTrans } from './player.js';
 import { bindInput, K } from './input.js';
+import { pollGamepad, cursor as padCursor } from './gamepad.js';
+import { bindTouch } from './touch.js';
 import { hudSlow, hudFast, drawOverlay, drawMini, resizeOverlay, buildMinimapBg, toast, project } from './hud.js';
 import { updateFx, initAudio, resetSoundBudget } from './fx.js';
 
@@ -46,6 +48,8 @@ function checkEnd() {
 }
 
 bindInput({ startTrans });
+bindTouch();
+document.body.classList.add('dev-kbm');
 $('#deploy').addEventListener('click', () => {
   $('#start').classList.add('gone'); document.body.classList.add('playing');
   G.started = true; initAudio();
@@ -56,16 +60,18 @@ $('#deploy').addEventListener('click', () => {
 $('#again').addEventListener('click', () => location.reload());
 
 // developer options: ?speed=4 runs the simulation faster, ?auto=1 lets the AI play blue too
-const QS = new URLSearchParams(location.search), SPEED = clamp(+QS.get('speed') || 1, 1, 16), AUTO = QS.has('auto');
+const QS = new URLSearchParams(location.search), AUTO = QS.has('auto');
+G.speed = clamp(+QS.get('speed') || 1, 1, 16);   // tests can change it at runtime
 let last = performance.now(), hudT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  pollGamepad(dt);
   if (G.started && !G.paused && !G.over) {
     resetSoundBudget();
     if (G.mode === 'cmd') cmdPan(dt);
     playerUpdate(dt, K);
-    for (let i = 0; i < SPEED && !G.over; i++) { sim(dt); aiTick(dt, 1); if (AUTO) aiTick(dt, 0); checkEnd(); }
+    for (let i = 0; i < G.speed && !G.over; i++) { sim(dt); aiTick(dt, 1); if (AUTO) aiTick(dt, 0); checkEnd(); }
   } else if (!G.started) G.cmd.yaw += dt * 0.03;
   updateCamera(dt);
   updateFx(G.started && !G.paused ? dt : 0);
@@ -75,4 +81,4 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 window.__spearpoint = G;
-window.__spearpointDebug = { project };   // used by the automated browser tests
+window.__spearpointDebug = { project, padCursor };   // used by the automated browser tests

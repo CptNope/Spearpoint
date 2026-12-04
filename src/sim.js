@@ -9,10 +9,16 @@ import { MUZZLE, SHOULDER_Y, HIP_Y } from './models.js';
 import { toast } from './hud.js';
 
 /* ---------- movement ---------- */
+// every path request goes through here so the counters in G.nav see it
+function navPath(u, x, z) {
+  const t0 = performance.now(), p = findPath(u.p.x, u.p.z, x, z, u.radius);
+  G.nav.ms += performance.now() - t0; G.nav.calls++; if (!p) G.nav.fails++;
+  return p;
+}
 export function setGoal(u, x, z) {
   x = clamp(x, -EDGE + 2, EDGE - 2); z = clamp(z, -EDGE + 2, EDGE - 2);
   if (u.goal && Math.hypot(u.goal.x - x, u.goal.z - z) < 1.5 && u.path) return;
-  u.goal = { x, z }; u.path = findPath(u.p.x, u.p.z, x, z) || [{ x, z }]; u.pi = 0; u.stuck = 0; u.lastD = 1e9; u.repath = 0;
+  u.goal = { x, z }; u.path = navPath(u, x, z) || [{ x, z }]; u.pi = 0; u.stuck = 0; u.lastD = 1e9; u.repath = 0;
 }
 export function clearGoal(u) { u.goal = null; u.path = null; }
 // returns [dirX, dirZ, distToFinal] toward the next waypoint, or null when arrived
@@ -26,7 +32,15 @@ function follow(u, dt, arrive = 1.2) {
   if (df < arrive) { u.path = null; return null; }
   // stuck detection → repath
   u.repath += dt;
-  if (u.repath > 1.5) { if (df > u.lastD - 0.8) { u.stuck++; u.path = findPath(u.p.x, u.p.z, fin.x, fin.z) || u.path; u.pi = 0; if (u.stuck > 4) { u.path = null; return null; } } else u.stuck = 0; u.lastD = df; u.repath = 0; }
+  if (u.repath > 1.5) {
+    if (df > u.lastD - 0.8) {
+      u.stuck++; G.nav.stuck++;
+      if (u.kind === 'veh') { u.backT = 1.1; u.backDir = Math.random() < 0.5 ? -1 : 1; }   // back off and turn before replanning
+      u.path = navPath(u, fin.x, fin.z) || u.path; u.pi = 0;
+      if (u.stuck > (u.kind === 'veh' ? 6 : 4)) { G.nav.giveUps++; u.path = null; return null; }
+    } else u.stuck = 0;
+    u.lastD = df; u.repath = 0;
+  }
   return [dx / d, dz / d, df];
 }
 function moveInf(u, dx, dz, speed, dt) {
@@ -41,6 +55,11 @@ function driveVeh(u, dx, dz, dist, dt) {
   u.vel += clamp(target - u.vel, -12 * dt, 4 * dt);
   const [fx, fz] = fwd(u.h);
   u.p.x += fx * u.vel * dt; u.p.z += fz * u.vel * dt; u.spd = Math.abs(u.vel); u.mh = u.h;
+}
+function reverseVeh(u, dt) {
+  u.backT -= dt;
+  u.vel = Math.max(-u.speed * 0.45, u.vel - 10 * dt); u.h += u.backDir * u.V.turn * 0.6 * dt;
+  const [fx, fz] = fwd(u.h); u.p.x += fx * u.vel * dt; u.p.z += fz * u.vel * dt; u.spd = Math.abs(u.vel);
 }
 function brake(u, dt) { if (u.kind === 'veh') { u.vel *= Math.max(0, 1 - 4 * dt); const [fx, fz] = fwd(u.h); u.p.x += fx * u.vel * dt; u.p.z += fz * u.vel * dt; u.spd = Math.abs(u.vel); } else u.spd = 0; }
 
@@ -78,7 +97,8 @@ function unitAI(u, dt) {
     if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order && sq.order.type !== 'attack') { sq.order = null; clearGoal(u); }
     // an attack order outlives a failed path: wait a moment, then plan a fresh one from wherever we are now
     if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order && sq.order.type === 'attack') { u.retry = (u.retry || 0) + dt; if (u.retry > 3) { u.retry = 0; clearGoal(u); } }
-    if (st) { if (u.kind === 'veh') driveVeh(u, st[0], st[1], st[2], dt); else moveInf(u, st[0], st[1], u.speed, dt); }
+    if (u.kind === 'veh' && u.backT > 0) reverseVeh(u, dt);
+    else if (st) { if (u.kind === 'veh') driveVeh(u, st[0], st[1], st[2], dt); else moveInf(u, st[0], st[1], u.speed, dt); }
     else brake(u, dt);
   } else {
     const c = sq.hold || (L && L.alive ? { x: L.p.x, z: L.p.z, h: L.mh } : null);
@@ -463,6 +483,7 @@ export function sim(dt) {
   for (const u of G.units) if (u.alive && u !== G.P) unitAI(u, dt);
   if (G.P && G.P.alive && G.P.kind === 'veh' && G.P.type === 'harvester') harvestTick(G.P, dt);
   separate();
+  for (const u of G.units) { if (u.alive && u.path && u !== G.P && u.px !== undefined && Math.hypot(u.p.x - u.px, u.p.z - u.pz) < u.speed * dt * 0.15) G.nav.blocked += dt; u.px = u.p.x; u.pz = u.p.z; }
   for (const u of G.units) syncUnit(u, dt);
   repairVehicles(dt);
   if (G.units.length > 300 || G.time % 5 < dt) G.units = G.units.filter(u => !u.gone);

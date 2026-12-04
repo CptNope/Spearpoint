@@ -196,7 +196,7 @@ function military(dt) {
   if (!sg) {
     const size = Math.min(AI.waveMax, AI.waveBase + S.waveN * AI.waveGrowth), strong = dominant(T);
     const available = army.filter(s => !s.raid && s.leader && ready(s)).length;   // a dominant AI still waits for most of its army
-    if ((G.time > S.nextWave && atStage.length >= size) || (strong && G.time > AI.firstWaveAt && atStage.length >= Math.max(3, Math.ceil(available * 0.6)))) {
+    if ((G.time > S.nextWave && atStage.length >= size) || (strong && G.time > AI.dominanceAfter && atStage.length >= Math.max(3, Math.ceil(available * 0.6)))) {
       const obj = pickObjective(stage);
       if (obj) {
         sg = S.siege = { obj, rally: rallyFor(obj, stage), phase: 'gather', t: 0, squads: atStage, go: 0 }; sg.wait = AI.gatherTime + dxz(sg.rally, stage) / 3.5;

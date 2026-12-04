@@ -28,6 +28,7 @@ export const ECON = {
   pointIncome: 2,         // credits per second per held capture point
   captureRate: 0.045,
   popCap: 100,
+  buildingGap: 6,         // metres of clear ground required between structures (a tank needs about 5)
   repairRange: 25,        // vehicles within this many metres of their own factory repair
   repairRate: 0.025,      // share of a vehicle's health restored per second while repairing
   sellRefund: 0.5,
@@ -96,12 +97,12 @@ export const RESEARCH = {
 export const AI = {
   thinkEvery: 2,
   // 'up:x' = upgrade one more building of type x, 'res:x' = research x at the armory
-  buildOrder: ['factory', 'gtower', 'up:factory', 'refinery', 'armory', 'res:infWeapons', 'up:barracks', 'ctower', 'res:vehArmor', 'gtower', 'up:refinery', 'res:oreProc', 'barracks', 'ctower', 'res:infArmor', 'up:hq', 'gtower', 'up:gtower', 'up:ctower'],
+  buildOrder: ['factory', 'gtower', 'up:factory', 'ctower', 'refinery', 'armory', 'res:infWeapons', 'up:barracks', 'res:vehArmor', 'gtower', 'up:refinery', 'res:oreProc', 'barracks', 'ctower', 'res:infArmor', 'up:hq', 'gtower', 'up:gtower', 'up:ctower'],
   maxInfantrySquads: 7,
   infantryCapGrowth: 3,   // the cap rises by one per wave sent, up to this many
   tanksPerInfantry: 0.5,  // once tanks unlock, the barracks waits while tanks < infantry squads × this
   harvestersPerRefinery: 2,
-  firstWaveAt: 200,       // seconds
+  firstWaveAt: 300,       // seconds
   waveBase: 3,            // squads in first wave
   waveGrowth: 1,
   waveMax: 8,
@@ -112,6 +113,7 @@ export const AI = {
   gatherTime: 45,         // the assault starts when 75% of the wave has arrived, or after this many seconds
   retreatAt: 0.3,         // squads under this strength leave the wave and fall back to defend
   dominance: 1.6,         // army power this many times the enemy's: launch early and stop building extra towers
+  dominanceAfter: 420,    // seconds: no early launches before this, so the opening isn't decided by one lost skirmish
   infantryLead: 5,        // seconds infantry waits after the tanks move off, so tanks lead the assault
   stallTime: 60,          // a siege that damages nothing and gets no closer for this long is called off
   breakAt: 0.35,          // a wave worn down below this share of its starting power pulls back

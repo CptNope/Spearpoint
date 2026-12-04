@@ -3,7 +3,8 @@ import { ECON } from './config.js';
 
 export const G = {
   started: false, paused: false, over: false, time: 0,
-  frozen: false, photo: null,   // screenshot tooling only: freeze the world without the pause label; override the camera
+  frozen: false, photo: null,
+  nav: { calls: 0, fails: 0, ms: 0, stuck: 0, giveUps: 0, blocked: 0 },   // pathfinding counters for tests/nav_bench.py   // screenshot tooling only: freeze the world without the pause label; override the camera
   mode: 'cmd', lastDirect: 'tp',          // 'cmd' | 'tp' | 'fp'
   P: null,                                  // possessed unit
   yaw: 0, pitch: 0, tpDist: 4.2,

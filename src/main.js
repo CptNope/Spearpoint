@@ -2,7 +2,7 @@
 import { renderer, scene, camera, resize, fwd, rgt, clamp } from './engine.js';
 import { G } from './state.js';
 import { MAP } from './config.js';
-import { buildWorld, EDGE, groundY, POINTS } from './world.js';
+import { buildWorld, EDGE, groundY, POINTS, walkable } from './world.js';
 import { placeBuilding, spawnSquad, spawnVehicle } from './entities.js';
 import { sim, syncUnit } from './sim.js';
 import { aiTick } from './ai.js';
@@ -86,4 +86,4 @@ requestAnimationFrame(loop);
 window.__spearpoint = G;
 // used by the automated browser tests and tests/screenshots.py; step() advances a frozen world by fixed frames (no AI commander)
 function step(dt = 1 / 30, n = 1) { for (let i = 0; i < n && !G.over; i++) { resetSoundBudget(); playerUpdate(dt, K); sim(dt); updateFx(dt); } }
-window.__spearpointDebug = { project, padCursor, step, spawnSquad, spawnVehicle, placeBuilding, possess, syncUnit, groundY, POINTS, vm: VM_OFFSETS };
+window.__spearpointDebug = { project, padCursor, step, spawnSquad, spawnVehicle, placeBuilding, possess, syncUnit, groundY, walkable, POINTS, vm: VM_OFFSETS };

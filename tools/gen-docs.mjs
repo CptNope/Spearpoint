@@ -120,7 +120,7 @@ B.ai = table(['Setting', 'Value'], [
   ['Infantry squad cap', `${AI.maxInfantrySquads} + 1 per wave sent (up to +${AI.infantryCapGrowth})`],
   ['Tank priority', `once tanks unlock, the barracks waits while tanks < ${AI.tanksPerInfantry} × infantry squads (it always keeps 3 squads)`],
   ['Defends against units within', `${AI.defendRadius} m of a structure`],
-  ['Between sieges', `${s(AI.waveInterval)} after a siege ends; sooner when dominant (army power ${AI.dominance}× the enemy's and 60% of its army home)`],
+  ['Between sieges', `${s(AI.waveInterval)} after a siege ends; sooner when dominant (after ${Math.floor(AI.dominanceAfter / 60)}:${String(AI.dominanceAfter % 60).padStart(2, '0')}, with army power ${AI.dominance}× the enemy's and 60% of its army home)`],
   ['Rally point', `${n(AI.rallyClear)} m outside every enemy tower's range (the AI doesn't scout), on the line back from the objective`],
   ['Gathering', `the assault starts when 75% of the wave is at the rally, or after ${s(AI.gatherTime)} + travel time`],
   ['Tanks lead', `when the wave has vehicles, rifle squads wait ${s(AI.infantryLead)} after the tanks and AT teams move off`],

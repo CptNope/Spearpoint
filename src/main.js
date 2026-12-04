@@ -63,6 +63,7 @@ $('#again').addEventListener('click', () => location.reload());
 // ?fast=1 skips rendering and steps a fixed 50 ms per tick (speed up to 64) for quick soak tests
 const QS = new URLSearchParams(location.search), AUTO = QS.has('auto'), FAST = QS.has('fast');
 G.speed = clamp(+QS.get('speed') || 1, 1, FAST ? 64 : 16);   // tests can change it at runtime
+G.auto = AUTO;   // AI plays both sides: no handicap for red, so soak matches compare equals
 let last = performance.now(), hudT = 0;
 function loop(now) {
   requestAnimationFrame(loop);

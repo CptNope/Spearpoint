@@ -91,7 +91,7 @@ export function aiTick(dt, team = 1) {
   const tanks = G.units.filter(u => u.alive && u.team === T && u.type === 'tank').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'tank').length, 0);
   const wantTank = meets(T, VEHICLES.tank.req) && tanks < infSquads * AI.tanksPerInfantry && !!idle('factory');
   const br = idle('barracks');
-  if (br && infSquads < AI.maxInfantrySquads + Math.min(S.waveN, AI.infantryCapGrowth) && (infSquads < 3 || (!wantTank && pl.credits > 360 + reserve))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && Math.random() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
+  if (br && infSquads < AI.maxInfantrySquads + Math.min(S.waveN, AI.infantryCapGrowth) && (infSquads < (wantTank ? 2 : 3) || (!wantTank && pl.credits > 360 + reserve))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && Math.random() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
   const fa = idle('factory');
   // the first two tanks jump the build-order queue, otherwise saving and tank priority deadlock each other
   if (fa && pl.credits > (wantTank ? VEHICLES.tank.cost + (tanks < 2 ? 0 : reserve) : 1100 + reserve)) { if (meets(T, VEHICLES.tank.req)) enqueue(fa, 'veh', Math.random() < 0.75 ? 'tank' : 'scout'); else if (Math.random() < 0.35) enqueue(fa, 'veh', 'scout'); }

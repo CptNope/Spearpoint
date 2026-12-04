@@ -118,6 +118,8 @@ body.scoped #scope{display:block}body.scoped #cross{display:none!important}
 #scope::before{left:50%;top:calc(50% - 31vmin);width:1.5px;height:62vmin;transform:translateX(-50%)}
 #scope::after{top:50%;left:calc(50% - 31vmin);height:1.5px;width:62vmin;transform:translateY(-50%)}
 #scope i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ff5a3c}
+/* suppression: the screen edges close in while you're under fire (ADR 0025) */
+#supfx{inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 38%,rgba(8,10,14,.55) 72%,rgba(8,10,14,.92));opacity:0;z-index:1;transition:opacity .12s}
 #hurt{inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,10,.75));opacity:0;z-index:1}
 #box{border:1px solid var(--sel);background:rgba(141,255,176,.1);display:none;pointer-events:none}
 

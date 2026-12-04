@@ -1,6 +1,6 @@
 // The simulation tick: movement, pathing, harvesting, combat, projectiles, construction, production, economy.
 import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp } from './engine.js';
-import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS } from './config.js';
+import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI } from './config.js';
 import { G, pop } from './state.js';
 import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } from './world.js';
 import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader } from './entities.js';
@@ -18,7 +18,7 @@ function navPath(u, x, z) {
 export function setGoal(u, x, z) {
   x = clamp(x, -EDGE + 2, EDGE - 2); z = clamp(z, -EDGE + 2, EDGE - 2);
   if (u.goal && Math.hypot(u.goal.x - x, u.goal.z - z) < 1.5 && u.path) return;
-  u.goal = { x, z }; u.path = navPath(u, x, z) || [{ x, z }]; u.pi = 0; u.stuck = 0; u.lastD = 1e9; u.repath = 0;
+  u.goal = { x, z }; u.path = navPath(u, x, z) || [{ x, z }]; u.pi = 0; u.stuck = 0; u.lastD = 1e9; u.repath = 0; u.gaveUp = false;
 }
 export function clearGoal(u) { u.goal = null; u.path = null; }
 // returns [dirX, dirZ, distToFinal] toward the next waypoint, or null when arrived
@@ -37,13 +37,14 @@ function follow(u, dt, arrive = 1.2) {
       u.stuck++; G.nav.stuck++;
       if (u.kind === 'veh') { u.backT = 1.1; u.backDir = Math.random() < 0.5 ? -1 : 1; }   // back off and turn before replanning
       u.path = navPath(u, fin.x, fin.z) || u.path; u.pi = 0;
-      if (u.stuck > (u.kind === 'veh' ? 6 : 4)) { G.nav.giveUps++; u.path = null; return null; }
+      if (u.stuck > (u.kind === 'veh' ? 6 : 4)) { G.nav.giveUps++; u.path = null; u.gaveUp = true; return null; }
     } else u.stuck = 0;
     u.lastD = df; u.repath = 0;
   }
   return [dx / d, dz / d, df];
 }
 function moveInf(u, dx, dz, speed, dt) {
+  if (pinned(u)) speed *= COMBAT.pinnedSpeed;
   u.p.x += dx * speed * dt; u.p.z += dz * speed * dt; u.spd = speed;
   if (speed > 0.2 && u !== G.P) u.mh = Math.atan2(dx, dz);
 }
@@ -89,14 +90,27 @@ function unitAI(u, dt) {
   const sq = u.sq, L = sq.leader;
   if (u.kind === 'veh' && u.type === 'harvester') { harvesterAI(u, dt); return; }
   let goal = null;
+  // pinned infantry dive for cover unless their leader is under way with an order
+  if (u.kind === 'inf') {
+    if (u.coverAt && (G.time > u.coverAt.until || (u.sup || 0) < 0.15)) u.coverAt = null;
+    if (!u.coverAt && pinned(u) && !(u === L && u.goal) && !inCover(u, u.supFrom)) { const c = findCover(u); if (c) u.coverAt = { ...c, until: G.time + 8 }; }
+    if (u.coverAt && !(u === L && u.goal)) {
+      const dx = u.coverAt.x - u.p.x, dz = u.coverAt.z - u.p.z, d = Math.hypot(dx, dz);
+      if (d > 0.5) moveInf(u, dx / d, dz / d, Math.min(u.speed * 1.2, d * 3), dt); else u.spd = 0;
+      combat(u, dt); return;
+    }
+  }
   if (u === L) {
     const g = leaderGoal(sq, u);
     if (!g || g === 'halt') clearGoal(u);
     else if (!u.goal || Math.hypot(u.goal.x - g.x, u.goal.z - g.z) > (g.moving ? 6 : 1.5)) setGoal(u, g.x, g.z);
     const st = u.path ? follow(u, dt) : null;
-    if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order && sq.order.type !== 'attack') { sq.order = null; clearGoal(u); }
-    // an attack order outlives a failed path: wait a moment, then plan a fresh one from wherever we are now
-    if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order && sq.order.type === 'attack') { u.retry = (u.retry || 0) + dt; if (u.retry > 3) { u.retry = 0; clearGoal(u); } }
+    // a leader that gave up after getting stuck keeps its order: it pauses, then plans afresh from where it stands.
+    // Reaching the end of a path ends a move order (the planner already stops short of unreachable targets).
+    if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order) {
+      if (u.gaveUp || sq.order.type === 'attack') { u.retry = (u.retry || 0) + dt; if (u.retry > 2.5) { u.retry = 0; u.gaveUp = false; clearGoal(u); } }
+      else { sq.order = null; clearGoal(u); }
+    }
     if (u.kind === 'veh' && u.backT > 0) reverseVeh(u, dt);
     else if (st) { if (u.kind === 'veh') driveVeh(u, st[0], st[1], st[2], dt); else moveInf(u, st[0], st[1], u.speed, dt); }
     else brake(u, dt);
@@ -177,10 +191,11 @@ function harvesterAI(u, dt) {
     if (!r) { brake(u, dt); return; }
     if (!u.goal || u.goalRef !== r) { setGoal(u, r.dock.x, r.dock.z); u.goalRef = r; }
     const st = follow(u, dt, 2.5);
-    if (st) driveVeh(u, st[0], st[1], st[2], dt); else { brake(u, dt); if (Math.hypot(r.dock.x - u.p.x, r.dock.z - u.p.z) < 4.5) u.hs = 'unload'; else { clearGoal(u); } }
+    if (st) driveVeh(u, st[0], st[1], st[2], dt); else { brake(u, dt); if (Math.hypot(r.dock.x - u.p.x, r.dock.z - u.p.z) < 4.5) { u.hs = 'unload'; u.unloadWait = 0; } else { clearGoal(u); } }
   } else if (u.hs === 'unload') {
     brake(u, dt);
     if (t === 'unloaded' || u.carry <= 0) { u.hs = 'toField'; clearGoal(u); u.goalRef = null; }
+    else if ((u.unloadWait = (u.unloadWait || 0) + dt) > 4) { u.hs = 'toRef'; clearGoal(u); }   // not actually docked: drive in again
   }
 }
 
@@ -235,13 +250,50 @@ function combat(u, dt) {
   if (isVeh) u.th += clamp(wrapA(want - u.th), -2.6 * dt, 2.6 * dt);
   else u.h += clamp(wrapA(want - u.h), -7 * dt, 7 * dt);
 }
+/* ---------- suppression and cover (ADR 0025) ---------- */
+export const pinned = u => u.kind === 'inf' && u !== G.P && (u.sup || 0) >= COMBAT.pinnedAt;
+// rounds landing near enemy infantry suppress them, more the closer they land
+export function suppressAt(pos, r, amt, src) {
+  if (!amt) return;
+  for (const e of G.units) {
+    if (!e.alive || e.kind !== 'inf' || e.team === src.team) continue;
+    const d = Math.hypot(e.p.x - pos.x, e.p.z - pos.z); if (d > r) continue;
+    e.sup = Math.min(1, (e.sup || 0) + amt * (1 - 0.5 * d / r)); e.supT = G.time;
+    const s = src.isBuilding ? src : src.p; e.supFrom = { x: s.x, z: s.z };
+  }
+}
+const COVER = { rock: true, sandbag: true };
+// is there a rock or sandbag within reach of t, on the side facing `from`?
+export function inCover(t, from) {
+  let c = false;
+  eachObs(t.p.x, t.p.z, o => {
+    if (c || !COVER[o.kind]) return;
+    const dx = o.x - t.p.x, dz = o.z - t.p.z, d = Math.hypot(dx, dz); if (d - o.r > COMBAT.coverDist) return;
+    const fx = from.x - t.p.x, fz = from.z - t.p.z, fd = Math.hypot(fx, fz) || 1;
+    if ((dx * fx + dz * fz) / ((d || 1) * fd) > 0.42) c = true;   // within about 65 degrees of the line to the shooter
+  });
+  return c;
+}
+// a pinned soldier picks the nearest rock or sandbag and gets behind it, relative to whoever is shooting
+function findCover(u) {
+  const from = u.supFrom; if (!from) return null;
+  let best = null, bd = COMBAT.coverSeek;
+  eachObs(u.p.x, u.p.z, o => {
+    if (!COVER[o.kind]) return;
+    const ax = o.x - from.x, az = o.z - from.z, al = Math.hypot(ax, az) || 1, k = o.r + u.radius + 0.35;
+    const x = o.x + ax / al * k, z = o.z + az / al * k, d = Math.hypot(x - u.p.x, z - u.p.z);
+    if (d < bd) { bd = d; best = { x, z }; }
+  });
+  return best;
+}
 // hit-chance formula is mirrored in tools/gen-docs.mjs (hitChance) for the DPS tables, keep them in sync (ADR 0016/0018)
 export function fireAt(u, t, d) {
   const W = u.W;
-  u.cool = W.rof * rand(0.95, 1.25) * (u.team ? 1.1 : 1);
+  u.cool = W.rof * rand(0.95, 1.25) * (u.team && !G.auto ? AI.fireHandicap : 1) * (pinned(u) ? COMBAT.pinnedFire : 1);
   if (W.mag < 900 && --u.mag <= 0) { if (W.reload > 0) u.rl = W.reload; else u.mag = W.mag; }
   const moving = u.spd > 0.4, cls = tclass(t);
   let ch = W.acc * (1 - 0.45 * d / W.range) * (moving ? 0.7 : 1) * (t === G.P ? 0.55 : 1) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1);
+  if (t.kind === 'inf' && inCover(t, u.isBuilding ? u : u.p)) ch *= 1 - COMBAT.coverReduce;
   ch = Math.min(0.95, ch);
   const hit = Math.random() < ch, from = muzzle(u), to = aimPoint(t);
   if (!hit) { to.x += rand(-1.8, 1.8); to.y += rand(-1, 1.4); to.z += rand(-1.8, 1.8); }
@@ -259,6 +311,7 @@ export function launch(u, W, from, to, hitT, dmg) {
     G.projectiles.push({ m, from, to, dir, len, t: 0, speed: W.speed, hitT, dmg, base: W.dmg * dmgMult(u), W, src: u, team: u.team, trail: 0 });
   } else {
     tracer(from, to, u.team, u === G.P);
+    suppressAt(to, COMBAT.supRadius, W.sup, u);
     if (hitT) { impact(to, tclass(hitT)); damage(hitT, dmg, u); }
     else if (u === G.P) impact(to, G.lastHitSurface || 'ground');
     else if (Math.random() < 0.35) impact(V(to.x, groundY(to.x, to.z) + 0.05, to.z), 'ground');
@@ -275,6 +328,7 @@ function updateProjectiles(dt) {
       if (pr.hitT && pr.hitT.alive) damage(pr.hitT, pr.dmg, pr.src);
       const sp = pr.W.splash || 0;
       explosion(pr.to, pr.W.proj === 'shell' ? 0.9 : 0.6);
+      suppressAt(pr.to, (pr.W.splash || 1.5) * 2, pr.W.sup, pr.src);
       if (sp) for (const e of G.units) {
         if (!e.alive || e.team === pr.team || e === pr.hitT) continue;
         const d = e.p.distanceTo(pr.to); if (d < sp) damage(e, pr.base * 0.5 * (1 - d / sp) * pr.W.vs[tclass(e)], pr.src);
@@ -480,6 +534,7 @@ function repairVehicles(dt) {
 }
 export function sim(dt) {
   G.time += dt;
+  for (const u of G.units) if (u.sup && G.time - u.supT > COMBAT.supDelay) u.sup = Math.max(0, u.sup - COMBAT.supDecay * dt);
   for (const u of G.units) if (u.alive && u !== G.P) unitAI(u, dt);
   if (G.P && G.P.alive && G.P.kind === 'veh' && G.P.type === 'harvester') harvestTick(G.P, dt);
   separate();

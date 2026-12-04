@@ -8,7 +8,10 @@ let seed = 20261203;
 export const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 /* ---------- heightfield ---------- */
-const raw = (x, z) => Math.sin(x * 0.029) * 3.2 + Math.cos(z * 0.025) * 3 + Math.sin((x + z) * 0.05) * 1.6 + Math.cos((x - z * 0.7) * 0.11) * 0.7 + Math.sin(x * 0.012 + 1.7) * Math.cos(z * 0.01 - 0.6) * 7;
+const raw0 = (x, z) => Math.sin(x * 0.029) * 3.2 + Math.cos(z * 0.025) * 3 + Math.sin((x + z) * 0.05) * 1.6 + Math.cos((x - z * 0.7) * 0.11) * 0.7 + Math.sin(x * 0.012 + 1.7) * Math.cos(z * 0.01 - 0.6) * 7;
+// point-symmetric through the centre, so neither side gets better ground: each half uses its own terrain and the
+// two halves blend across a 60 m band through the middle (h(x, z) === h(-x, -z) everywhere)
+const raw = (x, z) => { const w = smooth(clamp((z + 30) / 60, 0, 1)); return raw0(x, z) * (1 - w) + raw0(-x, -z) * w; };
 const FLAT = [
   ...MAP.bases.map(b => ({ x: b.x, z: b.z, r: 72 })),
   ...MAP.points.map(p => ({ x: p.x, z: p.z, r: 24 })),
@@ -44,8 +47,8 @@ export function groundColor(x, z, h, out) {
 export const OBS = [];
 const OG = new Map(), OC = 12;
 const okey = (i, j) => i + ',' + j;
-export function addObs(x, z, r, top, ref) {
-  const o = { x, z, r, top, ref, tall: top - groundY(x, z) > 1.6 };
+export function addObs(x, z, r, top, ref, kind = ref ? 'building' : 'rock') {
+  const o = { x, z, r, top, ref, kind, tall: top - groundY(x, z) > 1.6 };
   OBS.push(o);
   const k = okey(Math.floor(x / OC), Math.floor(z / OC));
   if (!OG.has(k)) OG.set(k, []);
@@ -172,7 +175,10 @@ export function findPath(sx, sz, tx, tz, radius = 0.45) {
   let exact = fits(t, rad) && L[t] === region;
   if (!exact) { t = nearestFit(t, rad, region, L); navStats.retargeted++; if (t < 0) return null; }
   const gx = exact ? tx : cellX(t), gz = exact ? tz : cellZ(t);
-  if (lineClear(sx, sz, gx, gz, rad)) return [{ x: gx, z: gz }];
+  // final approach: a target that is open but too tight for this size (a refinery dock, a spot beside a building)
+  // gets one last straight leg, and collision stops the unit wherever it touches
+  const approach = !exact && Math.hypot(tx - gx, tz - gz) < 12 && lineClear(gx, gz, tx, tz, 0.01) ? { x: tx, z: tz } : null;
+  if (lineClear(sx, sz, gx, gz, rad)) return approach ? [{ x: gx, z: gz }, approach] : [{ x: gx, z: gz }];
   navStats.searches++; run++; hn = 0;
   const tcx = t % NN, tcz = Math.floor(t / NN);
   const H = k => { const dx = Math.abs(k % NN - tcx), dz = Math.abs(Math.floor(k / NN) - tcz); return dx + dz - 0.586 * Math.min(dx, dz); };
@@ -206,6 +212,7 @@ export function findPath(sx, sz, tx, tz, radius = 0.45) {
     for (let m = Math.min(pts.length - 1, k + 60); m > k; m--) if (lineClear(ax, az, pts[m].x, pts[m].z, rad)) { far = m; break; }
     out.push(pts[far]); ax = pts[far].x; az = pts[far].z; k = far + 1;
   }
+  if (approach) out.push(approach);
   return out;
 }
 // would an obstacle of radius r at (x, z) cut any of `points` off from `from` for a unit of radius `unitR`?
@@ -293,12 +300,29 @@ export function buildWorld() {
 
   // trees & rocks (seeded, so every match has the same map)
   const rocks = [];
-  for (let k = 0; k < 34; k++) {
+  // every tree and rock comes as a pair mirrored through the centre, like the terrain
+  const tree = (x, z, s, r) => { trees.push({ x, z, s, r }); addObs(x, z, 0.9 * s, groundY(x, z) + 6.6 * s, null, 'tree'); };
+  const rock = (x, z, s, r) => { rocks.push({ x, z, s, r }); addObs(x, z, s * 0.95, groundY(x, z) + s * 1.05); };
+  for (let k = 0; k < 17; k++) {
     const cx = rnd() * SIZE * 0.86 - SIZE * 0.43, cz = rnd() * SIZE * 0.86 - SIZE * 0.43, n = 3 + rnd() * 9 | 0;
-    for (let m = 0; m < n; m++) { const a = rnd() * TAU, d = rnd() * 16, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (clearSpot(x, z, 4)) { const s = 0.8 + rnd() * 0.7; trees.push({ x, z, s, r: rnd() * TAU }); addObs(x, z, 0.9 * s, groundY(x, z) + 6.6 * s); } }
+    for (let m = 0; m < n; m++) { const a = rnd() * TAU, d = rnd() * 16, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, s = 0.8 + rnd() * 0.7, r = rnd() * TAU; if (clearSpot(x, z, 4) && clearSpot(-x, -z, 4)) { tree(x, z, s, r); tree(-x, -z, s, r + Math.PI); } }
   }
-  for (let k = 0; k < 70; k++) { const x = rnd() * SIZE * 0.88 - SIZE * 0.44, z = rnd() * SIZE * 0.88 - SIZE * 0.44; if (clearSpot(x, z, 2)) { const s = 0.7 + rnd() * 1.5; rocks.push({ x, z, s, r: rnd() * TAU }); addObs(x, z, s * 0.95, groundY(x, z) + s * 1.05); } }
-  POINTS.forEach((p, i) => { for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4 + i, d = 13.5 + rnd() * 2, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, s = 1.5 + rnd() * 0.6; rocks.push({ x, z, s, r: rnd() * TAU }); addObs(x, z, s * 0.95, groundY(x, z) + s * 1.05); } });
+  for (let k = 0; k < 35; k++) { const x = rnd() * SIZE * 0.88 - SIZE * 0.44, z = rnd() * SIZE * 0.88 - SIZE * 0.44, s = 0.7 + rnd() * 1.5, r = rnd() * TAU; if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { rock(x, z, s, r); rock(-x, -z, s, r + Math.PI); } }
+  // rocks around the capture points: A's mirror onto C, and B's onto itself
+  const ringRocks = (p, n, a0) => { for (let k = 0; k < n; k++) { const a = a0 + k / 4 * TAU, d = 13.5 + rnd() * 2, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, s = 1.5 + rnd() * 0.6, r = rnd() * TAU; rock(x, z, s, r); rock(-x, -z, s, r + Math.PI); } };
+  ringRocks(POINTS[0], 4, 0.4); ringRocks(POINTS[1], 2, 1.4);
+  // sandbag emplacements: low cover that doesn't block sight. Two arcs at each capture point facing the bases,
+  // plus mirrored pairs in the field, so the map stays fair (ADR 0025)
+  const bags = [], arc = (cx, cz, face) => {
+    for (let k = -2; k <= 2; k++) {
+      const a = face + k * 0.32, x = cx + Math.sin(a) * 4.5 - Math.sin(face) * 4.5, z = cz + Math.cos(a) * 4.5 - Math.cos(face) * 4.5;
+      for (let h = 0; h < 2; h++) bags.push({ x, z, y: h * 0.34, r: a + (h ? 0.25 : 0) });
+      if (k % 2 === 0) addObs(x, z, 0.75, groundY(x, z) + 0.75, null, 'sandbag');
+    }
+  };
+  POINTS.forEach(p => { arc(p.x, p.z - 7, Math.PI); arc(p.x, p.z + 7, 0); });
+  for (const [x, z] of [[40, -70], [-70, -50], [130, -80], [-20, -110]]) if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { arc(x, z, Math.PI); arc(-x, -z, 0); }
+  inst(new THREE.BoxGeometry(0.95, 0.36, 0.5).translate(0, 0.18, 0), flat(0x9c8a62), bags, t => { dummy.position.set(t.x, groundY(t.x, t.z) + t.y, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(1); });
   const placeTree = t => { dummy.position.set(t.x, groundY(t.x, t.z) - 0.1, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(t.s); };
   inst(new THREE.CylinderGeometry(0.22, 0.32, 1.8, 5).translate(0, 0.9, 0), flat(0x5b4330), trees, placeTree);
   inst(new THREE.ConeGeometry(1.9, 4.2, 7).translate(0, 3.5, 0), flat(0x4b5f35), trees, placeTree);

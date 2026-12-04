@@ -113,12 +113,13 @@ B.harvest = table(['One-way distance to the field', 'Credits per minute per harv
   ['---', 'r', 'r']);
 B.ai = table(['Setting', 'Value'], [
   ['Thinks every', s(AI.thinkEvery)],
+  ['Handicap against a human', `waits ${Math.round((AI.fireHandicap - 1) * 100)}% longer between shots (not in AI-vs-AI matches)`],
   ['Build order', AI.buildOrder.map(x => (x.startsWith('up:') ? `upgrade ${BUILDINGS[x.slice(3)].name.toLowerCase()}` : x.startsWith('res:') ? `research ${RESEARCH[x.slice(4)].name.toLowerCase()}` : BUILDINGS[x].name.toLowerCase())).join(' → ')],
   ['Harvesters per refinery', n(AI.harvestersPerRefinery)],
   ['First wave no earlier than', `${Math.floor(AI.firstWaveAt / 60)}:${String(AI.firstWaveAt % 60).padStart(2, '0')}`],
   ['Wave size', `${AI.waveBase} groups, +${AI.waveGrowth} per wave, max ${AI.waveMax}`],
   ['Infantry squad cap', `${AI.maxInfantrySquads} + 1 per wave sent (up to +${AI.infantryCapGrowth})`],
-  ['Tank priority', `once tanks unlock, the barracks waits while tanks < ${AI.tanksPerInfantry} × infantry squads (it always keeps 3 squads)`],
+  ['Tank priority', `once tanks unlock, the barracks waits while tanks < ${AI.tanksPerInfantry} × infantry squads (it always keeps 3 squads, or 2 while saving for a tank)`],
   ['Defends against units within', `${AI.defendRadius} m of a structure`],
   ['Between sieges', `${s(AI.waveInterval)} after a siege ends; sooner when dominant (after ${Math.floor(AI.dominanceAfter / 60)}:${String(AI.dominanceAfter % 60).padStart(2, '0')}, with army power ${AI.dominance}× the enemy's and 60% of its army home)`],
   ['Rally point', `${n(AI.rallyClear)} m outside every enemy tower's range (the AI doesn't scout), on the line back from the objective`],

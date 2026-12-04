@@ -121,15 +121,18 @@ export function buildRadius(team) {
   return ECON.buildRadius + (hq ? BUILDINGS.hq.lvlRadius[hq.lvl - 1] : 0);
 }
 // returns '' if ok, otherwise a reason
-// would this structure seal off any of the team's building exits from its HQ, for a tank? Cached per spot and map state.
+// would this structure seal off the team's exits, docks or ore from its HQ? Cached per spot and map state.
 const cutCache = new Map();
 function cutsOff(team, x, z, r) {
   const hq = G.buildings.find(b => b.alive && b.team === team && b.type === 'hq'); if (!hq) return false;
   const key = `${team}|${x.toFixed(0)}|${z.toFixed(0)}|${r}|${navVersion()}`;
   if (cutCache.has(key)) return cutCache.get(key);
   if (cutCache.size > 400) cutCache.clear();
-  const exits = G.buildings.filter(b => b.alive && b.team === team && b.exit).map(b => b.exit);
-  const v = wouldCutOff(x, z, r, hq.exit, [...exits, { x: 0, z: 0 }], VEHICLES.tank.radius);
+  // building exits, refinery docks and the ore fields near those refineries must stay reachable for the widest vehicle
+  const mine = G.buildings.filter(b => b.alive && b.team === team), refs = mine.filter(b => b.type === 'refinery');
+  const fields = ORE.filter(f => refs.some(b => Math.hypot(b.x - f.x, b.z - f.z) < 80)).map(f => ({ x: f.x, z: f.z }));
+  const pts = [...mine.filter(b => b.exit).map(b => b.exit), ...refs.map(b => b.dock), ...fields, { x: 0, z: 0 }];
+  const v = wouldCutOff(x, z, r, hq.exit, pts, Math.max(VEHICLES.tank.radius, VEHICLES.harvester.radius));
   cutCache.set(key, v); return v;
 }
 export function canPlace(team, type, x, z) {
@@ -149,7 +152,7 @@ export function canPlace(team, type, x, z) {
   for (let a = 0; a < 8; a++) { const yy = groundY(x + Math.cos(a / 8 * 6.283) * B.r, z + Math.sin(a / 8 * 6.283) * B.r); lo = Math.min(lo, yy); hi = Math.max(hi, yy); }
   if (hi - lo > 3.2) return 'Ground is too steep';
   if (!walkable(x, z) && !G.buildings.length) return 'Blocked';
-  if (cutsOff(team, x, z, B.r)) return 'Would wall in your units';
+  if (cutsOff(team, x, z, B.r)) return 'Would block a route your vehicles need';
   return '';
 }
 export function destroyBuilding(b, src, sold) {

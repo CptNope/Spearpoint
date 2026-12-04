@@ -49,7 +49,9 @@ function leaderGoal(sq, u) {
   const o = sq.order; if (!o) return null;
   if (o.type === 'move' || o.type === 'amove') {
     if (Math.hypot(o.x - u.p.x, o.z - u.p.z) < 3) { sq.order = null; return null; }
-    if (o.type === 'amove' && u.tgt && tdist(u.p, u.tgt) < (u.W ? u.W.range : 40) * 0.75) return 'halt';
+    // attack-move stops to fight units, and structures only with a weapon that can break them (rifles shoot buildings in passing)
+    const worth = u.tgt && (!u.tgt.isBuilding || (u.W && u.W.vs.bld >= 0.5));
+    if (o.type === 'amove' && worth && tdist(u.p, u.tgt) < (u.W ? u.W.range : 40) * 0.75) return 'halt';
     return o;
   }
   if (o.type === 'attack') {
@@ -74,6 +76,8 @@ function unitAI(u, dt) {
     else if (!u.goal || Math.hypot(u.goal.x - g.x, u.goal.z - g.z) > (g.moving ? 6 : 1.5)) setGoal(u, g.x, g.z);
     const st = u.path ? follow(u, dt) : null;
     if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order && sq.order.type !== 'attack') { sq.order = null; clearGoal(u); }
+    // an attack order outlives a failed path: wait a moment, then plan a fresh one from wherever we are now
+    if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order && sq.order.type === 'attack') { u.retry = (u.retry || 0) + dt; if (u.retry > 3) { u.retry = 0; clearGoal(u); } }
     if (st) { if (u.kind === 'veh') driveVeh(u, st[0], st[1], st[2], dt); else moveInf(u, st[0], st[1], u.speed, dt); }
     else brake(u, dt);
   } else {
@@ -445,12 +449,22 @@ function buildingVisual(b, dt) {
   if (!b.alive) { b.dead += dt; m.g.position.y = b.y - b.dead * (b.sold ? 2 : 1.4); if (b.dead > 6 && !b.gone) { b.gone = true; m.g.parent && m.g.parent.remove(m.g); } }
 }
 
+// vehicles near one of their own finished factories slowly repair (free; the structure repair toggle will cost credits)
+let repT = 0;
+function repairVehicles(dt) {
+  repT -= dt; if (repT > 0) return; repT = 0.5;
+  for (const u of G.units) {
+    if (!u.alive || u.kind !== 'veh' || u.hp >= u.maxhp) continue;
+    if (G.buildings.some(b => b.alive && b.team === u.team && b.type === 'factory' && b.built >= 1 && dxz(b, u.p) < ECON.repairRange + b.r)) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * ECON.repairRate * 0.5);
+  }
+}
 export function sim(dt) {
   G.time += dt;
   for (const u of G.units) if (u.alive && u !== G.P) unitAI(u, dt);
   if (G.P && G.P.alive && G.P.kind === 'veh' && G.P.type === 'harvester') harvestTick(G.P, dt);
   separate();
   for (const u of G.units) syncUnit(u, dt);
+  repairVehicles(dt);
   if (G.units.length > 300 || G.time % 5 < dt) G.units = G.units.filter(u => !u.gone);
   for (const b of G.buildings) { if (b.alive) { if (b.B.weapon && !b.weaponBase) b.weaponBase = WEAPON_OF(b); buildingTick(b, dt); } buildingVisual(b, dt); }
   G.buildings = G.buildings.filter(b => !b.gone);

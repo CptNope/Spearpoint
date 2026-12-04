@@ -1,6 +1,6 @@
 # ADR 0010: A scripted build-order AI, with AI-vs-AI used as the test harness
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by ADR 0022 (sieges replace waves)
 - **Date:** 2026-12-03
 - **Area:** AI
 

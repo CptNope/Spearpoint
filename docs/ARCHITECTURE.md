@@ -15,7 +15,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/models.js` | Merged vertex-coloured models for soldiers (and their first-person rigs), vehicles; buildings and placement ghosts ([ADR 0020](adr/0020-merged-vertex-colour-models.md)) |
 | `src/entities.js` | Spawning, damage, death, building placement rules, levels |
 | `src/sim.js` | The simulation tick: movement, harvesting, combat, projectiles, construction, production, capture, spotting |
-| `src/ai.js` | Enemy commander (also drives blue with `?auto=1`) |
+| `src/ai.js` | Enemy commander: economy, build order, production, defence, raids and sieges (also drives blue with `?auto=1`) |
 | `src/player.js` | Possession, direct control of soldiers and vehicles, first-person viewmodel and aiming down sights, recoil, aim assist, the camera rig |
 | `src/input.js` | Device-neutral actions (`clickAt`, `commandAt`, `boxSelect`, placement), keyboard and mouse, HUD buttons, device switching ([ADR 0019](adr/0019-input-abstraction.md)) |
 | `src/gamepad.js` | Controller: command cursor that also presses HUD buttons, twin-stick field controls |
@@ -180,6 +180,7 @@ The last device used sets a class on `<body>` that switches HUD hints, the touch
 | Add a structure | `BUILDINGS` + `BUILD_MENU` in config, a branch in `makeBuilding` | Behaviour goes in `buildingTick` (`sim.js`); the AI uses it once it's in `AI.buildOrder` |
 | Add research | `RESEARCH` in config, its effect where the stat is read (for example `dmgMult` in `entities.js`) | The HUD lists it automatically |
 | Change the AI build order | `AI.buildOrder` (`'up:x'` means upgrade) | Soak test |
+| Change how the AI attacks | Siege numbers in `AI` (config); objective, rally and target choice in `military()` (`ai.js`) | `python3 tests/ai_vs_ai.py --runs 12` and compare the spread ([ADR 0022](adr/0022-ai-siege.md)) |
 | Add a HUD panel | Markup in `index.html`, styles in `css/style.css`, render in `hudSlow()` or `hudFast()` | Use `pointerdown` delegation for buttons ([ADR 0012](adr/0012-dom-hud.md)); controller cursor and touch then work automatically |
 | Add a command | An action in `input.js` | Bind it for keys (`input.js`), the controller (`gamepad.js`) and touch (`touch.js`), and list it in CONTROLS.md |
 | Change a soldier's look or weapon | `WEAPON` / `bodyGeo` in `models.js` (muzzle points are used by the sim) | Check first person (the viewmodel uses the same rig; `HIP` and `ADS` offsets are in `player.js`) |
@@ -223,6 +224,7 @@ The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They s
 |---|---|
 | `?speed=N` | Runs the simulation N times per frame (1–16) |
 | `?auto=1` | The AI also plays blue, which gives a hands-off AI-vs-AI match for balance testing |
+| `?fast=1` | Draws nothing and steps a fixed 50 ms per tick, with speed up to 64: a whole AI-vs-AI match takes seconds ([ADR 0023](adr/0023-fast-soak-runs.md)) |
 
 `window.__spearpoint` exposes the state object `G`. `window.__spearpointDebug` holds helpers for the tests and the screenshot script:
 
@@ -234,5 +236,7 @@ The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They s
 | `spawnSquad`, `spawnVehicle`, `placeBuilding`, `possess`, `syncUnit`, `groundY` | Stage a scene by hand |
 | `POINTS` | Capture points, including their marker meshes |
 | `vm` | The live first-person `HIP` and `ADS` offset tables, for tuning the sight picture from the console |
+
+Setting `G.aiDebug = [{}, {}]` before a match makes each commander publish its siege phase and the siege itself (`G.aiDebug[team].sg`), and log siege events to `G.aiLog`.
 
 Two state flags exist for the screenshot script. `G.frozen = true` stops the world without showing the pause label. `G.photo = { pos, look, fov }` replaces the camera with a free one. Neither is reachable from normal play. See [TESTING.md](TESTING.md).

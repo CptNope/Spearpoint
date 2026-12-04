@@ -35,7 +35,7 @@ The harness serves the repo from disk through Playwright's request routing at `h
 |---|---|---|---|
 | `python3 tests/smoke.py` | Places a factory, waits for construction, upgrades it, builds a tank, takes control of it, drives and fires, switches to first person and back, takes control of a soldier, turns in place (the formation should swing behind), sells with two clicks, checks a harvester delivery | about 3–5 min | All 15 checks pass with no console errors |
 | `python3 tests/input_test.py` | Touch (900×420 phone with emulated touches: tap, long-press, pinch, drag, double-tap, virtual stick, look, field buttons, placement) and controller (fake gamepad: cursor, select, order, take control, move, look, fire, view, back, build) | about 3–5 min | All 29 checks pass with no console errors |
-| `python3 tests/ai_vs_ai.py [seconds]` | Two AIs play at 16× speed. Logs economy, structures and armies once per game minute | about 5–12 min | The match ends within 60 minutes of game time with no console errors. Over 25 minutes prints a pacing warning, which is expected until the v0.4 AI siege work lands. |
+| `python3 tests/ai_vs_ai.py [--runs 3] [--strict] [--render] [--log]` | Two AIs play full matches in fast mode (no rendering, fixed 50 ms steps, 48×) and the script reports how many end in 10–25 minutes. `--render` plays one drawn match at 16× instead; `--log` prints economy, armies and siege phases each game minute | about 1–3 min (`--render`: 5–12 min) | Every match ends within 60 minutes of game time with no console errors. `--strict` also fails any match outside 10–25 minutes |
 | `python3 tests/screenshots.py [part]` | Regenerates the 12 images and `gameplay.gif` in `docs/img/`. Most are staged: a frozen match with units placed by hand and advanced in fixed frames, so each run frames the same shot. The command-view shots come from a live AI-vs-AI match. `part` is `staged`, `lineups`, `fight`, `touch` or `live` | about 3–5 min | Images written with no console errors (needs `ffmpeg` for the GIF) |
 | `node tools/gen-docs.mjs --check` | Verifies the stat tables match `config.js` | < 1 s | Exit code 0 |
 
@@ -47,14 +47,17 @@ Run the Python tests from anywhere: they find the repo root themselves.
 {"time": 369, "credits": [238, 567], "mined": [11336, 7458],
  "blue": "hq re2 ba2 fa2 gt re ar ct gt", "red": "hq re ba2 fa2 gt re ar ct gt",
  "blueArmy": "18inf 4harv 0tank 0scout", "redArmy": "18inf 4harv 0tank 0scout",
- "research": [["infWeapons"], []], "over": false, "defeated": [false, false]}
+ "research": [["infWeapons"], []], "over": false, "defeated": [false, false],
+ "siege": ["assault:9", "-"]}
 ```
 
-Structures use their first two letters, with the level appended and `*` while under construction. Things to watch:
+Structures use their first two letters, with the level appended and `*` while under construction. `siege` (with `--log`) is each side's siege phase and squad count, or `-` when it has none. Things to watch:
 
 - `mined` flat for 3+ game minutes means the economy has stalled (harvesters or expansion are broken).
 - No `fa2` by about 4 minutes means the AI isn't following its build order.
 - Empty `research` past 12 minutes is a regression (fixed in 0.2.2).
+- A `siege` phase stuck on `assault` for many minutes means a siege isn't progressing. Freeze the match and inspect the squads: `G.aiDebug[team].sg` holds the siege, and `G.aiLog` lists its launches, assaults, target changes and call-offs.
+- For pacing, look at the spread over many matches, not one: 12 runs take a few minutes in fast mode ([ADR 0023](adr/0023-fast-soak-runs.md)).
 - No tanks by about 7 minutes means the tank/saving deadlock is back.
 
 ## Manual checklist (before a release)

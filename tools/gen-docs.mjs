@@ -75,6 +75,7 @@ B.economy = table(['Setting', 'Value'], [
   ['Build radius', `${n(ECON.buildRadius)} m from a finished structure (refineries: any ore field)`],
   ['Population cap', `${n(ECON.popCap)} (infantry 1 each, vehicles ${Object.values(VEHICLES).map(v => v.pop).join('/')})`],
   ['Sell refund', `${Math.round(ECON.sellRefund * 100)}% of the money invested, scaled by health`],
+  ['Vehicle repair', `${Math.round(ECON.repairRate * 1000) / 10}% of health per second within ${n(ECON.repairRange)} m of your own vehicle factory, free`],
 ]);
 B.structures = table(['Structure', 'Cost', 'Build', 'Health', 'Radius', 'Height', 'Notes'],
   Object.entries(BUILDINGS).map(([k, b]) => [b.name, b.buildable === false ? 'start only' : n(b.cost), b.buildable === false ? '—' : s(b.time), n(b.hp), n(b.r), n(b.h),
@@ -119,6 +120,13 @@ B.ai = table(['Setting', 'Value'], [
   ['Infantry squad cap', `${AI.maxInfantrySquads} + 1 per wave sent (up to +${AI.infantryCapGrowth})`],
   ['Tank priority', `once tanks unlock, the barracks waits while tanks < ${AI.tanksPerInfantry} × infantry squads (it always keeps 3 squads)`],
   ['Defends against units within', `${AI.defendRadius} m of a structure`],
+  ['Between sieges', `${s(AI.waveInterval)} after a siege ends; sooner when dominant (army power ${AI.dominance}× the enemy's and 60% of its army home)`],
+  ['Rally point', `${n(AI.rallyClear)} m outside every enemy tower's range (the AI doesn't scout), on the line back from the objective`],
+  ['Gathering', `the assault starts when 75% of the wave is at the rally, or after ${s(AI.gatherTime)} + travel time`],
+  ['Tanks lead', `when the wave has vehicles, rifle squads wait ${s(AI.infantryLead)} after the tanks and AT teams move off`],
+  ['Retreat', `squads under ${Math.round(AI.retreatAt * 100)}% strength fall back and regroup; the wave pulls back below ${Math.round(AI.breakAt * 100)}% of its starting power`],
+  ['Called off', `after ${s(AI.stallTime)} without damaging the target or getting closer`],
+  ['Vehicles rejoin at', `${Math.round(AI.vehicleReady * 100)}% health, after repairing at the factory`],
 ]);
 
 /* ---------- write ---------- */

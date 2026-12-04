@@ -5,7 +5,33 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- v0.4 Tactics, starting with AI siege behaviour to fix match pacing (see `docs/BALANCE.md` and the roadmap).
+- The rest of v0.4 Tactics: suppression, cover, waypoints, control groups, stances, structure repair, AI flanking and scouting.
+
+## [0.4.0-alpha] — 2026-12-04
+
+The first v0.4 Tactics item: the AI attacks in sieges, and match pacing is fixed.
+
+### Added
+- **AI sieges** (ADR 0022):
+  - Waves pick the enemy HQ, barracks or factory with the weakest tower cover, gather at a rally point outside tower range, and assault together: the guard towers first, then the objective.
+  - Tanks and AT teams lead; rifle squads follow a few seconds later.
+  - Squads under 30% strength fall back, and broken squads regroup into full ones at home.
+  - Waves pull back when worn below 35% of their starting power, or after 60 s without progress.
+  - A dominant AI attacks sooner and stops building extra towers.
+- **Vehicle repair:** vehicles within 25 m of their own factory repair 2.5% of health per second, free. This is the vehicle half of the roadmap's repair item.
+- **Fast soak mode:** `?fast=1` draws nothing and steps a fixed 50 ms. `tests/ai_vs_ai.py` now runs 3 fast matches by default and reports pacing, with `--strict`, `--render` and `--log` options (ADR 0023).
+- `G.aiDebug` and `G.aiLog`: siege phase and event log for diagnosing AI matches.
+
+### Changed
+- **Attack-move** stops for enemy units, and for structures only with rockets or cannons. Rifle squads shoot buildings in passing and keep moving, instead of stopping at the first one.
+- AI-vs-AI pacing:
+  - Before: 7 of 12 matches finished in 10–25 minutes, with a range of 7:46 to 37:53.
+  - After: 34 of 36, with a median of 16.6 minutes.
+  - Wins split evenly between the two identical AIs.
+
+### Fixed
+- A unit with an attack order whose path failed four times stood still until its target died. It now replans after 3 s.
+- Broken AI squads no longer clog the population cap.
 
 ## [0.3.1] — 2026-12-04
 

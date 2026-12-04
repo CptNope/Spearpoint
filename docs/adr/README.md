@@ -13,7 +13,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0007](0007-capture-points-as-income.md) | Capture points become income, and victory means destroying the enemy base | Gameplay | Accepted |
 | [0008](0008-possession-model.md) | Possessed units become the acting leader; vehicles hand over their turret | Gameplay | Accepted |
 | [0009](0009-data-driven-tuning.md) | All tuning numbers live in config.js | Code structure | Accepted, amended by ADR 0018 |
-| [0010](0010-ai-commander.md) | A scripted build-order AI, with AI-vs-AI used as the test harness | AI | Accepted |
+| [0010](0010-ai-commander.md) | A scripted build-order AI, with AI-vs-AI used as the test harness | AI | Accepted, amended by ADR 0022 |
 | [0011](0011-procedural-low-poly-art.md) | Procedural low-poly art, no asset pipeline | Rendering | Accepted, amended by ADR 0020 |
 | [0012](0012-dom-hud.md) | HUD in the DOM, re-rendered at 5 Hz, with pointerdown delegation | UI | Accepted |
 | [0013](0013-variable-timestep.md) | Variable timestep capped at 50 ms, with a speed multiplier | Simulation | Accepted |
@@ -25,6 +25,8 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0019](0019-input-abstraction.md) | One action layer for mouse, touch and controller | Input | Accepted |
 | [0020](0020-merged-vertex-colour-models.md) | Models built from merged, vertex-coloured parts | Rendering | Accepted |
 | [0021](0021-weapon-feel.md) | Weapon feel: shared-rig viewmodels, instanced tracers, layered synthesised sound | Combat | Accepted |
+| [0022](0022-ai-siege.md) | The AI attacks in sieges: gather out of tower range, break the guards, then the objective | AI | Accepted |
+| [0023](0023-fast-soak-runs.md) | Fast soak runs: no rendering and fixed steps, so pacing is measured over many matches | Quality | Accepted |
 
 ## How the decisions connect
 
@@ -51,6 +53,9 @@ flowchart LR
     subgraph Quality
       A0009[0009 Tuning in config.js] -->|amended by| A0018[0018 Generated stat tables]
       A0010[0010 Scripted AI] --> A0017[0017 AI-vs-AI testing]
+      A0010 -->|amended by| A0022[0022 AI sieges]
+      A0017 --> A0023[0023 Fast soak runs]
+      A0023 --> A0022
       A0013[0013 Variable timestep] --> A0017
       A0018 --> A0017
     end

@@ -19,7 +19,6 @@ Polish and refreshed images.
 ### Added
 - Screenshot tooling: `G.frozen` stops the world without the pause label, `G.photo` places a free camera, and `window.__spearpointDebug` gains `step()` and scene-staging helpers. `tests/screenshots.py` stages most shots in a frozen match, so every run frames the same picture, and can run in parts.
 - New images: a hero shot, soldier and vehicle lineups, a firefight and a 3-second gameplay GIF. Every other image was regenerated; `battle.jpg` was replaced by `firefight.jpg`.
-- Repository description, homepage link and topics on GitHub.
 
 ### Changed
 - README leads with the hero image and the GIF, with a larger gallery. GAME_DESIGN, BALANCE, TESTING, ARCHITECTURE and ROADMAP updated to match.

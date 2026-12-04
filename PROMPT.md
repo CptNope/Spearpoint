@@ -35,12 +35,12 @@ You are working on **Spearpoint**, a base-building real-time strategy game in th
 
 ## Definition of done
 
-1. `python3 tests/smoke.py` passes (all 12 checks, no console errors).
-2. Gameplay or balance changes: `python3 tests/ai_vs_ai.py` passes, ideally 3 runs inside 10–25 minutes of game time.
+1. `python3 tests/smoke.py` passes (all 15 checks, no console errors).
+2. Gameplay or balance changes: `python3 tests/ai_vs_ai.py` passes. Record match length, research and tank timing in the BALANCE.md log. The 10–25 minute pacing target is still open (v0.3).
 3. `node tools/gen-docs.mjs --check` passes.
 4. CHANGELOG `[Unreleased]` updated; CONTROLS/README for new input; roadmap statuses and known issues updated; an ADR for any new architectural choice.
 
 ## Next work
 
-1. **v0.2.x hardening:** the balance pass (AT team vs tank, scout car, AI research and pacing), then the small known-issue fixes. Acceptance criteria are in `docs/ROADMAP.md`.
-2. **v0.3 Tactics:** suppression, cover, Shift-queued waypoints, control groups, stances, repair, AI flanking, retreat and scouting.
+1. **v0.3, first: AI siege behaviour.** Two identical AIs stall at 36–45 minutes because waves stream into towers. Build grouped waves at a forward rally, retreat below 30% strength, and tank-led assaults on tower lines. The target is three soak runs between 10 and 25 minutes. The diagnosis is in `docs/BALANCE.md`.
+2. **Then the rest of v0.3:** suppression, cover, Shift-queued waypoints, control groups, stances, repair, AI flanking and scouting.

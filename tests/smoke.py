@@ -82,7 +82,25 @@ async def main():
         await page.keyboard.press('f')
         await page.wait_for_timeout(1500)
         check(await page.evaluate(f"() => {G}.P && {G}.P.kind === 'inf' && {G}.P.sq.leader === {G}.P"), 'possessed soldier becomes squad leader')
+        # turn around in place: the formation should swing behind the new facing
+        await page.evaluate(f'() => {{ {G}.yaw += Math.PI }}')
+        await page.wait_for_timeout(4000)
+        behind = await page.evaluate(f"""() => {{ const P = {G}.P, fx = Math.sin({G}.yaw), fz = Math.cos({G}.yaw);
+            const f = P.sq.units.filter(u => u.alive && u !== P); if (!f.length) return true;
+            return f.reduce((a, u) => a + (u.p.x - P.p.x) * fx + (u.p.z - P.p.z) * fz, 0) / f.length < 0; }}""")
+        check(behind, 'formation swings behind you after turning in place')
         await page.keyboard.press('Tab')
+        await page.wait_for_timeout(800)
+
+        # selling needs two clicks
+        await page.evaluate(f"() => {{ {G}.squads.forEach(s => s.sel = false); {G}.selB = {G}.buildings.find(b => b.alive && b.team === 0 && b.type === 'factory') }}")
+        await page.wait_for_timeout(600)
+        await page.dispatch_event('#card [data-sell]', 'pointerdown')
+        await page.wait_for_timeout(500)
+        check(await page.evaluate(f"() => {G}.buildings.some(b => b.alive && b.team === 0 && b.type === 'factory')"), 'first Sell click only arms the button')
+        await page.dispatch_event('#card [data-sell]', 'pointerdown')
+        await page.wait_for_timeout(300)
+        check(await page.evaluate(f"() => !{G}.buildings.some(b => b.alive && b.team === 0 && b.type === 'factory')"), 'second Sell click sells the structure')
 
         # economy
         await page.wait_for_function(f'() => {G}.players[0].mined > 0', timeout=120000)

@@ -34,6 +34,7 @@ function tryBuild(pl, mine, anchor) {
   const need = { hq: 1, refinery: 1, barracks: 1 }, needUp = {};
   let next = null;
   for (const it of AI.buildOrder) {
+    if (it.startsWith('res:')) { const k = it.slice(4); if (!pl.research[k] && !pl.researching[k]) { next = it; break; } continue; }
     if (it.startsWith('up:')) { const t = it.slice(3); needUp[t] = (needUp[t] || 0) + 1; if (have(t) && lvls(t) < needUp[t] + (mine.some(b => b.type === t && b.queue.some(q => q.kind === 'upgrade')) ? -1 : 0)) { next = it; break; } }
     else { need[it] = (need[it] || 0) + 1; if (have(it) < need[it]) { next = it; break; } }
   }
@@ -42,6 +43,13 @@ function tryBuild(pl, mine, anchor) {
     else if (pl.credits > 2000 && S.extraTowers < 6) { next = Math.random() < 0.5 ? 'gtower' : 'ctower'; S.extraTowers++; }
   }
   if (!next) return 0;
+  if (next.startsWith('res:')) {
+    const k = next.slice(4), ar = mine.find(b => b.type === 'armory' && b.built >= 1 && b.queue.length === 0);
+    if (!ar) return 0;
+    if (pl.credits < RESEARCH[k].cost) return RESEARCH[k].cost;
+    enqueue(ar, 'research', k);
+    return 0;
+  }
   if (next.startsWith('up:')) {
     const t = next.slice(3), b = mine.filter(x => x.type === t && x.built >= 1 && x.lvl < 3 && !x.queue.some(q => q.kind === 'upgrade')).sort((a, c) => a.lvl - c.lvl)[0];
     if (!b) return 0;
@@ -80,14 +88,15 @@ export function aiTick(dt, team = 1) {
   const infSquads = G.squads.filter(s => s.team === T && !s.dead && s.type !== 'veh').length;
 
   // production (saving for the build order comes first, unless we're under attack)
+  const tanks = G.units.filter(u => u.alive && u.team === T && u.type === 'tank').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'tank').length, 0);
+  const wantTank = meets(T, VEHICLES.tank.req) && tanks < infSquads * AI.tanksPerInfantry && !!idle('factory');
   const br = idle('barracks');
-  if (br && infSquads < AI.maxInfantrySquads + S.waveN && (pl.credits > 360 + reserve || infSquads < 2)) enqueue(br, 'squad', meets(T, SQUADS.at.req) && Math.random() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
+  if (br && infSquads < AI.maxInfantrySquads + Math.min(S.waveN, AI.infantryCapGrowth) && (infSquads < 3 || (!wantTank && pl.credits > 360 + reserve))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && Math.random() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
   const fa = idle('factory');
-  if (fa && pl.credits > 1100 + reserve) { if (meets(T, VEHICLES.tank.req)) enqueue(fa, 'veh', Math.random() < 0.75 ? 'tank' : 'scout'); else if (Math.random() < 0.35) enqueue(fa, 'veh', 'scout'); }
+  // the first two tanks jump the build-order queue, otherwise saving and tank priority deadlock each other
+  if (fa && pl.credits > (wantTank ? VEHICLES.tank.cost + (tanks < 2 ? 0 : reserve) : 1100 + reserve)) { if (meets(T, VEHICLES.tank.req)) enqueue(fa, 'veh', Math.random() < 0.75 ? 'tank' : 'scout'); else if (Math.random() < 0.35) enqueue(fa, 'veh', 'scout'); }
 
-  // research and late upgrades with spare money
-  const ar = idle('armory');
-  if (ar && pl.credits > 1200 + reserve) { const k = Object.keys(RESEARCH).find(k => !pl.research[k] && !pl.researching[k]); if (k) enqueue(ar, 'research', k); }
+  // late upgrades with spare money (research is in the build order)
   if (!saving && pl.credits > 2600) {
     const b = mine.find(x => x.built >= 1 && x.lvl < 3 && x.queue.length === 0 && upgradeCost(x) && x.type !== 'armory');
     if (b) enqueue(b, 'upgrade');

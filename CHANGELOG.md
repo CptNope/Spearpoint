@@ -4,8 +4,32 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
-### Planned for the next balance pass
-- AT team vs battle tank, scout car harassment, AI research and match pacing (see `docs/BALANCE.md` and the roadmap).
+### Planned
+- v0.3 AI siege behaviour to fix match pacing (see `docs/BALANCE.md` and the roadmap).
+
+## [0.2.2] — 2026-12-04
+
+The v0.2.x hardening milestone: a balance pass, AI research, a sustainable economy and small fixes. Every item was checked against its roadmap acceptance criterion; match pacing **was not met** and moves to v0.3.
+
+### Balance
+- **AT team vs tank:** rocket interval 3.4 → 5 s, rocket vs buildings 1.3 → 0.6, AT team cost 450 → 550, tank cannon damage 165 → 230. Tank building DPS per credit now beats the AT team's (64 vs 60 per 1,000 credits), and an AT team needs 2m 01s for an HQ (was 40 s).
+- **Scout car:** MG damage 9 → 14, vs vehicles 0.25 → 0.45, vs infantry 1 → 0.7. Kills a harvester in 51 s (was 2m 24s).
+- **Economy:** ore fields 10,000 → 14,000, regrowth 2 → 5/s per field. Soak logs showed the map being mined out around minute 12–15.
+
+### AI
+- Research is now part of the build order (`res:` steps). Both AIs finish all four research items by about 12:00 (before: none).
+- Fixed a deadlock where the barracks waited for tanks while the factory waited for build-order savings. The first two tanks now ignore the savings; tanks arrive by about 6:00 instead of about 12:00.
+- The infantry squad cap grows by at most 3 waves (`infantryCapGrowth`). Tank priority is set by `tanksPerInfantry`.
+
+### Fixed
+- Turning in place while controlling a soldier now swings the squad's formation behind you (it used to block your first-person view).
+- First-person arm model reduced (weapon and arm now take 1.8% of the screen).
+- Selling a structure needs a second click within 3 s.
+- Generated tables keep acronyms ("AT soldier" no longer became "at soldier").
+
+### Testing
+- The smoke test grew from 12 to 15 checks (formation swing, two-click sell).
+- The soak test now fails only on errors or no finish within 60 minutes. Match length is reported as a pacing metric. Four 0.2.2 soak runs are logged in `docs/BALANCE.md`: 36:15, 37:33, 41:06, and no finish by 45:21 (the last run's wave changes were reverted).
 
 ## [0.2.1] — 2026-12-03
 

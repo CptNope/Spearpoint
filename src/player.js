@@ -61,7 +61,8 @@ export function playerUpdate(dt, K) {
     const [fx, fz] = fwd(G.yaw), [rx, rz] = rgt(G.yaw);
     let mx = fx * f + rx * s, mz = fz * f + rz * s; const l = Math.hypot(mx, mz);
     const spd = G.aiming ? 2.4 : K.shift && f > 0 ? 6.6 : 4.2;
-    if (l > 0) { mx /= l; mz /= l; P.mh = G.yaw; P.p.x += mx * spd * dt; P.p.z += mz * spd * dt; P.spd = spd; } else P.spd = 0;
+    if (l > 0) { mx /= l; mz /= l; P.mh = G.yaw; P.p.x += mx * spd * dt; P.p.z += mz * spd * dt; P.spd = spd; }
+    else { P.spd = 0; if (Math.abs(wrapA(G.yaw - P.mh)) > 1.2) P.mh = G.yaw; }   // turning in place swings the formation behind you
     P.h = G.yaw;
   } else {
     const Vt = P.V, target = f * Vt.speed * (f < 0 ? 0.5 : 1) * (K.shift && f > 0 ? 1.2 : 1);
@@ -146,7 +147,7 @@ const vm = new THREE.Group();
   const gm = new THREE.MeshStandardMaterial({ color: 0x26292c, flatShading: true, roughness: 1 });
   const g = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.034, 0.5), gm); g.position.set(0, 0, -0.2);
   const s = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.05, 0.04), gm); s.position.set(0, -0.04, -0.12);
-  const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.2), new THREE.MeshStandardMaterial({ color: TEAM[0].body, flatShading: true, roughness: 1 })); a.position.set(0.02, -0.035, 0.06);
+  const a = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.13), new THREE.MeshStandardMaterial({ color: TEAM[0].body, flatShading: true, roughness: 1 })); a.position.set(0.014, -0.028, 0.0);
   vm.add(g, s, a); vm.rotation.y = 0.07; vm.position.set(0.11, -0.1, -0.42); vm.visible = false; camera.add(vm);
 }
 export function updateCamera(dt) {

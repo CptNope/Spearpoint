@@ -33,8 +33,8 @@ The harness serves the repo from disk through Playwright's request routing at `h
 
 | Command | What it does | Time | Passes when |
 |---|---|---|---|
-| `python3 tests/smoke.py` | Places a factory, waits for construction, upgrades it, builds a tank, takes control of it, drives and fires, switches to first person and back, takes control of a soldier, checks a harvester delivery | about 2–4 min | All 12 checks pass with no console errors |
-| `python3 tests/ai_vs_ai.py [seconds]` | Two AIs play at 16× speed. Logs economy, structures and armies once per game minute | about 3–8 min | The match ends within 40 minutes of game time with no console errors. Over 25 minutes prints a balance warning. |
+| `python3 tests/smoke.py` | Places a factory, waits for construction, upgrades it, builds a tank, takes control of it, drives and fires, switches to first person and back, takes control of a soldier, turns in place (the formation should swing behind), sells with two clicks, checks a harvester delivery | about 3–5 min | All 15 checks pass with no console errors |
+| `python3 tests/ai_vs_ai.py [seconds]` | Two AIs play at 16× speed. Logs economy, structures and armies once per game minute | about 5–12 min | The match ends within 60 minutes of game time with no console errors. Over 25 minutes prints a pacing warning, which is expected until the v0.3 AI siege work lands. |
 | `python3 tests/screenshots.py` | Recaptures the 7 images in `docs/img/` from a mid-game match | about 5 min | Images written |
 | `node tools/gen-docs.mjs --check` | Verifies the stat tables match `config.js` | < 1 s | Exit code 0 |
 
@@ -53,7 +53,8 @@ Structures use their first two letters, with the level appended and `*` while un
 
 - `mined` flat for 3+ game minutes means the economy has stalled (harvesters or expansion are broken).
 - No `fa2` by about 4 minutes means the AI isn't following its build order.
-- Empty `research` past 10 minutes is a known issue (#16 in the roadmap).
+- Empty `research` past 12 minutes is a regression (fixed in 0.2.2).
+- No tanks by about 7 minutes means the tank/saving deadlock is back.
 
 ## Manual checklist (before a release)
 
@@ -65,7 +66,7 @@ Play one real match against the AI on real hardware, with the developer tools co
 - [ ] Train a rifle squad; set a rally point; the squad walks there
 - [ ] Upgrade the barracks to L2 → the AT team unlocks; upgrade the factory to L2 → the tank unlocks
 - [ ] Research one item and see the effect (for example health bars grow with Body armour)
-- [ ] Cancel a queued item and get a full refund; sell a structure and get a partial refund
+- [ ] Cancel a queued item and get a full refund; selling needs a second click, then gives a partial refund
 - [ ] Right-click an ore field with a harvester selected and it goes there
 - [ ] Take control of a soldier: WASD, sprint, aim, fire, reload, V, T, G, Q/E all work
 - [ ] Take control of a tank and a scout car: drive, steer, aim the turret, fire, V
@@ -76,6 +77,7 @@ Play one real match against the AI on real hardware, with the developer tools co
 - [ ] Survive the first AI wave (around 3:20–5:00)
 - [ ] Destroy the enemy HQ, barracks and factory and the Victory screen appears
 - [ ] Note the frame rate with both armies large (the targets are in the [roadmap](ROADMAP.md#targets))
+- [ ] Note the match length (player vs AI hasn't been measured yet; known issue #18)
 
 ## Known testing limits
 

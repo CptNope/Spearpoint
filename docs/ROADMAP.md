@@ -7,7 +7,7 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 | Shipped (v0.3) | Now (v0.4 Tactics) | Later (v0.5–v1.0) |
 |---|---|---|
 | ✅ New soldier and vehicle models, animation | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ⚪ APC, artillery, power grid, walls |
-| ✅ Shooting feel: viewmodels, aiming down sights, tracers, impacts, sound | 🟡 Suppression and cover | ⚪ Settings, audio layers, instanced infantry |
+| ✅ Shooting feel: viewmodels, aiming down sights, tracers, impacts, sound | ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ⚪ Settings, audio layers, instanced infantry |
 | ✅ Controller and touch controls | 🟡 Waypoint queues, control groups, stances; ✅ vehicle repair, 🟡 structure repair | ⚪ Maps, skirmish setup, difficulty, saves |
 
 ```mermaid
@@ -91,8 +91,10 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | Feature | Size | Status | Why | Acceptance criteria |
 |---|:-:|---|---|---|
 | **AI siege behaviour** (first) | M | ✅ | Waves streamed into towers one group at a time. | Waves gather at a forward rally and attack together ✅. Squads under 30% strength retreat ✅ and regroup. Tanks lead assaults on tower lines ✅. **Three soak runs end between 10 and 25 minutes: 17:42, 16:20, 14:37 ✅**, and 34 of 36 in a larger sample ([BALANCE.md](BALANCE.md#resolved-in-v04-ai-vs-ai-matches-ran-long), [ADR 0022](adr/0022-ai-siege.md)) |
-| Suppression meter | M | 🟡 | Gunners and towers should pin infantry, which rewards flanking. | Suppressed infantry fire at half rate and move at 60% speed, with a HUD icon. Possessed units get a screen-edge effect instead. |
-| Cover objects | M | 🟡 | Rocks and sandbags should matter. | Units within 2 m of cover facing the threat take 35% less hit chance. Rocks around points count. |
+| Suppression meter | M | ✅ | Gunners and towers should pin infantry, which rewards flanking. | Suppressed infantry fire at half rate ✅ and move at 60% speed ✅, with a HUD icon (amber chevrons, "Pinned down") ✅. Possessed units get a screen-edge effect instead ✅. Pinned soldiers also dive for cover ([ADR 0025](adr/0025-suppression-and-cover.md)) |
+| Cover objects | M | ✅ | Rocks and sandbags should matter. | Units within 2 m of cover facing the threat take 35% less hit chance ✅. Rocks around points count ✅; sandbag arcs added at every point and in the field |
+| **Pathfinding rebuild** (added) | M | ✅ | Units got stuck on buildings and trees; A\* had never worked (swapped heap arguments). | Benchmark arrival 100% for rifle squads, tanks and scout cars (was 100 / 75 / 72%), 0 failed searches (was 64%) ([ADR 0024](adr/0024-navigation-rebuild.md)) |
+| **Fair map** (added) | S | ✅ | Red's base sat 10 m higher, and red won 68% of AI-vs-AI matches once paths worked. | Terrain and scenery point-symmetric; 36 matches: blue 17, red 19 ([ADR 0026](adr/0026-fair-map.md)) |
 | Shift-queued waypoints | S | 🟡 | A standard RTS expectation. | Shift + right-click appends orders, and they show as a chain on the overlay. |
 | Control groups (Ctrl+1…9) | S | 🟡 | Faster multi-squad command. | Groups survive deaths and appear in the army list. |
 | Squad stances | S | 🟡 | Ambushes and guarding. | Aggressive, hold fire, and defensive (returns to its position after chasing). |
@@ -150,7 +152,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 3 | The simulation isn't deterministic (variable `dt`, `Math.random`) | `main.js`, `sim.js` | Blocks replays, saves and multiplayer | v0.6 fixed timestep (ADR 0013) |
 | 4 | Enemy structures are visible in 3D before they're scouted | `sim.js` / ADR 0014 | Medium: information leak | v0.5 grid fog |
 | 5 | ~~Followers stand in front of you in first person after you turn in place~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
-| 6 | AI shots ignore cover once a target is chosen | `sim.js` `fireAt` | Medium | v0.4 cover |
+| 6 | ~~AI shots ignore cover once a target is chosen~~ | `sim.js` `fireAt` | — | ✅ Fixed in v0.4: cover cuts AI hit chance by 35% |
 | 7 | Harvesters jostle at a shared refinery dock | `sim.js` separation | Low: a little lost income | v0.4: dock queue |
 | 8 | The 4 m nav grid closes narrow gaps between trees | `world.js` | Low: some odd detours | Revisit with bigger maps |
 | 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | Not covered by the siege work; v0.4 AI flanking |
@@ -159,7 +161,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 12 | ~~Selling has no confirmation~~ | `input.js` | — | ✅ Fixed in 0.2.2 (two clicks) |
 | 13 | ~~No touch support~~ | — | — | ✅ Touch and controller support in v0.3 |
 | 14 | ~~First-person arm model is oversized~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
-| 15 | ~~AI-vs-AI matches stall at 36–45 minutes~~ | `ai.js` | — | ✅ Fixed in v0.4 by AI sieges: 34 of 36 matches in 10–25 min |
+| 15 | ~~AI-vs-AI matches stall at 36–45 minutes~~ | `ai.js` | — | ✅ Fixed in v0.4 by AI sieges and working pathfinding: 36 of 36 matches in 10–25 min |
 | 16 | ~~The AI never researches~~ | `ai.js` | — | ✅ Fixed in 0.2.2 (`res:` build-order steps) |
 | 17 | ~~The map ran out of ore around minute 12–15~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
 | 18 | Player-vs-AI match length hasn't been measured | — | Unknown | Release checklist: time a real match |
@@ -174,6 +176,11 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 27 | The AI knows where every enemy structure is without scouting, and its sieges plan around towers it has never seen | `ai.js` | Medium: fairness | v0.4 AI scouting |
 | 28 | Match randomness isn't seeded, so a single soak match can't be replayed exactly | `Math.random` everywhere | Low: debugging | Seeded RNG when a bug needs exact replays ([ADR 0023](adr/0023-fast-soak-runs.md)) |
 | 29 | Attack-move now passes structures with rifles instead of halting: players who relied on rifles stopping at buildings will notice | `sim.js` | Low | Watch playtest feedback; an attack order still targets a building |
+| 30 | ~~A\* pathfinding never found a path (heap arguments swapped since v0.2); units walked straight at their goal~~ | `world.js` | — | ✅ Fixed in v0.4 (ADR 0024) |
+| 31 | ~~A harvester could loop a few metres short of a crowded dock, freezing that side's income~~ | `sim.js`, `world.js` | — | ✅ Fixed in v0.4: final approach to tight targets |
+| 32 | ~~The map wasn't mirrored: red's base sat 10 m higher~~ | `world.js` | — | ✅ Fixed in v0.4 (ADR 0026) |
+| 33 | Units don't steer around each other, only push apart, so crowds still jam briefly in narrow gaps (about 100 unit-seconds blocked per benchmark run) | `sim.js` `separate` | Low | Local avoidance (velocity obstacles) if playtests show jams |
+| 34 | The AI doesn't use cover on purpose: only pinned soldiers seek it | `sim.js` | Low | v0.4 squad stances (defensive) |
 
 ## Risks
 
@@ -193,4 +200,5 @@ Honest list, roughly by impact. Each has an owner milestone.
 | Draw calls at the population cap | < 1,500 now, < 400 after instancing | Estimated about 1,700 with both sides at the cap (6 per soldier since v0.3) |
 | Game JavaScript | < 250 KB unminified | About 130 KB |
 | Time to playable on broadband | < 3 s | Three.js is 1.27 MB raw (258 KB gzipped) plus about 130 KB of game code |
-| AI-vs-AI match length | 10–25 min game time | ✅ median 16.6 min, 34 of 36 on target (v0.4 fast soak) |
+| AI-vs-AI match length | 10–25 min game time | ✅ median 14.3 min, 36 of 36 on target, wins 17–19 (v0.4.0-alpha.2 fast soak) |
+| Pathfinding (nav benchmark) | Every unit type arrives | ✅ 100% for rifle squads, tanks and scout cars; 0 failed searches |

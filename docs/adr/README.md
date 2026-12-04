@@ -9,7 +9,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0003](0003-es-modules-without-bundler.md) | Native ES modules without a bundler | Code structure | Accepted |
 | [0004](0004-squads-as-universal-control-group.md) | Every unit belongs to a squad, and a vehicle is a squad of one | Gameplay | Accepted |
 | [0005](0005-harvester-economy.md) | Harvester-and-refinery economy, with refineries allowed at any ore field | Gameplay | Accepted |
-| [0006](0006-grid-astar-navigation.md) | A* on a 4 m grid with string pulling | Simulation | Accepted |
+| [0006](0006-grid-astar-navigation.md) | A* on a 4 m grid with string pulling | Simulation | Accepted, amended by ADR 0024 |
 | [0007](0007-capture-points-as-income.md) | Capture points become income, and victory means destroying the enemy base | Gameplay | Accepted |
 | [0008](0008-possession-model.md) | Possessed units become the acting leader; vehicles hand over their turret | Gameplay | Accepted |
 | [0009](0009-data-driven-tuning.md) | All tuning numbers live in config.js | Code structure | Accepted, amended by ADR 0018 |
@@ -27,6 +27,9 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0021](0021-weapon-feel.md) | Weapon feel: shared-rig viewmodels, instanced tracers, layered synthesised sound | Combat | Accepted |
 | [0022](0022-ai-siege.md) | The AI attacks in sieges: gather out of tower range, break the guards, then the objective | AI | Accepted |
 | [0023](0023-fast-soak-runs.md) | Fast soak runs: no rendering and fixed steps, so pacing is measured over many matches | Quality | Accepted |
+| [0024](0024-navigation-rebuild.md) | Navigation on a 2 m clearance grid with size-aware paths | Simulation | Accepted |
+| [0025](0025-suppression-and-cover.md) | Suppression and cover | Combat | Accepted |
+| [0026](0026-fair-map.md) | A point-symmetric map, and the enemy handicap only against humans | Gameplay | Accepted |
 
 ## How the decisions connect
 
@@ -48,7 +51,9 @@ flowchart LR
       A0005[0005 Harvester economy] --> A0007[0007 Points as income, base victory]
       A0007 --> A0014[0014 Fog of war]
       A0008 --> A0016[0016 Asymmetric combat]
-      A0006[0006 Grid A*]
+      A0006[0006 Grid A*] -->|amended by| A0024[0024 Clearance grid]
+      A0016 --> A0025[0025 Suppression and cover]
+      A0024 --> A0026[0026 Fair map]
     end
     subgraph Quality
       A0009[0009 Tuning in config.js] -->|amended by| A0018[0018 Generated stat tables]

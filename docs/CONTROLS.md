@@ -61,6 +61,16 @@ stateDiagram-v2
 | Command card buttons | Train, build, research, upgrade, sell (Sell asks for a second click within 3 s) |
 | Click a queued item | Cancel it for a full refund |
 
+When the ghost is red, the command card names the rule that fails. Besides cost, build radius, slope and overlaps, there are three rules:
+- **"Too close: leave room for vehicles"**: structures need a 6 m gap so tanks can drive between them.
+- **"Trees or rocks are in the way"**: you can't build on trees, rocks or sandbags.
+- **"Would block a route your vehicles need"**: the spot would cut a building exit, a refinery dock or a nearby ore field off from your HQ.
+
+### Reading the battlefield
+
+- **Amber chevrons** beside a health bar: that soldier is pinned by suppressing fire. It fires at half rate, moves at 60% speed and heads for cover. A squad reads **Pinned down** once half of it is pinned.
+- **Sandbags** at the capture points and in the field are low cover: they stop movement but not sight. Rocks count as cover too; trees and buildings don't.
+
 ## Controlling a soldier
 
 | Input | Action |
@@ -79,6 +89,8 @@ stateDiagram-v2
 | **Q / E** | Jump to the previous or next soldier in the squad |
 | **1–9** | Jump to the leader of that group |
 | **Tab** | Back to the command view |
+
+Under heavy fire the screen edges darken. Your soldier isn't slowed, but it's a sign to get behind a rock or sandbag, where enemy fire hits 35% less often.
 
 ## Controlling a vehicle
 

@@ -139,18 +139,48 @@ flowchart TD
 
 ## Navigation
 
-- A 4 m grid (110 × 110 cells) covers the map. Trees, rocks and buildings mark the cells they cover (radius + 1.2 m clearance). Buildings mark cells when placed and unmark them when destroyed or sold.
-- `findPath` is A* with 8-way moves and no corner cutting. The path is then string-pulled with grid line-of-sight checks, which usually leaves just a few waypoints.
-- Units make local corrections with pairwise separation (vehicles push infantry, not the other way round) and push-out from obstacles.
-- **Stuck detection:** if a unit gets no closer for 1.5 s it repaths, and after 4 failures it drops the order.
+Rebuilt in v0.4 ([ADR 0024](adr/0024-navigation-rebuild.md)), in `world.js`:
 
-Why a grid rather than a navmesh: [ADR 0006](adr/0006-grid-astar-navigation.md).
+```mermaid
+flowchart LR
+    OBS[addObs / removeObs] -->|mark cells the circle overlaps| BLOCK[(BLOCK<br/>2 m grid)]
+    BLOCK -->|lazy rebuild| CLR[(CLR clearance<br/>chamfer distance)]
+    CLR --> REG[(regions per<br/>size class)]
+    Q[findPath x,z → x,z, radius] --> SC{size class}
+    SC --> R1{target in the<br/>same region?}
+    REG --> R1
+    R1 -->|no| RT[nearest reachable cell]
+    R1 -->|yes| LOS{straight line<br/>clear?}
+    RT --> LOS
+    LOS -->|yes| OUT[waypoints]
+    LOS -->|no| AS[A* on typed heap<br/>+ wall-distance cost] --> SP[string-pull] --> OUT
+    RT -.->|target open but tight| FA[final approach leg] --> OUT
+```
+
+- **Grid:** 2 m cells (220 × 220). Each obstacle marks every cell its circle overlaps, so trees, rocks, sandbags and buildings all register.
+- **Clearance:** a chamfer distance transform gives each cell its distance to the nearest blocked cell. It rebuilds lazily after an obstacle is added or removed (a few milliseconds).
+- **Size classes:** infantry plan with 0.6 m clearance. Vehicles use their radius plus 0.3 m, so a tank only routes through gaps it fits.
+- **Regions:** connected regions are labelled per size class. An unreachable target becomes the nearest reachable cell, so there's no whole-map search and no straight-line fallback into a wall.
+- **Final approach:** if a target is open but too tight for the unit (a refinery dock), the path ends with one straight leg to it, and collision stops the unit where it touches.
+- **Search:** A* uses a typed-array binary heap, an octile heuristic and no corner cutting. A soft cost keeps paths about 2.5 m off walls when there's room. String pulling uses clearance-aware line checks.
+- **Movement:**
+  - Pairwise separation between units (vehicles push infantry, not the other way round) and push-out from obstacles.
+  - A unit that gets no closer for 1.5 s replans; a stuck vehicle reverses and turns first.
+  - After 4 failures (6 for vehicles) the unit pauses 2.5 s and replans from where it stands. It keeps its order.
+- **Placement** keeps bases navigable:
+  - Structures stay 6 m apart and off trees, rocks and sandbags.
+  - `wouldCutOff` refuses any spot that would cut a building exit, a refinery dock or a nearby ore field off from the HQ for the widest vehicle.
+- **Counters:** `G.nav` (searches, failures, milliseconds, stuck replans, give-ups, seconds blocked) feeds `tests/nav_bench.py`.
+
+Why a grid rather than a navmesh: [ADR 0006](adr/0006-grid-astar-navigation.md), amended by ADR 0024.
 
 ## Combat resolution
 
 - **AI shots** roll to hit from weapon accuracy, distance falloff, movement and target class. A miss still draws a tracer to a scattered point.
 - **Player shots** are ray casts from the crosshair against units (head, chest and legs spheres for infantry; one sphere per vehicle), buildings, terrain and obstacles.
 - **Projectile weapons** (rockets, shells) fly visibly and deal damage on arrival. Splash damage hits enemy units within the splash radius with linear falloff.
+- **Suppression** ([ADR 0025](adr/0025-suppression-and-cover.md)): every round that lands, hit or miss, and every blast, adds suppression to enemy infantry nearby (`suppressAt`). It fades 1.2 s after the fire stops. At 50% an AI-controlled soldier is pinned: half fire rate, 60% speed, and it heads for cover on the far side from the shooter (`findCover`). Your possessed soldier only gets a darkened screen edge (`#supfx`).
+- **Cover:** `inCover` checks for a rock or sandbag within 2 m that lies toward the shooter. AI shots against a soldier in cover hit 35% less often. Player shots need no special case: low sandbags block the ray physically.
 - Why AI and player shots work differently: [ADR 0016](adr/0016-asymmetric-combat.md). The same hit-chance formula feeds the DPS tables in [BALANCE.md](BALANCE.md).
 
 ## Input
@@ -213,6 +243,7 @@ flowchart LR
     H --> SOAK[tests/ai_vs_ai.py]
     H --> INPUT[tests/input_test.py]
     H --> SHOTS[tests/screenshots.py]
+    H --> NAV[tests/nav_bench.py]
     SHOTS --> IMG[docs/img/*.jpg<br/>gameplay.gif]
 ```
 

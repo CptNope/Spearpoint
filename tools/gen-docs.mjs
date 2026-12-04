@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, upgradeCostFor } from '../src/config.js';
+import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, upgradeCostFor } from '../src/config.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const n = v => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -99,9 +99,17 @@ B.infantry = table(['Soldier', 'Health', 'Speed (m/s)', 'Weapon'], Object.values
 B.vehicles = table(['Vehicle', 'Cost', 'Time', 'Health', 'Speed (m/s)', 'Turn (rad/s)', 'Weapon', 'Pop', 'Requires'],
   Object.values(VEHICLES).map(v => [v.name, n(v.cost), s(v.time), n(v.hp), n(v.speed), n(v.turn), v.weapon || '—', n(v.pop), reqTxt(v.req)]),
   ['---', 'r', 'r', 'r', 'r', 'r', '---', 'r', '---']);
-B.weapons = table(['Weapon', 'Used by', 'Trigger', 'Range', 'Damage', 'Interval', 'Accuracy', 'Mag / reload', 'vs inf', 'vs veh', 'vs bld', 'Projectile'],
-  Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), w.semi ? 'semi' : 'automatic', `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan']),
-  ['---', '---', '---', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', '---']);
+B.weapons = table(['Weapon', 'Used by', 'Trigger', 'Range', 'Damage', 'Interval', 'Accuracy', 'Mag / reload', 'vs inf', 'vs veh', 'vs bld', 'Projectile', 'Suppression'],
+  Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), w.semi ? 'semi' : 'automatic', `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan', w.proj ? `${Math.round(w.sup * 100)}% per blast` : `${Math.round(w.sup * 100)}% per round`]),
+  ['---', '---', '---', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', '---', 'r']);
+B.combat = table(['Rule', 'Value'], [
+  ['Suppression reach', `${n(COMBAT.supRadius)} m around where a round lands; blasts reach twice their splash radius`],
+  ['Fades', `from ${s(COMBAT.supDelay)} after the last round, ${Math.round(COMBAT.supDecay * 100)}% per second`],
+  ['Pinned at', `${Math.round(COMBAT.pinnedAt * 100)}% (AI-controlled infantry only)`],
+  ['Pinned effects', `${COMBAT.pinnedFire}× time between shots, ${Math.round(COMBAT.pinnedSpeed * 100)}% speed, looks for cover within ${n(COMBAT.coverSeek)} m`],
+  ['Cover', `a rock or sandbag within ${n(COMBAT.coverDist)} m, on the shooter's side`],
+  ['Cover effect', `${Math.round(COMBAT.coverReduce * 100)}% lower hit chance for AI shots`],
+]);
 B.dps = table(['Attacker', 'Cost', 'DPS vs infantry', 'DPS vs vehicles', 'DPS vs buildings', 'Vehicle DPS per 1,000 credits'],
   attackers.map(([name, cost, f]) => [name, n(cost), n(f('inf').toFixed(1)), n(f('veh').toFixed(1)), n(f('bld').toFixed(1)), n((f('veh') / cost * 1000).toFixed(1))]),
   ['---', 'r', 'r', 'r', 'r', 'r']);

@@ -212,7 +212,7 @@ flowchart LR
     H --> SOAK[tests/ai_vs_ai.py]
     H --> INPUT[tests/input_test.py]
     H --> SHOTS[tests/screenshots.py]
-    SHOTS --> IMG[docs/img/*.jpg]
+    SHOTS --> IMG[docs/img/*.jpg<br/>gameplay.gif]
 ```
 
 The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They serve the repo through Playwright's request routing, so no web server is needed. Details are in [TESTING.md](TESTING.md).
@@ -224,4 +224,15 @@ The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They s
 | `?speed=N` | Runs the simulation N times per frame (1–16) |
 | `?auto=1` | The AI also plays blue, which gives a hands-off AI-vs-AI match for balance testing |
 
-`window.__spearpoint` exposes the state object, and `window.__spearpointDebug.project(x,y,z)` returns screen coordinates. The tests in `tests/` use both. See [TESTING.md](TESTING.md).
+`window.__spearpoint` exposes the state object `G`. `window.__spearpointDebug` holds helpers for the tests and the screenshot script:
+
+| Hook | What it does |
+|---|---|
+| `project(x, y, z)` | World position to screen coordinates |
+| `padCursor` | The controller's virtual cursor |
+| `step(dt, n)` | Advances a frozen world by `n` fixed frames: player, simulation and effects, without the AI commander |
+| `spawnSquad`, `spawnVehicle`, `placeBuilding`, `possess`, `syncUnit`, `groundY` | Stage a scene by hand |
+| `POINTS` | Capture points, including their marker meshes |
+| `vm` | The live first-person `HIP` and `ADS` offset tables, for tuning the sight picture from the console |
+
+Two state flags exist for the screenshot script. `G.frozen = true` stops the world without showing the pause label. `G.photo = { pos, look, fov }` replaces the camera with a free one. Neither is reachable from normal play. See [TESTING.md](TESTING.md).

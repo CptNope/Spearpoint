@@ -101,7 +101,7 @@ function cardHTML() {
     h += `<div class="units">${al.map(u => `<button class="un" data-u="${u.id}"><span class="nm">${esc(u.kind === 'inf' ? u.I.name : u.V.name)}${u === s.leader && al.length > 1 ? '<em>Lead</em>' : ''}</span><span class="hp"><b style="width:${Math.round(u.hp / u.maxhp * 100)}%"></b></span></button>`).join('')}</div>`;
     const u0 = al[0];
     if (u0 && u0.type === 'harvester') h += `<p class="tip">Carrying ${Math.round(u0.carry)} / ${ECON.harvesterLoad} ore. Right-click an ore field to send it there.</p>`;
-    else h += '<p class="tip">' + ({ touch: 'Tap a soldier twice to take control · Tap the ground to move · Long-press to attack-move', pad: '<kbd>Y</kbd> take control · <kbd>X</kbd> move or attack · <kbd>LT</kbd> halt' }[G.input.device] || 'Click a soldier to take control · Right-click to move or attack · <kbd>H</kbd> halt') + '</p>';
+    else h += '<p class="tip">' + ({ touch: 'Double-tap a soldier to take control · Tap to move · Long-press to attack-move', pad: '<kbd>Y</kbd> take control · <kbd>X</kbd> move or attack · <kbd>LT</kbd> halt' }[G.input.device] || 'Click a soldier to take control · Right-click to move or attack · <kbd>H</kbd> halt') + '</p>';
     return h;
   }
   if (sel.length > 1) return `<div class="ch"><h3>${sel.length} groups selected</h3></div><p class="tip">${sel.map(s => esc(s.call)).join(' · ')}</p><p class="tip">Right-click to move, Ctrl+right-click to attack-move.</p>`;

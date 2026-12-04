@@ -1,10 +1,10 @@
 // Visual and audio effects: tracers, muzzle lights, impacts, sparks, projectiles, explosions, smoke, order pings, synthesised sound.
-import { THREE, scene, camera } from './engine.js';
+import { THREE, scene, camera, clamp } from './engine.js';
 import { G } from './state.js';
 import { groundY } from './world.js';
 
 const ADD = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), _c = new THREE.Vector3();
 
 /* ---------- tracers: glowing streaks that fly from muzzle to impact (one instanced draw call) ---------- */
 const TMAX = 320, TSPEED = 340;
@@ -90,8 +90,11 @@ export function updateFx(dt) {
   for (const t of tracers) {
     const head = Math.min(t.t, t.len), tail = Math.max(0, t.t - t.streak), L = head - tail; if (L <= 0.01) continue;
     _v.copy(t.a).addScaledVector(t.dir, head);
+    // cap the width at about 0.25° of view so a round passing the lens stays a thin streak, not a slab
+    const along = clamp(_c.copy(camera.position).sub(_v).dot(t.dir), -L, 0), near = _c.copy(_v).addScaledVector(t.dir, along).distanceTo(camera.position);
+    const w = Math.min(t.w, near * 0.0045);
     _q.setFromUnitVectors(Z, t.dir);   // box spans local z 0..-1, so it trails behind the head
-    _m.compose(_v, _q, _s.set(t.w, t.w, L));
+    _m.compose(_v, _q, _s.set(w, w, L));
     tracerMesh.setMatrixAt(n, _m); tracerMesh.setColorAt(n, TCOL[t.team]); n++;
   }
   tracerMesh.count = n; tracerMesh.instanceMatrix.needsUpdate = true; if (tracerMesh.instanceColor) tracerMesh.instanceColor.needsUpdate = true;

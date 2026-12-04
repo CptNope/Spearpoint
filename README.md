@@ -2,26 +2,38 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.3.0 · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.3.1 · keyboard and mouse, controller, or touch · no build step
 
-![The blue base mid-game: refineries, factory, armory, towers, harvesters at work](docs/img/base.jpg)
+![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
+
+<p align="center"><img src="docs/img/gameplay.gif" width="720" alt="Three seconds of play: leading a rifle squad in third person, firing at red infantry in front of their base"></p>
 
 <table>
 <tr>
-<td><img src="docs/img/battle.jpg" alt="Rifle squads trading fire near capture point A"></td>
-<td><img src="docs/img/tank.jpg" alt="Driving a battle tank in third person"></td>
+<td><img src="docs/img/base.jpg" alt="Command view of the blue base mid-game: refineries, factory, towers and harvesters"></td>
+<td><img src="docs/img/firefight.jpg" alt="Blue and red infantry trading tracer fire across open ground"></td>
 </tr>
-<tr><td align="center">Command a firefight from above…</td><td align="center">…or take the wheel of any tank</td></tr>
+<tr><td align="center">Build a base and run the economy…</td><td align="center">…command the firefight…</td></tr>
 <tr>
-<td><img src="docs/img/third-person.jpg" alt="Leading a rifle squad in third person"></td>
+<td><img src="docs/img/third-person.jpg" alt="Leading a rifle squad in third person toward the red base"></td>
+<td><img src="docs/img/first-person.jpg" alt="First-person view firing a rifle from the hip at red infantry"></td>
+</tr>
+<tr><td align="center">…or drop in and lead a squad from the front</td><td align="center">First person, with every weapon modelled</td></tr>
+<tr>
+<td><img src="docs/img/tank.jpg" alt="Driving a battle tank in third person, turret on a red gun tower"></td>
 <td><img src="docs/img/build.jpg" alt="The vehicle factory's command card with production and upgrades"></td>
 </tr>
-<tr><td align="center">Lead a squad from the front</td><td align="center">Build, train and upgrade</td></tr>
+<tr><td align="center">Take the controls of any tank</td><td align="center">Train, upgrade and research</td></tr>
 <tr>
-<td><img src="docs/img/first-person.jpg" alt="First-person view with a rifle"></td>
-<td><img src="docs/img/touch-command.jpg" alt="Touch controls on a phone-sized screen"></td>
+<td><img src="docs/img/soldiers.jpg" alt="The four infantry roles of each team: rifleman, machine gunner, marksman and rocket trooper"></td>
+<td><img src="docs/img/vehicles.jpg" alt="Harvester, scout car and battle tank, with a red tank alongside"></td>
 </tr>
-<tr><td align="center">First person, with every weapon modelled</td><td align="center">Plays on phones and tablets too</td></tr>
+<tr><td align="center">Four infantry roles…</td><td align="center">…and three vehicles</td></tr>
+<tr>
+<td><img src="docs/img/touch-command.jpg" alt="Touch command view on a phone-sized screen"></td>
+<td><img src="docs/img/touch-field.jpg" alt="Touch controls in the field: virtual stick, fire, aim and reload buttons"></td>
+</tr>
+<tr><td align="center">Plays on phones and tablets…</td><td align="center">…with a virtual stick in the field</td></tr>
 </table>
 
 ## What's in the game
@@ -111,7 +123,7 @@ src/                     game code as native ES modules (no bundler)
   gamepad.js touch.js    controller · touch
   hud.js fx.js models.js HUD and minimap · effects and audio · low-poly meshes
 tools/gen-docs.mjs       regenerates stat tables in docs from config.js
-tests/                   Playwright smoke, touch/controller, AI-vs-AI soak tests, screenshots
+tests/                   Playwright smoke, touch/controller, AI-vs-AI soak tests, screenshot and GIF capture
 docs/                    design, balance, controls, architecture, ADRs, roadmap, testing
 ```
 
@@ -123,7 +135,7 @@ npx serve .            # or: python3 -m http.server 8000
 
 ES modules don't load from `file://`, so use a server. Add `?speed=8` to fast-forward, or `?auto=1` to watch AI vs AI. GitHub Pages serves `main` from the repository root.
 
-**Tests:** `pip install playwright && python3 -m playwright install chromium`, then `python3 tests/smoke.py`, `python3 tests/input_test.py` and `python3 tests/ai_vs_ai.py`. **Docs:** `node tools/gen-docs.mjs` after any change to `src/config.js`.
+**Tests:** `pip install playwright && python3 -m playwright install chromium`, then `python3 tests/smoke.py`, `python3 tests/input_test.py` and `python3 tests/ai_vs_ai.py`. **Images:** `python3 tests/screenshots.py` (needs `ffmpeg` for the GIF). **Docs:** `node tools/gen-docs.mjs` after any change to `src/config.js`.
 
 ## License
 

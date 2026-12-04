@@ -2,11 +2,11 @@
 import { renderer, scene, camera, resize, fwd, rgt, clamp } from './engine.js';
 import { G } from './state.js';
 import { MAP } from './config.js';
-import { buildWorld, EDGE } from './world.js';
-import { placeBuilding, spawnSquad } from './entities.js';
+import { buildWorld, EDGE, groundY, POINTS } from './world.js';
+import { placeBuilding, spawnSquad, spawnVehicle } from './entities.js';
 import { sim, syncUnit } from './sim.js';
 import { aiTick } from './ai.js';
-import { playerUpdate, updateCamera, startTrans } from './player.js';
+import { playerUpdate, updateCamera, startTrans, possess, VM_OFFSETS } from './player.js';
 import { bindInput, K } from './input.js';
 import { pollGamepad, cursor as padCursor } from './gamepad.js';
 import { bindTouch } from './touch.js';
@@ -67,18 +67,21 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   pollGamepad(dt);
-  if (G.started && !G.paused && !G.over) {
+  const live = G.started && !G.paused && !G.frozen;
+  if (live && !G.over) {
     resetSoundBudget();
     if (G.mode === 'cmd') cmdPan(dt);
     playerUpdate(dt, K);
     for (let i = 0; i < G.speed && !G.over; i++) { sim(dt); aiTick(dt, 1); if (AUTO) aiTick(dt, 0); checkEnd(); }
   } else if (!G.started) G.cmd.yaw += dt * 0.03;
   updateCamera(dt);
-  updateFx(G.started && !G.paused ? dt : 0);
+  updateFx(live ? dt : 0);
   renderer.render(scene, camera);
   drawOverlay();
   if (G.started) { hudT -= dt; if (hudT <= 0) { hudT = 0.2; hudSlow(); } hudFast(); drawMini(); }
 }
 requestAnimationFrame(loop);
 window.__spearpoint = G;
-window.__spearpointDebug = { project, padCursor };   // used by the automated browser tests
+// used by the automated browser tests and tests/screenshots.py; step() advances a frozen world by fixed frames (no AI commander)
+function step(dt = 1 / 30, n = 1) { for (let i = 0; i < n && !G.over; i++) { resetSoundBudget(); playerUpdate(dt, K); sim(dt); updateFx(dt); } }
+window.__spearpointDebug = { project, padCursor, step, spawnSquad, spawnVehicle, placeBuilding, possess, syncUnit, groundY, POINTS, vm: VM_OFFSETS };

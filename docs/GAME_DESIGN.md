@@ -2,7 +2,7 @@
 
 Spearpoint is a base-building RTS in the browser with one twist: at any moment you can drop into **any** soldier or vehicle you own and fight in first or third person. The squad you take over forms up on you and follows. Return to the map and the AI picks the unit back up.
 
-![Command view of the blue base mid-game](img/base.jpg)
+![A blue battle tank and rifle squad advance on the red base](img/hero.jpg)
 
 > **Numbers on this page are generated from `src/config.js`** by `node tools/gen-docs.mjs` ([ADR 0018](adr/0018-generated-stat-tables.md)). Edit the config and rerun the script; don't edit tables between `gen` markers by hand. For damage per second, time-to-kill and income maths, see [BALANCE.md](BALANCE.md).
 
@@ -153,6 +153,8 @@ flowchart TD
 
 ## Structures
 
+![Command view of the blue base mid-game](img/base.jpg)
+
 ![Vehicle factory selected, with its command card](img/build.jpg)
 
 <!-- gen:structures -->
@@ -208,7 +210,7 @@ A structure can be placed when all of these hold. The ghost turns red and the co
 
 ## Units
 
-![A rifle squad close up: helmets with goggles, vests, packs, weapons per role](img/soldiers.jpg)
+![Each team's four infantry roles, left to right on each side: rifleman, machine gunner, marksman, rocket trooper; helmets with goggles, vests, packs and a weapon per role](img/soldiers.jpg)
 
 ### Squads (Barracks)
 
@@ -231,6 +233,8 @@ A structure can be placed when all of these hold. The ghost turns red and the co
 Squads move in a wedge around their leader. If the leader dies, the soldier with the lowest slot number takes over.
 
 ### Vehicles (Factory)
+
+![Harvester, scout car and battle tank, with a red battle tank alongside](img/vehicles.jpg)
 
 <!-- gen:vehicles -->
 | Vehicle | Cost | Time | Health | Speed (m/s) | Turn (rad/s) | Weapon | Pop | Requires |
@@ -264,8 +268,10 @@ Damage is multiplied by the target class (infantry, vehicle or building). AI hit
 ## Taking control
 
 <table>
-<tr><td><img src="img/third-person.jpg" alt="Third-person view leading a rifle squad"></td><td><img src="img/tank.jpg" alt="Driving a battle tank in third person"></td></tr>
-<tr><td align="center">Leading a squad in third person</td><td align="center">Driving a tank</td></tr>
+<tr><td><img src="img/third-person.jpg" alt="Third-person view leading a rifle squad"></td><td><img src="img/first-person.jpg" alt="First-person view firing a rifle from the hip"></td></tr>
+<tr><td align="center">Leading a squad in third person</td><td align="center">First person, from the hip</td></tr>
+<tr><td><img src="img/tank.jpg" alt="Driving a battle tank in third person"></td><td><img src="img/firefight.jpg" alt="Blue and red infantry trading tracer fire"></td></tr>
+<tr><td align="center">Driving a tank</td><td align="center">Your squad fights on around you</td></tr>
 </table>
 
 | You control | Controls | Squad behaviour |

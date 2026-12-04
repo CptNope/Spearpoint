@@ -2,7 +2,7 @@
 
 How strong each unit is, what it costs, and how the economy pays for it. Every table between `gen` markers is **computed from `src/config.js`** by `node tools/gen-docs.mjs` ([ADR 0018](adr/0018-generated-stat-tables.md)), so it changes when the config does.
 
-![A rifle-squad firefight near point A](img/battle.jpg)
+![Blue and red infantry trading tracer fire across open ground](img/firefight.jpg)
 
 ## How the numbers are computed
 

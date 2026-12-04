@@ -7,6 +7,23 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v0.4 Tactics, starting with AI siege behaviour to fix match pacing (see `docs/BALANCE.md` and the roadmap).
 
+## [0.3.1] — 2026-12-04
+
+Polish and refreshed images.
+
+### Fixed
+- Aiming down sights now lines the rifle's and LMG's front post up with the crosshair (it sat about 65 px low), and the rocket launcher sits bottom-right instead of covering the centre.
+- Tracers passing close to the camera stay thin streaks (width capped at about 0.25° of view) instead of drawing as wide white slabs.
+- The touch command card no longer clips its hint on short phone screens, and the touch hint is shorter.
+
+### Added
+- Screenshot tooling: `G.frozen` stops the world without the pause label, `G.photo` places a free camera, and `window.__spearpointDebug` gains `step()` and scene-staging helpers. `tests/screenshots.py` stages most shots in a frozen match, so every run frames the same picture, and can run in parts.
+- New images: a hero shot, soldier and vehicle lineups, a firefight and a 3-second gameplay GIF. Every other image was regenerated; `battle.jpg` was replaced by `firefight.jpg`.
+- Repository description, homepage link and topics on GitHub.
+
+### Changed
+- README leads with the hero image and the GIF, with a larger gallery. GAME_DESIGN, BALANCE, TESTING, ARCHITECTURE and ROADMAP updated to match.
+
 ## [0.3.0] — 2026-12-04
 
 Look, feel and input: new models, better shooting, controller and touch.

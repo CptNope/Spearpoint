@@ -3,6 +3,7 @@ import { ECON } from './config.js';
 
 export const G = {
   started: false, paused: false, over: false, time: 0,
+  frozen: false, photo: null,   // screenshot tooling only: freeze the world without the pause label; override the camera
   mode: 'cmd', lastDirect: 'tp',          // 'cmd' | 'tp' | 'fp'
   P: null,                                  // possessed unit
   yaw: 0, pitch: 0, tpDist: 4.2,

@@ -174,7 +174,7 @@ body.dev-touch.direct #mini,body.dev-touch.direct #army,body.dev-touch #help{dis
 .panel h2{cursor:pointer}
 body.dev-touch .panel.collapsed h2::after{content:" \25BE"}
 .dev{font-size:13px;color:#c9d1d9;margin:0 0 8px}
-@media(max-height:560px){body.dev-touch #res{width:200px;padding:6px 10px}body.dev-touch #res .cr .num{font-size:20px}body.dev-touch #army{top:96px;width:200px;max-height:calc(100% - 200px)}body.dev-touch #mini,body.dev-touch #mini canvas{width:120px;height:120px}body.dev-touch #card{max-height:36vh;bottom:64px}body.dev-touch #me{bottom:8px;min-width:240px;padding:6px 10px}}
+@media(max-height:560px){body.dev-touch #res{width:200px;padding:6px 10px}body.dev-touch #res .cr .num{font-size:20px}body.dev-touch #army{top:96px;width:200px;max-height:calc(100% - 200px)}body.dev-touch #mini,body.dev-touch #mini canvas{width:120px;height:120px}body.dev-touch #card{max-height:36vh;bottom:64px}body.dev-touch:not(.direct) #card{max-height:48vh;bottom:12px}body.dev-touch #card .tip{font-size:12px;line-height:1.35}body.dev-touch #me{bottom:8px;min-width:240px;padding:6px 10px}}
 @media(max-width:1100px){#help{display:none!important}#card{width:min(520px,calc(100% - 300px));left:calc(50% - 100px)}}
 @media(max-width:760px){.ctl{grid-template-columns:1fr}#army{width:200px}#res{width:200px}#build{width:160px}#mini,#mini canvas{width:140px;height:140px}#card{left:12px;transform:none;width:calc(100% - 180px)}}
 @media(prefers-reduced-motion:reduce){#toasts .t{transition:none}}

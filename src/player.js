@@ -158,7 +158,8 @@ function camDesired() {
 // camera-space offsets of the rig's shoulder point (the rig is drawn at 80% scale); ADS lines the sights up with the eye
 const VM_SCALE = 0.8;
 const HIP = { rifle: [0.07, -0.17, -0.12], gunner: [0.07, -0.18, -0.12], marksman: [0.07, -0.17, -0.12], rocket: [0.06, -0.2, -0.06] };
-const ADS = { rifle: [-0.112, -0.074, -0.22], gunner: [-0.112, -0.094, -0.22], marksman: [-0.112, -0.056, -0.06], rocket: [-0.04, -0.15, -0.1] };
+const ADS = { rifle: [-0.112, -0.046, -0.19], gunner: [-0.112, -0.07, -0.22], marksman: [-0.112, -0.056, -0.06], rocket: [0, -0.19, -0.12] };
+export const VM_OFFSETS = { HIP, ADS };   // live tables: tune from the browser console through __spearpointDebug.vm
 let vm = null, vmRole = '', lastYaw = 0, lastPitch = 0, swayX = 0, swayY = 0, bobT = 0;
 function ensureVm(role) {
   if (vm && vmRole === role) return vm;
@@ -211,6 +212,11 @@ export function updateCamera(dt) {
   sun.target.position.set(f.x, f.y, f.z); sun.position.copy(sun.target.position).addScaledVector(SUN, 220);
   setShadow(G.mode === 'cmd' ? clamp(G.cmd.dist * 0.85, 50, 150) : 60);
   updateViewmodel(dt);
+  if (G.photo) {   // screenshot tooling: a free camera ({ pos, look, fov })
+    const { pos: a, look: b } = G.photo;
+    camera.position.set(a[0], a[1], a[2]); camera.lookAt(b[0], b[1], b[2]); camera.fov = G.photo.fov || 45; camera.updateProjectionMatrix();
+    sky.position.copy(camera.position); sun.target.position.set(b[0], b[1], b[2]); sun.position.copy(sun.target.position).addScaledVector(SUN, 220); setShadow(G.photo.shadow || 70);
+  }
   G.kick = Math.max(0, G.kick - dt * 4);
   if (G.recoilDebt > 0) { const r = Math.min(G.recoilDebt, dt * 0.25); G.pitch -= r; G.recoilDebt -= r; }   // muzzle climb partly recovers
 }

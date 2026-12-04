@@ -59,13 +59,14 @@ $('#deploy').addEventListener('click', () => {
 });
 $('#again').addEventListener('click', () => location.reload());
 
-// developer options: ?speed=4 runs the simulation faster, ?auto=1 lets the AI play blue too
-const QS = new URLSearchParams(location.search), AUTO = QS.has('auto');
-G.speed = clamp(+QS.get('speed') || 1, 1, 16);   // tests can change it at runtime
+// developer options: ?speed=4 runs the simulation faster, ?auto=1 lets the AI play blue too,
+// ?fast=1 skips rendering and steps a fixed 50 ms per tick (speed up to 64) for quick soak tests
+const QS = new URLSearchParams(location.search), AUTO = QS.has('auto'), FAST = QS.has('fast');
+G.speed = clamp(+QS.get('speed') || 1, 1, FAST ? 64 : 16);   // tests can change it at runtime
 let last = performance.now(), hudT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = FAST ? 0.05 : Math.min(0.05, (now - last) / 1000); last = now;
   pollGamepad(dt);
   const live = G.started && !G.paused && !G.frozen;
   if (live && !G.over) {
@@ -74,6 +75,7 @@ function loop(now) {
     playerUpdate(dt, K);
     for (let i = 0; i < G.speed && !G.over; i++) { sim(dt); aiTick(dt, 1); if (AUTO) aiTick(dt, 0); checkEnd(); }
   } else if (!G.started) G.cmd.yaw += dt * 0.03;
+  if (FAST) { updateFx(live ? dt : 0); return; }   // keeps effect pools from growing; nothing is drawn
   updateCamera(dt);
   updateFx(live ? dt : 0);
   renderer.render(scene, camera);

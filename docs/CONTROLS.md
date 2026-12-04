@@ -43,7 +43,7 @@ stateDiagram-v2
 | **H** | Halt the selected groups |
 | **Esc** | Cancel placement, or clear the selection |
 | Right-click ground | Move the selection there |
-| **Ctrl** + right-click | Attack-move (stop and fight anything met on the way) |
+| **Ctrl** + right-click | Attack-move: stop to fight enemy units met on the way. Rockets and cannons also stop for structures; rifles shoot structures in passing and keep moving |
 | Right-click an enemy unit or structure | Attack it |
 | Right-click an ore field (harvesters selected) | Harvest from that field |
 | Right-click ground (production structure selected) | Set the rally point |

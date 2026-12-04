@@ -28,6 +28,8 @@ export const ECON = {
   pointIncome: 2,         // credits per second per held capture point
   captureRate: 0.045,
   popCap: 100,
+  repairRange: 25,        // vehicles within this many metres of their own factory repair
+  repairRate: 0.025,      // share of a vehicle's health restored per second while repairing
   sellRefund: 0.5,
   buildRadius: 42,        // from any finished friendly structure
 };
@@ -104,6 +106,16 @@ export const AI = {
   waveGrowth: 1,
   waveMax: 8,
   defendRadius: 55,
+  // siege (ADR 0022): waves gather at a rally point out of tower range, then assault one objective together
+  waveInterval: 90,       // seconds between the end of one siege and the next launch
+  rallyClear: 12,         // the rally point stays this far outside every enemy tower's range
+  gatherTime: 45,         // the assault starts when 75% of the wave has arrived, or after this many seconds
+  retreatAt: 0.3,         // squads under this strength leave the wave and fall back to defend
+  dominance: 1.6,         // army power this many times the enemy's: launch early and stop building extra towers
+  infantryLead: 5,        // seconds infantry waits after the tanks move off, so tanks lead the assault
+  stallTime: 60,          // a siege that damages nothing and gets no closer for this long is called off
+  breakAt: 0.35,          // a wave worn down below this share of its starting power pulls back
+  vehicleReady: 0.75,     // repaired vehicles rejoin waves above this health
 };
 
 export const SLOTS = [[0, 0], [-2.6, -2.4], [2.6, -2.4], [-5, -4.8], [5, -4.8], [0, -5.6]];

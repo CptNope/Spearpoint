@@ -1,13 +1,13 @@
 // Enemy commander: economy, build order, production, upgrades, defence and attack waves.
 import { rand, dxz } from './engine.js';
-import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON } from './config.js';
+import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS } from './config.js';
 import { G, pop } from './state.js';
 import { canPlace, placeBuilding, upgradeCost } from './entities.js';
 import { enqueue, meets } from './sim.js';
 import { ORE, POINTS } from './world.js';
 
 let T = 1, S = null;
-const STATES = [0, 1].map(() => ({ think: 3, waveN: 0, nextWave: AI.firstWaveAt, extraTowers: 0, milT: 0 }));
+const STATES = [0, 1].map(() => ({ think: 3, waveN: 0, nextWave: AI.firstWaveAt, extraTowers: 0, milT: 0, siege: null }));
 const isArmy = s => s.team === T && !s.dead && !(s.type === 'veh' && s.units[0].type === 'harvester');
 
 function findSpot(type, anchor) {
@@ -40,7 +40,7 @@ function tryBuild(pl, mine, anchor) {
   }
   if (!next) {
     if (pl.credits > 2400 && have('refinery') < 3) next = 'refinery';
-    else if (pl.credits > 2000 && S.extraTowers < 6) { next = Math.random() < 0.5 ? 'gtower' : 'ctower'; S.extraTowers++; }
+    else if (pl.credits > 2000 && S.extraTowers < 6 && !dominant(T)) { next = Math.random() < 0.5 ? 'gtower' : 'ctower'; S.extraTowers++; }
   }
   if (!next) return 0;
   if (next.startsWith('res:')) {
@@ -85,7 +85,7 @@ export function aiTick(dt, team = 1) {
 
   const saving = tryBuild(pl, mine, anchor);
   const reserve = saving;
-  const infSquads = G.squads.filter(s => s.team === T && !s.dead && s.type !== 'veh').length;
+  const infSquads = G.squads.filter(s => s.team === T && !s.dead && s.type !== 'veh' && strength(s) >= AI.retreatAt).length;   // broken squads don't block training
 
   // production (saving for the build order comes first, unless we're under attack)
   const tanks = G.units.filter(u => u.alive && u.team === T && u.type === 'tank').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'tank').length, 0);
@@ -104,40 +104,150 @@ export function aiTick(dt, team = 1) {
 }
 const playerVehicles = () => G.units.filter(u => u.alive && u.team !== T && u.kind === 'veh' && u.type !== 'harvester').length;
 
+/* ---------- military: defence, raids and sieges (ADR 0022) ---------- */
+const WIN = ['hq', 'barracks', 'factory'];
+const isTower = b => b.type === 'gtower' || b.type === 'ctower';
+const towerRange = b => WEAPONS[BUILDINGS[b.type].weapon].range * BUILDINGS[b.type].lvlRange[b.lvl - 1];
+// fraction of a full-strength squad still standing (measured against the roster size, so merged squads count right)
+export function strength(s) {
+  let hp = 0, max = 0; for (const u of s.units) { max += u.maxhp; if (u.alive) hp += u.hp; }
+  const n = s.type === 'veh' ? 1 : SQUADS[s.type].roster.length;
+  return max ? hp / (max / s.units.length * n) : 0;
+}
+// regroup: broken squads of the same type at home pool their survivors into one squad
+function regroup(broken) {
+  for (const type of ['rifle', 'at']) {
+    const n = SQUADS[type].roster.length, pool = broken.filter(s => s.type === type && !s.dead).sort((x, y) => x.id - y.id);
+    while (pool.length > 1) {   // each pass either fills the first squad or empties the last, so it always ends
+      const a = pool[0], b = pool[pool.length - 1];
+      a.units = a.units.filter(u => u.alive);
+      for (const u of b.units.filter(u => u.alive)) {
+        if (a.units.length >= n) break;
+        const used = new Set(a.units.map(x => x.slot)); let slot = 0; while (used.has(slot)) slot++;
+        b.units.splice(b.units.indexOf(u), 1);
+        Object.assign(u, { sq: a, slot, name: a.call + ' ' + (slot + 1), goal: null, path: null });
+        a.units.push(u);
+      }
+      if (!a.leader || !a.leader.alive || a.leader.sq !== a) a.leader = a.units[0];
+      if (!b.units.some(u => u.alive)) { b.dead = true; b.sel = false; pool.pop(); }
+      if (a.units.length >= n) { a.retreat = false; pool.shift(); }
+    }
+  }
+}
+const POWER = { tank: 4, scout: 1.5 };
+const armyPower = team => G.units.reduce((n, u) => n + (u.alive && u.team === team && u.type !== 'harvester' ? POWER[u.type] || 1 : 0), 0);
+export const dominant = team => armyPower(team) > AI.dominance * Math.max(1, armyPower(1 - team));
+
+// the enemy production building or HQ that is cheapest to reach: fewest tower guns nearby, then nearest
+function pickObjective(from) {
+  let best = null, bs = 1e9;
+  for (const b of G.buildings) {
+    if (!b.alive || b.team === T || !WIN.includes(b.type)) continue;
+    const guard = G.buildings.filter(t => t.alive && t.team === b.team && isTower(t) && dxz(t, b) < towerRange(t) + 15).reduce((n, t) => n + (t.type === 'ctower' ? 1.6 : 1) * t.lvl, 0);
+    const score = guard * 60 + dxz(b, from);
+    if (score < bs) { bs = score; best = b; }
+  }
+  return best;
+}
+// a point on the line from the objective back toward `from`, outside every enemy tower's reach
+function rallyFor(obj, from) {
+  const d = dxz(obj, from) || 1, ux = (from.x - obj.x) / d, uz = (from.z - obj.z) / d;
+  const towers = G.buildings.filter(t => t.alive && t.team === obj.team && isTower(t));
+  for (let r = 80; r < d; r += 8) {
+    const x = obj.x + ux * r, z = obj.z + uz * r;
+    if (towers.every(t => dxz(t, { x, z }) > towerRange(t) + AI.rallyClear)) return { x, z };
+  }
+  return { x: from.x, z: from.z };
+}
+// what the wave shoots next: towers guarding the objective (nearest the rally first), then the objective
+function siegeTarget(sg) {
+  if (!sg.obj.alive) { const o = pickObjective(sg.rally); if (!o) return null; sg.obj = o; }
+  const guards = G.buildings.filter(t => t.alive && t.team === sg.obj.team && isTower(t) && dxz(t, sg.obj) < towerRange(t) + 20).sort((a, b) => dxz(a, sg.rally) - dxz(b, sg.rally));
+  return guards[0] || sg.obj;
+}
+const note = msg => { if (G.aiDebug) (G.aiLog = G.aiLog || []).push(`${Math.round(G.time)} T${T} ${msg}`); };
+function leaveSiege(s, stage) { s.wave = false; s.retreat = true; s.order = { type: 'move', x: stage.x + rand(-12, 12), z: stage.z + rand(-12, 12) }; }
+const toFactory = (s, f) => { s.order = { type: 'move', x: f.x + rand(-12, 12), z: f.z + rand(-12, 12) }; };
+
 function military(dt) {
   S.milT -= dt; if (S.milT > 0) return; S.milT = 1.5;
   const mine = G.buildings.filter(b => b.alive && b.team === T);
   const anchor = mine.find(b => b.type === 'hq') || mine[0]; if (!anchor) return;
   const army = G.squads.filter(isArmy);
   const toC = Math.atan2(-anchor.x, -anchor.z), stage = { x: anchor.x + Math.sin(toC) * 50, z: anchor.z + Math.cos(toC) * 50 };
+  const healthy = s => strength(s) >= AI.retreatAt;
+  const ready = s => strength(s) >= (s.type === 'veh' ? AI.vehicleReady : AI.retreatAt);
+  const factory = mine.find(b => b.type === 'factory' && b.built >= 1);
 
-  // defence: anything of ours near the base pulls nearby squads in
+  // defence: an enemy near the base pulls in nearby squads that aren't on a siege
   let threat = null;
   for (const u of G.units) if (u.alive && u.team !== T && mine.some(b => dxz(b, u.p) < AI.defendRadius + b.r)) { threat = u; break; }
   if (threat) for (const s of army) if (!s.wave && s.leader && dxz(s.leader.p, threat.p) < 160 && (!s.order || s.order.type !== 'amove' || dxz(s.order, threat.p) > 25)) s.order = { type: 'amove', x: threat.p.x + rand(-5, 5), z: threat.p.z + rand(-5, 5) };
 
-  // waves
-  const idleArmy = army.filter(s => !s.wave && !s.order && s.leader && dxz(s.leader.p, stage) < 60);
-  const size = Math.min(AI.waveMax, AI.waveBase + S.waveN * AI.waveGrowth);
-  if (G.time > S.nextWave && idleArmy.length >= size) {
-    const tgt = nearestEnemyBuilding(stage);
-    if (tgt) { for (const s of idleArmy) { s.wave = true; s.order = { type: 'attack', tgt }; } S.waveN++; S.nextWave = G.time + 110; }
+  // siege: launch, gather, assault
+  let sg = S.siege;
+  if (sg) {
+    sg.squads = sg.squads.filter(s => !s.dead && s.wave);
+    for (const s of sg.squads) if (sg.phase === 'assault' && !healthy(s)) leaveSiege(s, stage);   // broken squads fall back
+    sg.squads = sg.squads.filter(s => s.wave);
+    if (!sg.squads.length) { note('siege spent'); S.siege = sg = null; S.nextWave = G.time + AI.waveInterval; }
   }
-  // wave squads that finished their target pick the next one
-  for (const s of army) if (s.wave && !s.order && s.leader) { const t = nearestEnemyBuilding(s.leader.p); if (t) s.order = { type: 'attack', tgt: t }; }
+  const atStage = army.filter(s => !s.wave && !s.raid && s.leader && ready(s) && (!s.order || s.retreat) && dxz(s.leader.p, stage) < 70);
+  if (!sg) {
+    const size = Math.min(AI.waveMax, AI.waveBase + S.waveN * AI.waveGrowth), strong = dominant(T);
+    const available = army.filter(s => !s.raid && s.leader && ready(s)).length;   // a dominant AI still waits for most of its army
+    if ((G.time > S.nextWave && atStage.length >= size) || (strong && G.time > AI.firstWaveAt && atStage.length >= Math.max(3, Math.ceil(available * 0.6)))) {
+      const obj = pickObjective(stage);
+      if (obj) {
+        sg = S.siege = { obj, rally: rallyFor(obj, stage), phase: 'gather', t: 0, squads: atStage, go: 0 }; sg.wait = AI.gatherTime + dxz(sg.rally, stage) / 3.5;
+        for (const s of atStage) { s.wave = true; s.retreat = false; s.order = { type: 'move', x: sg.rally.x + rand(-10, 10), z: sg.rally.z + rand(-10, 10) }; }
+        S.waveN++; note(`launch ${atStage.length} squads at ${obj.type}${strong ? ' (dominant)' : ''}`);
+      }
+    }
+  } else {
+    sg.t += 1.5;
+    // fresh squads join while the wave is still gathering; once the assault starts, new squads wait for the next wave
+    if (sg.phase === 'gather' && atStage.length) for (const s of atStage) { s.wave = true; s.retreat = false; sg.squads.push(s); s.order = { type: 'move', x: sg.rally.x + rand(-10, 10), z: sg.rally.z + rand(-10, 10) }; }
+    if (sg.phase === 'gather') {
+      const here = sg.squads.filter(s => s.leader && dxz(s.leader.p, sg.rally) < 24).length;
+      if (here >= Math.ceil(sg.squads.length * 0.75) || sg.t > sg.wait) { sg.phase = 'assault'; sg.go = G.time; sg.tgt = null; sg.progressT = G.time; sg.lastHp = 1e9; sg.power0 = sg.squads.reduce((n, s) => n + strength(s) * (s.type === 'veh' ? POWER[s.units[0].type] || 1 : 6), 0); note(`assault with ${sg.squads.length}, ${here} at rally`); }
+    }
+    if (sg.phase === 'assault') {
+      const tgt = siegeTarget(sg);
+      if (!tgt) { for (const s of sg.squads) { s.wave = false; s.order = null; } S.siege = null; }
+      else {
+        const changed = tgt !== sg.tgt; sg.tgt = tgt; if (changed) note(`target ${tgt.type} hp ${Math.round(tgt.hp)} squads ${sg.squads.length} (${sg.squads.filter(s => s.type === 'veh').length} veh)`);
+        // a siege that stops hurting anything for 60 s is called off, so the army can regroup and try again
+        // progress = the target loses health or the wave closes in on it
+        const close = Math.min(...sg.squads.filter(s => s.leader).map(s => dxz(s.leader.p, tgt)), 1e9);
+        if (changed) sg.close = 1e9;
+        if (changed || tgt.hp < sg.lastHp - 1 || close < sg.close - 3) { sg.progressT = G.time; sg.lastHp = tgt.hp; sg.close = Math.min(close, sg.close); }
+        // a wave worn down below a third of its starting power pulls back rather than feeding the defence
+        const power = sg.squads.reduce((n, s) => n + strength(s) * (s.type === 'veh' ? POWER[s.units[0].type] || 1 : 6), 0);
+        if (power < AI.breakAt * sg.power0) { note(`wave broken (${power.toFixed(1)} of ${sg.power0.toFixed(1)})`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + AI.waveInterval; return; }
+        if (G.time - sg.progressT > AI.stallTime) { note(`stalled on ${tgt.type} hp ${Math.round(tgt.hp)}; squads near it: ${sg.squads.filter(s => s.leader && dxz(s.leader.p, tgt) < 70).length}/${sg.squads.length}`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + AI.waveInterval / 2; return; }
+        const lead = G.time - sg.go < AI.infantryLead && sg.squads.some(s => s.type === 'veh');
+        for (const s of sg.squads) {
+          if (!s.leader) continue;
+          const heavy = s.type === 'veh' || s.type === 'at';   // tanks and rockets break structures; rifles screen them
+          if (heavy) { if (changed || !s.order || s.order.tgt !== tgt) s.order = { type: 'attack', tgt }; }
+          else if (!lead && (changed || !s.order || s.order.type !== 'amove')) s.order = { type: 'amove', x: tgt.x + rand(-6, 6), z: tgt.z + rand(-6, 6) };
+        }
+      }
+    }
+  }
+  // regroup broken squads waiting at home
+  regroup(army.filter(s => !s.wave && s.leader && !healthy(s) && s.type !== 'veh' && dxz(s.leader.p, stage) < 70));
+  if (G.aiDebug) G.aiDebug[T] = { waveN: S.waveN, phase: S.siege ? S.siege.phase + ':' + S.siege.squads.length : '-', sg: S.siege };
 
   // idle squads: contest capture points with up to two squads, the rest gather at the staging point
   let raiders = army.filter(s => s.raid && !s.dead).length;
   for (const s of army) {
     if (s.order || s.wave || !s.leader) continue;
     const pts = POINTS.filter(p => p.own !== T).sort((a, b) => dxz(a, s.leader.p) - dxz(b, s.leader.p));
-    if (raiders < 2 && pts.length && s.type !== 'veh') { s.raid = true; raiders++; const p = pts[0]; s.order = { type: 'amove', x: p.x + rand(-4, 4), z: p.z + rand(-4, 4) }; continue; }
+    if (raiders < 2 && pts.length && s.type !== 'veh' && healthy(s)) { s.raid = true; raiders++; const p = pts[0]; s.order = { type: 'amove', x: p.x + rand(-4, 4), z: p.z + rand(-4, 4) }; continue; }
     if (s.raid) { if (pts.length) { const p = pts[0]; s.order = { type: 'amove', x: p.x + rand(-4, 4), z: p.z + rand(-4, 4) }; } continue; }
+    if (s.type === 'veh' && factory && !ready(s)) { if (dxz(s.leader.p, factory) > ECON.repairRange) toFactory(s, factory); continue; }   // damaged vehicles wait at the factory
     if (dxz(s.leader.p, stage) > 14) s.order = { type: 'move', x: stage.x + rand(-12, 12), z: stage.z + rand(-12, 12) };
   }
-}
-function nearestEnemyBuilding(p) {
-  let best = null, bd = 1e9;
-  for (const b of G.buildings) if (b.alive && b.team !== T) { const d = dxz(b, p) * (b.type === 'gtower' || b.type === 'ctower' ? 1.3 : 1); if (d < bd) { bd = d; best = b; } }
-  return best;
 }

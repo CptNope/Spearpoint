@@ -4,11 +4,11 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 ## Now / next / later
 
-| Shipped (v0.3) | Next (v0.4 Tactics) | Later (v0.5–v1.0) |
+| Shipped (v0.3) | Now (v0.4 Tactics) | Later (v0.5–v1.0) |
 |---|---|---|
-| ✅ New soldier and vehicle models, animation | 🟡 **AI siege: grouped waves, retreat, tank-led assaults** (fixes pacing) | ⚪ APC, artillery, power grid, walls |
+| ✅ New soldier and vehicle models, animation | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ⚪ APC, artillery, power grid, walls |
 | ✅ Shooting feel: viewmodels, aiming down sights, tracers, impacts, sound | 🟡 Suppression and cover | ⚪ Settings, audio layers, instanced infantry |
-| ✅ Controller and touch controls | 🟡 Waypoint queues, control groups, stances, repair | ⚪ Maps, skirmish setup, difficulty, saves |
+| ✅ Controller and touch controls | 🟡 Waypoint queues, control groups, stances; ✅ vehicle repair, 🟡 structure repair | ⚪ Maps, skirmish setup, difficulty, saves |
 
 ```mermaid
 timeline
@@ -57,7 +57,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Balance: AT team vs tank** ([BALANCE.md](BALANCE.md#resolved-in-022)) | S | ✅ 0.2.2 | Tank DPS per credit against structures is at least the AT team's: **64 vs 60 per 1,000 credits ✅** |
 | **Balance: scout car harassment** | S | ✅ 0.2.2 | A scout kills a harvester in under 60 s: **51 s ✅** |
 | **AI research** | S | ✅ 0.2.2 | Both AIs research at least 2 items by 12:00: **all 4 by about 12:00 in 3 of 3 runs ✅** |
-| **Match pacing** | S | ❌ moved to v0.4 | Three soak runs end between 10 and 25 minutes: **36:15, 37:33, 41:06, and no finish by 45:21 ❌**. Number tuning didn't fix it; it needs AI siege behaviour ([diagnosis](BALANCE.md#still-open-ai-vs-ai-matches-run-long)). |
+| **Match pacing** | S | ➡️ fixed in v0.4 | Three soak runs end between 10 and 25 minutes: **36:15, 37:33, 41:06, and no finish by 45:21 ❌** in 0.2.2. Fixed by the v0.4 AI siege work ([details](BALANCE.md#resolved-in-v04-ai-vs-ai-matches-ran-long)). |
 | Economy: the map ran dry around minute 12–15 (found in soak logs) | S | ✅ 0.2.2 | Mined credits keep rising after minute 15: **✅ (fields 14k, regrowth 5/s)** |
 | Fix: followers block the first-person view when turning in place | S | ✅ 0.2.2 | The formation faces your aim after you turn more than about 70°: **smoke test ✅** |
 | Fix: oversized first-person arm model | S | ✅ 0.2.2 | Under 10% of the screen: **weapon and arm 1.8% ✅** |
@@ -86,19 +86,19 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | Staged screenshots: a frozen match, units placed by hand, fixed-frame steps (`G.frozen`, `G.photo`, `__spearpointDebug.step`) | S | ✅ | The same shot every run; no pause label or damage vignette in any image |
 | New images: hero, soldier and vehicle lineups, firefight, a 3-second gameplay GIF; every image regenerated | S | ✅ | Every image in `docs/img/` is referenced from the docs |
 
-## v0.4 — Tactics 🟡
+## v0.4 — Tactics 🔵
 
-| Feature | Size | Why | Acceptance criteria |
-|---|:-:|---|---|
-| **AI siege behaviour** (first) | M | Two identical AIs stall at 36–45 minutes: waves stream into towers one group at a time. | Waves gather at a forward rally and attack together. Squads under 30% strength retreat. Tanks lead assaults on tower lines. **Three soak runs end between 10 and 25 minutes.** |
-| Suppression meter | M | Gunners and towers should pin infantry, which rewards flanking. | Suppressed infantry fire at half rate and move at 60% speed, with a HUD icon. Possessed units get a screen-edge effect instead. |
-| Cover objects | M | Rocks and sandbags should matter. | Units within 2 m of cover facing the threat take 35% less hit chance. Rocks around points count. |
-| Shift-queued waypoints | S | A standard RTS expectation. | Shift + right-click appends orders, and they show as a chain on the overlay. |
-| Control groups (Ctrl+1…9) | S | Faster multi-squad command. | Groups survive deaths and appear in the army list. |
-| Squad stances | S | Ambushes and guarding. | Aggressive, hold fire, and defensive (returns to its position after chasing). |
-| Repair | M | A credit sink and comebacks. | Repair toggle on structures (cost per health point). Vehicles repair near a factory. |
-| AI flanking | M | Waves are predictable. | Waves split into two prongs about 40% of the time (retreat is covered by AI siege behaviour above). |
-| AI scouting | S | The AI currently "knows" where your base is. | The AI sends a scout first and only targets structures it has spotted. |
+| Feature | Size | Status | Why | Acceptance criteria |
+|---|:-:|---|---|---|
+| **AI siege behaviour** (first) | M | ✅ | Waves streamed into towers one group at a time. | Waves gather at a forward rally and attack together ✅. Squads under 30% strength retreat ✅ and regroup. Tanks lead assaults on tower lines ✅. **Three soak runs end between 10 and 25 minutes: 17:42, 16:20, 14:37 ✅**, and 34 of 36 in a larger sample ([BALANCE.md](BALANCE.md#resolved-in-v04-ai-vs-ai-matches-ran-long), [ADR 0022](adr/0022-ai-siege.md)) |
+| Suppression meter | M | 🟡 | Gunners and towers should pin infantry, which rewards flanking. | Suppressed infantry fire at half rate and move at 60% speed, with a HUD icon. Possessed units get a screen-edge effect instead. |
+| Cover objects | M | 🟡 | Rocks and sandbags should matter. | Units within 2 m of cover facing the threat take 35% less hit chance. Rocks around points count. |
+| Shift-queued waypoints | S | 🟡 | A standard RTS expectation. | Shift + right-click appends orders, and they show as a chain on the overlay. |
+| Control groups (Ctrl+1…9) | S | 🟡 | Faster multi-squad command. | Groups survive deaths and appear in the army list. |
+| Squad stances | S | 🟡 | Ambushes and guarding. | Aggressive, hold fire, and defensive (returns to its position after chasing). |
+| Repair | M | 🔵 | A credit sink and comebacks. | Repair toggle on structures (cost per health point) 🟡. Vehicles repair near a factory ✅ (free, 2.5%/s within 25 m; the AI's siege depends on it) |
+| AI flanking | M | 🟡 | Waves are predictable. | Waves split into two prongs about 40% of the time (retreat is covered by AI siege behaviour above). |
+| AI scouting | S | 🟡 | The AI currently "knows" where your base is. | The AI sends a scout first and only targets structures it has spotted. |
 
 ## v0.5 — Combined arms ⚪
 
@@ -153,13 +153,13 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 6 | AI shots ignore cover once a target is chosen | `sim.js` `fireAt` | Medium | v0.4 cover |
 | 7 | Harvesters jostle at a shared refinery dock | `sim.js` separation | Low: a little lost income | v0.4: dock queue |
 | 8 | The 4 m nav grid closes narrow gaps between trees | `world.js` | Low: some odd detours | Revisit with bigger maps |
-| 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | v0.4 AI siege work |
+| 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | Not covered by the siege work; v0.4 AI flanking |
 | 10 | No settings (sensitivity, invert Y, graphics) | — | Medium for accessibility | v0.6 |
 | 11 | Pointer lock can be refused in embedded viewers | `input.js` | Low: drag-to-look fallback exists | Document only |
 | 12 | ~~Selling has no confirmation~~ | `input.js` | — | ✅ Fixed in 0.2.2 (two clicks) |
 | 13 | ~~No touch support~~ | — | — | ✅ Touch and controller support in v0.3 |
 | 14 | ~~First-person arm model is oversized~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
-| 15 | **AI-vs-AI matches stall at 36–45 minutes**: waves stream into towers instead of grouping | `ai.js` | High: pacing | **v0.4 AI siege behaviour, first item** |
+| 15 | ~~AI-vs-AI matches stall at 36–45 minutes~~ | `ai.js` | — | ✅ Fixed in v0.4 by AI sieges: 34 of 36 matches in 10–25 min |
 | 16 | ~~The AI never researches~~ | `ai.js` | — | ✅ Fixed in 0.2.2 (`res:` build-order steps) |
 | 17 | ~~The map ran out of ore around minute 12–15~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
 | 18 | Player-vs-AI match length hasn't been measured | — | Unknown | Release checklist: time a real match |
@@ -171,6 +171,9 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 24 | ~~Tracers passing the camera drew as wide slabs~~ | `fx.js` | — | ✅ Fixed in 0.3.1 |
 | 25 | ~~The touch command card clipped its hint on short screens~~ | `css/style.css` | — | ✅ Fixed in 0.3.1 |
 | 26 | In first person, the upper arms of the shared rig show at the screen edges when aiming down sights | `models.js`, `player.js` | Cosmetic | v0.6, with the separate viewmodel pass (#19) |
+| 27 | The AI knows where every enemy structure is without scouting, and its sieges plan around towers it has never seen | `ai.js` | Medium: fairness | v0.4 AI scouting |
+| 28 | Match randomness isn't seeded, so a single soak match can't be replayed exactly | `Math.random` everywhere | Low: debugging | Seeded RNG when a bug needs exact replays ([ADR 0023](adr/0023-fast-soak-runs.md)) |
+| 29 | Attack-move now passes structures with rifles instead of halting: players who relied on rifles stopping at buildings will notice | `sim.js` | Low | Watch playtest feedback; an attack order still targets a building |
 
 ## Risks
 
@@ -190,4 +193,4 @@ Honest list, roughly by impact. Each has an owner milestone.
 | Draw calls at the population cap | < 1,500 now, < 400 after instancing | Estimated about 1,700 with both sides at the cap (6 per soldier since v0.3) |
 | Game JavaScript | < 250 KB unminified | About 130 KB |
 | Time to playable on broadband | < 3 s | Three.js is 1.27 MB raw (258 KB gzipped) plus about 130 KB of game code |
-| AI-vs-AI match length | 10–25 min game time | ❌ 36–45 min in 0.2.2 (known issue #15) |
+| AI-vs-AI match length | 10–25 min game time | ✅ median 16.6 min, 34 of 36 on target (v0.4 fast soak) |

@@ -57,7 +57,7 @@ flowchart LR
 
 - **Rifle squads are the infantry answer and nothing else.** They take minutes to kill a tank and struggle against structures.
 - **Gun towers stop infantry, and cannon towers stop vehicles**, which makes defending cheaper than attacking.
-- **Tanks are the siege unit.** As of 0.2.2 they have the best building DPS per credit and outlast an AT team in a straight fight.
+- **Tanks are the siege unit.** As of 0.2.2 they have the best building DPS per credit and outlast an AT team in a straight fight. Since v0.4 they repair at the factory, so a damaged tank comes back.
 - **AT teams are the vehicle answer.** They're the most cost-effective vehicle killers, but they're slow against structures.
 - **Scout cars raid.** They kill a harvester in under a minute and run from everything else.
 
@@ -73,17 +73,38 @@ flowchart LR
 | The AI built no tanks until about 12:00 | The barracks waited for tanks while the factory waited for build-order savings, a deadlock. The first two tanks now ignore the savings. | First tanks by about 6:00. |
 | The map ran out of ore around minute 12–15 | Field size 10,000 → 14,000, regrowth 2 → 5/s per field | Mined credits keep rising through 40+ minute matches instead of flattening. |
 
-### Still open: AI-vs-AI matches run long
+### Resolved in v0.4: AI-vs-AI matches ran long
 
-**Target:** 10–25 minutes. **Measured in 0.2.2:** 36:15, 37:33, 41:06, and 45:21+ with no finish. Pacing was not fixed by tuning numbers.
+**Target:** 10–25 minutes of game time.
 
-**Diagnosis (from the soak logs):** with two identical AIs, defence beats attack. Waves of 3–8 groups walk into upgraded gun and cannon towers one after another, the defender's barracks keeps sending fresh squads into the fight next to its own towers, and neither side ever gathers enough at once to break a base. Retargeting waves at production buildings, counting tanks double and capping late towers (run 4) made it worse in that sample, so those changes were reverted.
+```mermaid
+xychart-beta
+    title "AI-vs-AI matches finishing in 10–25 minutes"
+    x-axis ["Baseline", "Sieges+regroup", "Attack-move fix", "Path retry", "No trickle", "Final"]
+    y-axis "% of matches on target" 0 --> 100
+    bar [58, 67, 42, 58, 75, 94]
+```
 
-**Likely fixes (v0.4 AI work, not more number tuning):**
-1. Waves gather at a forward rally point and attack together, rather than streaming in.
-2. Squads under 30% strength retreat and regroup instead of feeding the defence.
-3. Tanks lead sieges and stay out of cannon-tower range until infantry has cleared gun towers.
-4. If those aren't enough: tower upkeep, or weaker level-2 towers.
+| Build | Matches | Median | Range | On target |
+|---|---:|---:|---|---:|
+| 0.2.2, rendered (old soak) | 4 | — | 36:15 to 45:21+ | 0 |
+| 0.3.1, fast mode (baseline) | 12 | 21.4 min | 7:46 to 37:53 | 7 |
+| v0.4 sieges (final) | 36 | 16.6 min | 11:52 to 39:00 | 34 |
+
+**What the baseline showed:**
+- Fast mode ([ADR 0023](adr/0023-fast-soak-runs.md)) made it possible to run dozens of matches. The 0.3.1 AI wasn't uniformly slow; it was erratic. Most matches ended around 20 minutes, but some were rushes and some dragged on for 35+.
+- In every long match, one side was clearly winning but couldn't finish. Its waves reached the enemy base one squad at a time, and its broken squads sat at home.
+- The four 0.2.2 runs all went long. That was probably partly an unlucky sample, and partly that v0.3 changed muzzle and line-of-sight heights.
+
+**What fixed it ([ADR 0022](adr/0022-ai-siege.md)):**
+- Waves gather at a rally point out of tower range and assault one objective together: its guard towers first, then the objective.
+- Broken squads leave and regroup into full squads at home. Damaged vehicles repair at the factory.
+- A wave that's worn down, or that stops making progress, pulls back instead of feeding the defence.
+- Attack-move no longer halts rifle squads on buildings they can't hurt.
+- Attack orders replan when a path fails, instead of freezing.
+- Weapons, towers and the economy weren't changed.
+
+The two remaining outliers (32:28 and 39:00) were an evenly matched game and a base with five upgraded towers. Neither was a deadlock.
 
 **Note:** a human player attacks far more decisively than the scripted AI, so player-vs-AI matches are probably shorter. That's unmeasured; the [release checklist](TESTING.md#manual-checklist-before-a-release) asks for the time of a real match.
 
@@ -130,3 +151,10 @@ Credits per minute for one harvester as a function of how far the field is from 
 | 2026-12-04 | Ore field 10,000 → 14,000, regrowth 2 → 5/s | The map was being mined out | Run 3: blue won at 41:06, mined credits rising all match, research done by 12:00 |
 | 2026-12-04 | Player hitboxes match the new soldier model (chest sphere 0.5 → 0.33 m, head 0.27 → 0.17 m, new hips sphere); marksman rifle, rocket and tank cannon become semi-automatic | v0.3 models and shooting feel | Player shots are harder to land and reward aim; AI fire is unchanged (ADR 0016). Not soak-relevant |
 | 2026-12-04 | (reverted) Waves target production, tanks count double, 3 extra towers, 90 s waves | Try to break defensive stalls | Run 4: no finish by 45:21. Reverted; pacing moved to v0.4 AI work |
+| 2026-12-04 | (no change: fast-mode baseline of the 0.3.1 AI) | Measure before changing anything | 12 matches: median 21.4 min, 7:46–37:53, 7 on target, wins 6–6 |
+| 2026-12-04 | Sieges: rally, gather, assault guards then objective, retreat under 30% | Waves trickled into towers | Stopped after 7 matches: 3 on target, one at 107:33, and one hung for 600+ minutes (a siege never ended, and broken squads filled the population cap) |
+| 2026-12-04 | Regroup broken squads; call off sieges after 60 s without progress | The hang above | 12 matches: 8 on target, median 20.7, max 34:12. Stuck sieges had every squad 70+ m from the target |
+| 2026-12-04 | Attack-move halts only for worthwhile targets; defenders killed count as siege progress | Rifles stopped to plink at buildings | 12 matches: 5 on target, max 54:58. Counting defenders kept doomed sieges alive (reverted next) |
+| 2026-12-04 | Attack orders replan 3 s after a failed path | Tanks froze with orders they couldn't path to | 12 matches: 7 on target, max 74:10. Reinforcements were walking into the defence one squad at a time |
+| 2026-12-04 | Reinforcements join only while gathering; waves pull back below 35% power; progress = target damaged or wave closer | The trickle above | 12 matches: 9 on target, median 17.0, one 107:55 (40 small tankless waves from a dominant side) |
+| 2026-12-04 | Vehicle repair at the factory; vehicles rejoin at 75%; gather time scales with distance; dominant launches wait for 60% of the army | Damaged tanks never came back; assaults started before the wave arrived | 36 matches: 34 on target, median 16.6, 11:52 to 39:00; blue won 17, red 19 |

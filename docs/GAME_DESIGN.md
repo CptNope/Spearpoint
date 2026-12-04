@@ -50,7 +50,7 @@ flowchart LR
     E --> W{Victory}
 ```
 
-The design target is a **10–25 minute** match. Honest status: AI-vs-AI matches currently run 36–45 minutes, because two identical AIs stall against each other's towers ([BALANCE.md](BALANCE.md#still-open-ai-vs-ai-matches-run-long)). Player-vs-AI length hasn't been measured yet. The phases below are the intended shape.
+The design target is a **10–25 minute** match. Since the v0.4 siege AI, 34 of 36 AI-vs-AI matches end in that window, with a median of 16.6 minutes ([BALANCE.md](BALANCE.md#resolved-in-v04-ai-vs-ai-matches-ran-long)). Player-vs-AI length hasn't been measured yet. The phases below are the intended shape.
 
 | Phase | Time | Player goals |
 |---|---|---|
@@ -97,6 +97,7 @@ The terrain is a seeded procedural heightfield, so it's the same every match. Ro
 | Build radius | 42 m from a finished structure (refineries: any ore field) |
 | Population cap | 100 (infantry 1 each, vehicles 2/2/4) |
 | Sell refund | 50% of the money invested, scaled by health |
+| Vehicle repair | 2.5% of health per second within 25 m of your own vehicle factory, free |
 <!-- /gen:economy -->
 
 **Expansion.** Refineries are the one structure that can be placed beside any ore field, outside the build radius ([ADR 0005](adr/0005-harvester-economy.md)). A new refinery comes with a free harvester. Harvester income per trip length is in [BALANCE.md](BALANCE.md#harvester-income).
@@ -244,7 +245,7 @@ Squads move in a wedge around their leader. If the leader dies, the soldier with
 | Battle tank | 1,000 | 24 s | 1,400 | 5.2 | 1.5 | cannon | 4 | Vehicle factory L2 |
 <!-- /gen:vehicles -->
 
-Vehicles are squads of one ([ADR 0004](adr/0004-squads-as-universal-control-group.md)). When you drive them, tanks turn on the spot and wheeled vehicles only steer while moving. Below 35% health a vehicle smokes, and destroyed vehicles leave burnt wrecks for a few seconds.
+Vehicles are squads of one ([ADR 0004](adr/0004-squads-as-universal-control-group.md)). When you drive them, tanks turn on the spot and wheeled vehicles only steer while moving. Below 35% health a vehicle smokes, and destroyed vehicles leave burnt wrecks for a few seconds. Damaged vehicles repair for free within 25 m of one of your vehicle factories (2.5% of health per second).
 
 ## Weapons
 
@@ -295,11 +296,19 @@ stateDiagram-v2
     Economy --> Produce: barracks or factory idle
     Produce --> Stage: squad or vehicle ready
     Stage --> Raid: fewer than 2 squads contesting points
-    Stage --> Wave: time ≥ next wave and staged squads ≥ wave size
-    Wave --> Wave: target destroyed → next nearest structure
-    Stage --> Defend: player units near a structure
+    Stage --> Defend: enemy units near a structure
     Raid --> Defend
     Defend --> Stage: threat gone
+    Stage --> Siege: wave timer and wave size met, or dominant
+    state Siege {
+        direction LR
+        [*] --> Gather
+        Gather --> Assault: 75% at the rally, or time up
+        Assault --> Assault: target down → next tower guarding the objective, then the objective
+    }
+    Siege --> Stage: wave spent, broken or stalled
+    Stage --> Regroup: squad under 30%
+    Regroup --> Stage: merged with another broken squad
 ```
 
 <!-- gen:ai -->
@@ -313,9 +322,25 @@ stateDiagram-v2
 | Infantry squad cap | 7 + 1 per wave sent (up to +3) |
 | Tank priority | once tanks unlock, the barracks waits while tanks < 0.5 × infantry squads (it always keeps 3 squads) |
 | Defends against units within | 55 m of a structure |
+| Between sieges | 90 s after a siege ends; sooner when dominant (army power 1.6× the enemy's and 60% of its army home) |
+| Rally point | 12 m outside every enemy tower's range (the AI doesn't scout), on the line back from the objective |
+| Gathering | the assault starts when 75% of the wave is at the rally, or after 45 s + travel time |
+| Tanks lead | when the wave has vehicles, rifle squads wait 5 s after the tanks and AT teams move off |
+| Retreat | squads under 30% strength fall back and regroup; the wave pulls back below 35% of its starting power |
+| Called off | after 60 s without damaging the target or getting closer |
+| Vehicles rejoin at | 75% health, after repairing at the factory |
 <!-- /gen:ai -->
 
-The commander **saves up** for the next build-order item (structures, upgrades and research) and only trains infantry with money beyond that reserve, always keeping at least 3 squads. Once tanks unlock, the barracks waits while it has fewer tanks than half its infantry squads, and the first two tanks skip the savings queue. Waves target the nearest player structure, with towers weighted 30% further away so it prefers soft targets, and keep moving to the next structure until the wave dies. The same AI can play blue with `?auto=1` ([ADR 0010](adr/0010-ai-commander.md)).
+The commander **saves up** for the next build-order item (structures, upgrades and research) and only trains infantry with money beyond that reserve, always keeping at least 3 squads. Once tanks unlock, the barracks waits while it has fewer tanks than half its infantry squads, and the first two tanks skip the savings queue. It stops building extra towers while it is dominant. The same AI can play blue with `?auto=1` ([ADR 0010](adr/0010-ai-commander.md)).
+
+**Sieges** ([ADR 0022](adr/0022-ai-siege.md)) replace the old waves, which walked into towers one squad at a time:
+
+1. **Objective.** The enemy HQ, barracks or vehicle factory guarded by the fewest tower guns (weighted by level; cannon towers count more), then the nearest.
+2. **Gather.** The wave walks to a rally point outside every tower's reach. Squads trained meanwhile join it. The assault starts when 75% have arrived.
+3. **Assault.** The towers guarding the objective fall first, nearest the rally first, then the objective itself. Tanks and AT teams attack the structure; rifle squads attack-move to it a few seconds later, screening against defenders. When the objective falls, the wave moves on to the next one.
+4. **Break off.** A squad under 30% strength leaves. A wave worn below 35% of its starting power, or one that goes 60 s without hurting the target or getting closer, pulls back. Survivors of the same type merge into full squads at home, and damaged vehicles repair at the factory before rejoining.
+
+Squads trained during an assault wait for the next wave rather than walking into the fight alone.
 
 ## Design questions still open
 

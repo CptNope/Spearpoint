@@ -244,11 +244,11 @@ export function buildWorld() {
     p.disc.position.set(p.x, p.y + 0.07, p.z); scene.add(p.disc);
     p.ring = new THREE.Mesh(new THREE.TorusGeometry(10, 0.13, 6, 80).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf2e6cc }));
     p.ring.position.set(p.x, p.y + 0.15, p.z); scene.add(p.ring);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 8, 6), flat(0x3a3a3a)); pole.position.set(p.x, p.y + 4, p.z); pole.castShadow = true; scene.add(pole);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 8, 6), flat(0x3a3a3a)); pole.position.set(p.x, p.y + 4, p.z); pole.castShadow = true; scene.add(pole); p.pole = pole;
     p.flag = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5).translate(1.3, 0, 0), new THREE.MeshStandardMaterial({ color: 0xf2e6cc, side: THREE.DoubleSide, roughness: 1 }));
     p.flag.position.set(p.x, p.y + 2, p.z); scene.add(p.flag);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.n), fog: false, depthWrite: false }));
-    sp.scale.set(3.4, 3.4, 1); sp.position.set(p.x, p.y + 10.5, p.z); scene.add(sp);
+    sp.scale.set(3.4, 3.4, 1); sp.position.set(p.x, p.y + 10.5, p.z); scene.add(sp); p.label = sp;
   });
 }
 // shrink crystals as the field is mined

@@ -17,6 +17,7 @@ timeline
     v0.2 Base-building RTS : Harvesters and ore : Six structures with three levels : Research : Tanks, scouts, AT teams : Enemy commander AI
     v0.2.x Hardening : Generated docs and tests : Balance pass and AI research : Sustainable economy : Small fixes
     v0.3 Look, feel and input : New soldier and vehicle models : Viewmodels, aiming down sights, recoil : Tracers, impacts, layered sound : Controller and touch
+    v0.3.1 Polish and images : Sight alignment and tracer fixes : Staged screenshots and gameplay GIF
     v0.4 Tactics : AI siege behaviour : Suppression and cover : Waypoints and control groups : Stances and repair
     v0.5 Combined arms : APC transport : Artillery and spotting : Power grid : Walls and gates
     v0.6 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep
@@ -74,6 +75,16 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | Instanced glowing tracers, muzzle lights, impact sparks and puffs, layered synthesised gunfire | M | ✅ | One draw call for all tracers; one for all sparks |
 | Controller: twin-stick field controls, command cursor that also presses HUD buttons, light aim assist | M | ✅ | `tests/input_test.py` controller checks pass ([ADR 0019](adr/0019-input-abstraction.md)) |
 | Touch: tap, drag, pinch, twist, double-tap, long-press, virtual stick, field buttons, phone layout | M | ✅ | `tests/input_test.py` touch checks pass at 900×420 |
+
+### v0.3.1 — Polish and images ✅
+
+| Item | Size | Status | Acceptance criteria |
+|---|:-:|---|---|
+| Fix: aiming down sights left the rifle and LMG front posts about 65 px below the crosshair, and the launcher's sight block covered the centre | S | ✅ | The front post tip sits on the crosshair; the launcher sits bottom-right: **checked in rendered frames ✅** |
+| Fix: tracers passing close to the camera drew as wide white slabs | S | ✅ | Width capped at about 0.25° of view: **thin streaks in the first-person shot ✅** |
+| Fix: the touch command card clipped its hint on short phone screens | S | ✅ | Full hint visible at 900×420: **touch-command image ✅** |
+| Staged screenshots: a frozen match, units placed by hand, fixed-frame steps (`G.frozen`, `G.photo`, `__spearpointDebug.step`) | S | ✅ | The same shot every run; no pause label or damage vignette in any image |
+| New images: hero, soldier and vehicle lineups, firefight, a 3-second gameplay GIF; every image regenerated | S | ✅ | Every image in `docs/img/` is referenced from the docs |
 
 ## v0.4 — Tactics 🟡
 
@@ -156,6 +167,10 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 20 | No control rebinding or sensitivity settings for any device | — | Medium for accessibility | v0.6 settings |
 | 21 | Touch box-select needs the Box select toggle; there's no two-finger box gesture | `touch.js` | Low | Revisit after playtests on phones |
 | 22 | Touch and controller haven't been tested on real devices, only emulated | — | Unknown | Release checklist: play one match on a phone and with a controller |
+| 23 | ~~Aiming down sights didn't line the sights up with the crosshair~~ | `player.js` | — | ✅ Fixed in 0.3.1 |
+| 24 | ~~Tracers passing the camera drew as wide slabs~~ | `fx.js` | — | ✅ Fixed in 0.3.1 |
+| 25 | ~~The touch command card clipped its hint on short screens~~ | `css/style.css` | — | ✅ Fixed in 0.3.1 |
+| 26 | In first person, the upper arms of the shared rig show at the screen edges when aiming down sights | `models.js`, `player.js` | Cosmetic | v0.6, with the separate viewmodel pass (#19) |
 
 ## Risks
 

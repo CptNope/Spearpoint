@@ -83,7 +83,8 @@ function cardHTML() {
     if (B.research) for (const k in RESEARCH) { const R = RESEARCH[k], done = pl.research[k], going = pl.researching[k]; acts.push(btn(`data-q="research:${k}"`, R.name, done ? 'Done' : going ? 'In progress' : fmt(R.cost), done || going ? (done ? 'Already researched' : 'Researching') : pl.credits < R.cost ? 'Not enough credits' : '', `<span class="ds">${R.desc}</span>`)); }
     const up = upCost(b);
     if (up) acts.push(btn('data-q="upgrade:"', 'Upgrade to level ' + (b.lvl + 1), fmt(up.cost), b.queue.some(q => q.kind === 'upgrade') ? 'Already upgrading' : pl.credits < up.cost ? 'Not enough credits' : '', `<span class="ds">${upText(b)}</span>`));
-    if (b.type !== 'hq') acts.push(`<button class="ab sell" data-sell="1"><span class="nm">Sell</span><span class="cost">+${fmt(b.invested * ECON.sellRefund * b.hp / b.maxhp)}</span></button>`);
+    const armed = G.sellArm && G.sellArm.b === b && performance.now() - G.sellArm.t < 3000;
+    if (b.type !== 'hq') acts.push(`<button class="ab sell${armed ? ' armed' : ''}" data-sell="1"><span class="nm">${armed ? 'Click again to sell' : 'Sell'}</span><span class="cost">+${fmt(b.invested * ECON.sellRefund * b.hp / b.maxhp)}</span></button>`);
     h += `<div class="acts">${acts.join('')}</div>`;
     if (b.queue.length) h += `<div class="queue">${b.queue.map((q, i) => `<button class="qi" data-cancel="${i}" title="Cancel and refund"><span>${esc(qName(q))}</span><i><b style="width:${Math.floor(q.t / q.time * 20) * 5}%"></b></i>${q.blocked ? '<em>Population cap</em>' : ''}</button>`).join('')}</div>`;
     if (B.trains || B.builds) h += '<p class="tip">Right-click the ground to set where new units gather.</p>';

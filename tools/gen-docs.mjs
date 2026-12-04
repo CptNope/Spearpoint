@@ -21,6 +21,7 @@ for (const [k, I] of Object.entries(INFANTRY)) (WEAPON_USERS[I.weapon] ||= []).p
 for (const V of Object.values(VEHICLES)) if (V.weapon) (WEAPON_USERS[V.weapon] ||= []).push(V.name);
 for (const B of Object.values(BUILDINGS)) if (B.weapon) (WEAPON_USERS[B.weapon] ||= []).push(B.name);
 const reqTxt = r => (r ? `${BUILDINGS[r.b].name} L${r.lvl}` : '—');
+const lc = t => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);   // keep acronyms like "AT
 
 /* ---------- combat maths (mirrors sim.js fireAt) ---------- */
 // average hit chance at a given range fraction against a stationary target of a class
@@ -91,7 +92,7 @@ B.unlocks = table(['Unlock', 'Requires'], [
 ]);
 B.research = table(['Research', 'Cost', 'Time', 'Effect'], Object.values(RESEARCH).map(r => [r.name, n(r.cost), s(r.time), r.desc]), ['---', 'r', 'r', '---']);
 B.squads = table(['Squad', 'Cost', 'Time', 'Soldiers', 'Total health', 'Requires'],
-  Object.values(SQUADS).map(q => [q.name, n(q.cost), s(q.time), q.roster.map((r, i) => (i === 0 ? 'Leader ' : '') + INFANTRY[r].name.toLowerCase()).join(', '), n(Math.round(squadHp(q.roster))), reqTxt(q.req)]),
+  Object.values(SQUADS).map(q => [q.name, n(q.cost), s(q.time), q.roster.map((r, i) => (i === 0 ? 'Leader ' : '') + lc(INFANTRY[r].name)).join(', '), n(Math.round(squadHp(q.roster))), reqTxt(q.req)]),
   ['---', 'r', 'r', '---', 'r', '---']);
 B.infantry = table(['Soldier', 'Health', 'Speed (m/s)', 'Weapon'], Object.values(INFANTRY).map(i => [i.name, n(i.hp), n(i.speed), i.weapon]), ['---', 'r', 'r', '---']);
 B.vehicles = table(['Vehicle', 'Cost', 'Time', 'Health', 'Speed (m/s)', 'Turn (rad/s)', 'Weapon', 'Pop', 'Requires'],
@@ -111,11 +112,12 @@ B.harvest = table(['One-way distance to the field', 'Credits per minute per harv
   ['---', 'r', 'r']);
 B.ai = table(['Setting', 'Value'], [
   ['Thinks every', s(AI.thinkEvery)],
-  ['Build order', AI.buildOrder.map(x => (x.startsWith('up:') ? `upgrade ${BUILDINGS[x.slice(3)].name.toLowerCase()}` : BUILDINGS[x].name.toLowerCase())).join(' → ')],
+  ['Build order', AI.buildOrder.map(x => (x.startsWith('up:') ? `upgrade ${BUILDINGS[x.slice(3)].name.toLowerCase()}` : x.startsWith('res:') ? `research ${RESEARCH[x.slice(4)].name.toLowerCase()}` : BUILDINGS[x].name.toLowerCase())).join(' → ')],
   ['Harvesters per refinery', n(AI.harvestersPerRefinery)],
   ['First wave no earlier than', `${Math.floor(AI.firstWaveAt / 60)}:${String(AI.firstWaveAt % 60).padStart(2, '0')}`],
   ['Wave size', `${AI.waveBase} groups, +${AI.waveGrowth} per wave, max ${AI.waveMax}`],
-  ['Infantry squad cap', `${AI.maxInfantrySquads} + waves sent`],
+  ['Infantry squad cap', `${AI.maxInfantrySquads} + 1 per wave sent (up to +${AI.infantryCapGrowth})`],
+  ['Tank priority', `once tanks unlock, the barracks waits while tanks < ${AI.tanksPerInfantry} × infantry squads (it always keeps 3 squads)`],
   ['Defends against units within', `${AI.defendRadius} m of a structure`],
 ]);
 

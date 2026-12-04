@@ -58,7 +58,7 @@ stateDiagram-v2
 | Left-click | Place it (credits are charged now; construction then takes the build time) |
 | **Shift** + left-click | Place it and keep placing another |
 | Right-click / **Esc** | Cancel placement |
-| Command card buttons | Train, build, research, upgrade, sell |
+| Command card buttons | Train, build, research, upgrade, sell (Sell asks for a second click within 3 s) |
 | Click a queued item | Cancel it for a full refund |
 
 ## Controlling a soldier

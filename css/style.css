@@ -74,6 +74,7 @@ body.playing #score{display:flex;align-items:center;gap:14px}
 .ab .nm{font:600 14px 'Chakra Petch',sans-serif}
 .ab .ds{font-size:12px;color:var(--dim)}
 .ab.sell .cost{color:var(--dim)}
+.ab.sell.armed{border-color:var(--red);background:rgba(255,90,60,.16)}
 .queue{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .qi{display:flex;flex-direction:column;gap:3px;background:rgba(255,207,90,.1);border:1px solid rgba(255,207,90,.3);border-radius:6px;padding:4px 8px;font-size:12px;min-width:96px;text-align:left}
 .qi i{display:block;height:3px;background:rgba(255,255,255,.15);border-radius:2px;overflow:hidden}.qi i b{display:block;height:100%;background:var(--gold)}

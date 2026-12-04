@@ -6,17 +6,17 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 | Now (v0.2.x) | Next (v0.3 Tactics) | Later (v0.4–v1.0) |
 |---|---|---|
-| ✅ Docs overhaul, generated stat tables, tests in the repo | 🟡 Suppression and cover | ⚪ APC, artillery, power grid, walls |
-| 🟡 Balance pass: AT team vs tank, scout car | 🟡 Waypoint queues, control groups, stances | ⚪ Settings, audio layers, instanced infantry |
-| 🟡 Small fixes from the known-issues list | 🟡 Repair, AI flanking and retreat | ⚪ Maps, skirmish setup, difficulty, saves, touch |
+| ✅ Docs overhaul, generated stat tables, tests in the repo | 🟡 **AI siege: grouped waves, retreat, tank-led assaults** (fixes pacing) | ⚪ APC, artillery, power grid, walls |
+| ✅ Balance pass: AT team vs tank, scout car, AI research, economy | 🟡 Suppression and cover | ⚪ Settings, audio layers, instanced infantry |
+| ✅ Small fixes: formation facing, arm model, sell confirmation | 🟡 Waypoint queues, control groups, stances, repair | ⚪ Maps, skirmish setup, difficulty, saves, touch |
 
 ```mermaid
 timeline
     title Spearpoint milestones
     v0.1 Squad prototype : Command view and possession : Squads follow whoever leads : Capture points and tickets
     v0.2 Base-building RTS : Harvesters and ore : Six structures with three levels : Research : Tanks, scouts, AT teams : Enemy commander AI
-    v0.2.x Hardening : Generated docs and tests : Balance pass : Known-issue fixes
-    v0.3 Tactics : Suppression and cover : Waypoints and control groups : Stances and repair : Smarter AI
+    v0.2.x Hardening : Generated docs and tests : Balance pass and AI research : Sustainable economy : Small fixes
+    v0.3 Tactics : AI siege behaviour : Suppression and cover : Waypoints and control groups : Stances and repair
     v0.4 Combined arms : APC transport : Artillery and spotting : Power grid : Walls and gates
     v0.5 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep
     v0.6 Content : Two more maps : Skirmish setup : AI personalities and difficulty
@@ -45,31 +45,34 @@ flowchart LR
 
 Shipped in PR #2. Harvesters and ore, six structures with three levels, research, production queues, scout cars, tanks, AT teams, possessing vehicles, grid A*, the enemy commander, and victory by destroying the HQ, barracks and factory.
 
-## v0.2.x — Hardening 🔵
+## v0.2.x — Hardening ✅
 
 | Item | Size | Status | Acceptance criteria |
 |---|:-:|---|---|
 | Docs overhaul: generated stat tables, balance, testing, controls, contributing, 18 ADRs, screenshots | M | ✅ | `node tools/gen-docs.mjs --check` passes in CI. Every Mermaid diagram parses. |
 | Tests in the repo (`tests/`) and a docs workflow | S | ✅ | `python3 tests/smoke.py` and `tests/ai_vs_ai.py` pass locally. |
 | Fix: damage tint stuck after returning to command view | S | ✅ | Tint clears on Tab. |
-| **Balance: AT team vs tank** ([BALANCE.md](BALANCE.md#known-balance-problems)) | S | 🟡 | Tank DPS per credit against structures is at least the AT team's. Three AI-vs-AI matches still finish in under 25 minutes. |
-| **Balance: scout car harassment** | S | 🟡 | A scout kills a harvester in under 60 s. |
-| **AI research and match pacing** | S | 🟡 | Both AIs research at least 2 items by 12:00. Three soak runs end between 10 and 25 minutes. |
-| Fix: followers block the first-person view when turning in place | S | 🟡 | The formation faces your aim after you turn more than about 70°. |
-| Fix: oversized first-person arm model | S | 🟡 | The arm takes up less than 10% of the screen. |
-| Confirmation before selling a structure | S | 🟡 | Two clicks or a held key to sell. |
+| **Balance: AT team vs tank** ([BALANCE.md](BALANCE.md#resolved-in-022)) | S | ✅ 0.2.2 | Tank DPS per credit against structures is at least the AT team's: **64 vs 60 per 1,000 credits ✅** |
+| **Balance: scout car harassment** | S | ✅ 0.2.2 | A scout kills a harvester in under 60 s: **51 s ✅** |
+| **AI research** | S | ✅ 0.2.2 | Both AIs research at least 2 items by 12:00: **all 4 by about 12:00 in 3 of 3 runs ✅** |
+| **Match pacing** | S | ❌ moved to v0.3 | Three soak runs end between 10 and 25 minutes: **36:15, 37:33, 41:06, and no finish by 45:21 ❌**. Number tuning didn't fix it; it needs AI siege behaviour ([diagnosis](BALANCE.md#still-open-ai-vs-ai-matches-run-long)). |
+| Economy: the map ran dry around minute 12–15 (found in soak logs) | S | ✅ 0.2.2 | Mined credits keep rising after minute 15: **✅ (fields 14k, regrowth 5/s)** |
+| Fix: followers block the first-person view when turning in place | S | ✅ 0.2.2 | The formation faces your aim after you turn more than about 70°: **smoke test ✅** |
+| Fix: oversized first-person arm model | S | ✅ 0.2.2 | Under 10% of the screen: **weapon and arm 1.8% ✅** |
+| Confirmation before selling a structure | S | ✅ 0.2.2 | Two clicks to sell: **smoke test ✅** |
 
 ## v0.3 — Tactics 🟡
 
 | Feature | Size | Why | Acceptance criteria |
 |---|:-:|---|---|
+| **AI siege behaviour** (first) | M | Two identical AIs stall at 36–45 minutes: waves stream into towers one group at a time. | Waves gather at a forward rally and attack together. Squads under 30% strength retreat. Tanks lead assaults on tower lines. **Three soak runs end between 10 and 25 minutes.** |
 | Suppression meter | M | Gunners and towers should pin infantry, which rewards flanking. | Suppressed infantry fire at half rate and move at 60% speed, with a HUD icon. Possessed units get a screen-edge effect instead. |
 | Cover objects | M | Rocks and sandbags should matter. | Units within 2 m of cover facing the threat take 35% less hit chance. Rocks around points count. |
 | Shift-queued waypoints | S | A standard RTS expectation. | Shift + right-click appends orders, and they show as a chain on the overlay. |
 | Control groups (Ctrl+1…9) | S | Faster multi-squad command. | Groups survive deaths and appear in the army list. |
 | Squad stances | S | Ambushes and guarding. | Aggressive, hold fire, and defensive (returns to its position after chasing). |
 | Repair | M | A credit sink and comebacks. | Repair toggle on structures (cost per health point). Vehicles repair near a factory. |
-| AI flanking and retreat | M | Waves are predictable. | Waves split into two prongs about 40% of the time. Squads under 30% strength fall back to the staging point. |
+| AI flanking | M | Waves are predictable. | Waves split into two prongs about 40% of the time (retreat is covered by AI siege behaviour above). |
 | AI scouting | S | The AI currently "knows" where your base is. | The AI sends a scout first and only targets structures it has spotted. |
 
 ## v0.4 — Combined arms ⚪
@@ -116,22 +119,24 @@ Honest list, roughly by impact. Each has an owner milestone.
 
 | # | Issue | Where | Impact | Plan |
 |---|---|---|---|---|
-| 1 | AT team outclasses the tank, and the scout car can't raid | `config.js` | High: unit choice collapses | v0.2.x balance pass |
+| 1 | ~~AT team outclasses the tank, and the scout car can't raid~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
 | 2 | Infantry aren't instanced (about 9 meshes each), so draw calls grow with army size | `models.js` | High at the population cap, not yet measured on real hardware | v0.5 instancing; measure first |
 | 3 | The simulation isn't deterministic (variable `dt`, `Math.random`) | `main.js`, `sim.js` | Blocks replays, saves and multiplayer | v0.5 fixed timestep (ADR 0013) |
 | 4 | Enemy structures are visible in 3D before they're scouted | `sim.js` / ADR 0014 | Medium: information leak | v0.4 grid fog |
-| 5 | Followers can stand in front of you in first person after you turn in place | `sim.js` formation heading | Medium: blocks aim | v0.2.x |
+| 5 | ~~Followers stand in front of you in first person after you turn in place~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
 | 6 | AI shots ignore cover once a target is chosen | `sim.js` `fireAt` | Medium | v0.3 cover |
 | 7 | Harvesters jostle at a shared refinery dock | `sim.js` separation | Low: a little lost income | v0.3: dock queue |
 | 8 | The 4 m nav grid closes narrow gaps between trees | `world.js` | Low: some odd detours | Revisit with bigger maps |
-| 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | v0.3 AI pass |
+| 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | v0.3 AI siege work |
 | 10 | No settings (sensitivity, invert Y, graphics) | — | Medium for accessibility | v0.5 |
 | 11 | Pointer lock can be refused in embedded viewers | `input.js` | Low: drag-to-look fallback exists | Document only |
-| 12 | Selling has no confirmation | `input.js` | Low | v0.2.x |
+| 12 | ~~Selling has no confirmation~~ | `input.js` | — | ✅ Fixed in 0.2.2 (two clicks) |
 | 13 | No touch support | — | Excludes mobile | v1.0 |
-| 14 | First-person arm model is oversized | `player.js` | Cosmetic | v0.2.x |
-| 15 | AI-vs-AI matches can stall into long infantry slugfests (33:04 in one reference run) | `ai.js`, `config.js` | Medium: pacing | v0.2.x balance pass, then v0.3 AI retreat and flanking |
-| 16 | The AI rarely researches: its research threshold competes with saving for the build order | `ai.js` | Medium: AI never scales | v0.2.x: put research items into `AI.buildOrder` |
+| 14 | ~~First-person arm model is oversized~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
+| 15 | **AI-vs-AI matches stall at 36–45 minutes**: waves stream into towers instead of grouping | `ai.js` | High: pacing | **v0.3 AI siege behaviour, first item** |
+| 16 | ~~The AI never researches~~ | `ai.js` | — | ✅ Fixed in 0.2.2 (`res:` build-order steps) |
+| 17 | ~~The map ran out of ore around minute 12–15~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
+| 18 | Player-vs-AI match length hasn't been measured | — | Unknown | Release checklist: time a real match |
 
 ## Risks
 
@@ -151,4 +156,4 @@ Honest list, roughly by impact. Each has an owner milestone.
 | Draw calls at the population cap | < 1,500 now, < 400 after instancing | Estimated about 2,000 with both sides at the cap |
 | Game JavaScript | < 250 KB unminified | About 130 KB |
 | Time to playable on broadband | < 3 s | Three.js is 1.27 MB raw (258 KB gzipped) plus about 130 KB of game code |
-| AI-vs-AI match length | 10–25 min game time | 15:20 and 33:04 in two reference runs, so it's inconsistent (known issue #15) |
+| AI-vs-AI match length | 10–25 min game time | ❌ 36–45 min in 0.2.2 (known issue #15) |

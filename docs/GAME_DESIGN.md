@@ -50,7 +50,7 @@ flowchart LR
     E --> W{Victory}
 ```
 
-A typical match runs **12–18 minutes**: in AI-vs-AI testing the first decisive base kill came at 15:20.
+The design target is a **10–25 minute** match. Honest status: AI-vs-AI matches currently run 36–45 minutes, because two identical AIs stall against each other's towers ([BALANCE.md](BALANCE.md#still-open-ai-vs-ai-matches-run-long)). Player-vs-AI length hasn't been measured yet. The phases below are the intended shape.
 
 | Phase | Time | Player goals |
 |---|---|---|
@@ -89,7 +89,7 @@ The terrain is a seeded procedural heightfield, so it's the same every match. Ro
 | Harvester load | 300 ore |
 | Mining rate | 42 ore/s while parked in a field |
 | Unload time | 1.2 s |
-| Ore per field | 10,000, regrowing 2/s up to the cap |
+| Ore per field | 14,000, regrowing 5/s up to the cap |
 | Ore fields | 6 (mirrored pairs) |
 | Harvesters move on below | 400 ore |
 | Capture point income | +2 credits/s per point held (3 points) |
@@ -214,7 +214,7 @@ A structure can be placed when all of these hold. The ghost turns red and the co
 | Squad | Cost | Time | Soldiers | Total health | Requires |
 |---|---:|---:|---|---:|---|
 | Rifle squad | 350 | 14 s | Leader rifleman, rifleman, rifleman, gunner, marksman, rifleman | 630 | — |
-| AT team | 450 | 16 s | Leader rifleman, at soldier, at soldier, at soldier | 430 | Barracks L2 |
+| AT team | 550 | 16 s | Leader rifleman, AT soldier, AT soldier, AT soldier | 430 | Barracks L2 |
 <!-- /gen:squads -->
 
 <!-- gen:infantry -->
@@ -250,9 +250,9 @@ Damage is multiplied by the target class (infantry, vehicle or building). AI hit
 | rifle | Rifleman | 44 m | 14 | 0.32 s | 50% | 30 / 1.9 s | 1 | 0.12 | 0.08 | hitscan |
 | gunner | Gunner | 40 m | 8 | 0.1 s | 30% | 90 / 3.4 s | 1 | 0.15 | 0.1 | hitscan |
 | marksman | Marksman | 72 m | 48 | 1.35 s | 72% | 8 / 2.6 s | 1 | 0.08 | 0.05 | hitscan |
-| rocket | AT soldier | 52 m | 110 | 3.4 s | 62% | 1 / — | 0.45 | 1.6 | 1.3 | rocket, 42 m/s, 2.5 m splash |
-| mg | Scout car | 44 m | 9 | 0.11 s | 42% | 120 / 3 s | 1 | 0.25 | 0.15 | hitscan |
-| cannon | Battle tank | 58 m | 165 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash |
+| rocket | AT soldier | 52 m | 110 | 5 s | 62% | 1 / — | 0.45 | 1.6 | 0.6 | rocket, 42 m/s, 2.5 m splash |
+| mg | Scout car | 44 m | 14 | 0.11 s | 42% | 120 / 3 s | 0.7 | 0.45 | 0.15 | hitscan |
+| cannon | Battle tank | 58 m | 230 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash |
 | towerMg | Gun tower | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan |
 | towerGun | Cannon tower | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 1.1 | 0.9 | shell, 90 m/s, 3 m splash |
 <!-- /gen:weapons -->
@@ -296,15 +296,16 @@ stateDiagram-v2
 | Setting | Value |
 |---|---|
 | Thinks every | 2 s |
-| Build order | vehicle factory → gun tower → upgrade vehicle factory → refinery → armory → upgrade barracks → cannon tower → gun tower → upgrade refinery → barracks → cannon tower → upgrade headquarters → gun tower → upgrade gun tower → upgrade cannon tower |
+| Build order | vehicle factory → gun tower → upgrade vehicle factory → refinery → armory → research infantry weapons → upgrade barracks → cannon tower → research vehicle plating → gun tower → upgrade refinery → research ore processing → barracks → cannon tower → research body armour → upgrade headquarters → gun tower → upgrade gun tower → upgrade cannon tower |
 | Harvesters per refinery | 2 |
 | First wave no earlier than | 3:20 |
 | Wave size | 3 groups, +1 per wave, max 8 |
-| Infantry squad cap | 7 + waves sent |
+| Infantry squad cap | 7 + 1 per wave sent (up to +3) |
+| Tank priority | once tanks unlock, the barracks waits while tanks < 0.5 × infantry squads (it always keeps 3 squads) |
 | Defends against units within | 55 m of a structure |
 <!-- /gen:ai -->
 
-The commander **saves up** for the next build-order item and only trains infantry with money beyond that reserve (or when it has fewer than 2 squads). Waves target the nearest player structure, with towers weighted 30% further away so it prefers soft targets, and keep moving to the next structure until the wave dies. The same AI can play blue with `?auto=1` ([ADR 0010](adr/0010-ai-commander.md)).
+The commander **saves up** for the next build-order item (structures, upgrades and research) and only trains infantry with money beyond that reserve, always keeping at least 3 squads. Once tanks unlock, the barracks waits while it has fewer tanks than half its infantry squads, and the first two tanks skip the savings queue. Waves target the nearest player structure, with towers weighted 30% further away so it prefers soft targets, and keep moving to the next structure until the wave dies. The same AI can play blue with `?auto=1` ([ADR 0010](adr/0010-ai-commander.md)).
 
 ## Design questions still open
 

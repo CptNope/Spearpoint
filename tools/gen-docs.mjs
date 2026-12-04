@@ -98,9 +98,9 @@ B.infantry = table(['Soldier', 'Health', 'Speed (m/s)', 'Weapon'], Object.values
 B.vehicles = table(['Vehicle', 'Cost', 'Time', 'Health', 'Speed (m/s)', 'Turn (rad/s)', 'Weapon', 'Pop', 'Requires'],
   Object.values(VEHICLES).map(v => [v.name, n(v.cost), s(v.time), n(v.hp), n(v.speed), n(v.turn), v.weapon || '—', n(v.pop), reqTxt(v.req)]),
   ['---', 'r', 'r', 'r', 'r', 'r', '---', 'r', '---']);
-B.weapons = table(['Weapon', 'Used by', 'Range', 'Damage', 'Interval', 'Accuracy', 'Mag / reload', 'vs inf', 'vs veh', 'vs bld', 'Projectile'],
-  Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan']),
-  ['---', '---', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', '---']);
+B.weapons = table(['Weapon', 'Used by', 'Trigger', 'Range', 'Damage', 'Interval', 'Accuracy', 'Mag / reload', 'vs inf', 'vs veh', 'vs bld', 'Projectile'],
+  Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), w.semi ? 'semi' : 'automatic', `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan']),
+  ['---', '---', '---', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', '---']);
 B.dps = table(['Attacker', 'Cost', 'DPS vs infantry', 'DPS vs vehicles', 'DPS vs buildings', 'Vehicle DPS per 1,000 credits'],
   attackers.map(([name, cost, f]) => [name, n(cost), n(f('inf').toFixed(1)), n(f('veh').toFixed(1)), n(f('bld').toFixed(1)), n((f('veh') / cost * 1000).toFixed(1))]),
   ['---', 'r', 'r', 'r', 'r', 'r']);

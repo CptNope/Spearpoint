@@ -17,11 +17,15 @@ CHROME = os.environ.get('SPEARPOINT_CHROME')
 IGNORED = ('ERR_FAILED', 'ERR_NAME_NOT_RESOLVED', 'fonts.g')  # blocked web fonts are not failures
 
 
-async def open_game(p, query='', w=1280, h=720):
-    """Launch a browser, open index.html with an optional query string, return (browser, page, errors)."""
+async def open_game(p, query='', w=1280, h=720, touch=False, init_script=None):
+    """Launch a browser, open index.html with an optional query string, return (browser, page, errors).
+    touch=True gives the page a touchscreen; init_script runs before the game loads (for example a fake gamepad)."""
     args = ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist']
     browser = await p.chromium.launch(executable_path=CHROME, args=args) if CHROME else await p.chromium.launch(args=args)
-    page = await browser.new_page(viewport={'width': w, 'height': h})
+    context = await browser.new_context(viewport={'width': w, 'height': h}, has_touch=touch)
+    if init_script:
+        await context.add_init_script(init_script)
+    page = await context.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
     page.on('console', lambda m: errors.append('console: ' + m.text) if m.type == 'error' and not any(x in m.text for x in IGNORED) else None)
@@ -42,7 +46,7 @@ async def open_game(p, query='', w=1280, h=720):
 
     await page.route('**/*', route)
     await page.goto(BASE + 'index.html' + query)
-    await page.wait_for_function('() => !!window.__spearpoint', timeout=30000)
+    await page.wait_for_function('() => !!window.__spearpoint', timeout=60000)
     return browser, page, errors
 
 

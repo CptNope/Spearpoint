@@ -4,6 +4,8 @@ import { G } from './state.js';
 import { groundY, rayGround, rayObs, raySph, EDGE } from './world.js';
 import { setLeader, tclass, dmgMult } from './entities.js';
 import { muzzle, launch, clearGoal } from './sim.js';
+import { makeViewmodel, EYE_Y } from './models.js';
+import { sound } from './fx.js';
 import { toast } from './hud.js';
 import { doPing } from './fx.js';
 import { TEAM } from './config.js';
@@ -56,16 +58,17 @@ export function playerUpdate(dt, K) {
     }
     return;
   }
-  const f = (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0), s = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0);
+  const I = G.input, sprint = K.shift || I.sprint;
+  const f = clamp((K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0) + I.moveY, -1, 1), s = clamp((K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0) + I.moveX, -1, 1);
   if (P.kind === 'inf') {
     const [fx, fz] = fwd(G.yaw), [rx, rz] = rgt(G.yaw);
-    let mx = fx * f + rx * s, mz = fz * f + rz * s; const l = Math.hypot(mx, mz);
-    const spd = G.aiming ? 2.4 : K.shift && f > 0 ? 6.6 : 4.2;
-    if (l > 0) { mx /= l; mz /= l; P.mh = G.yaw; P.p.x += mx * spd * dt; P.p.z += mz * spd * dt; P.spd = spd; }
+    let mx = fx * f + rx * s, mz = fz * f + rz * s; const l = Math.hypot(mx, mz), amt = Math.min(1, l);   // analog sticks give partial speed
+    const spd = (G.aiming ? 2.4 : sprint && f > 0.3 ? 6.6 : 4.2) * amt;
+    if (l > 0.05) { mx /= l; mz /= l; P.mh = G.yaw; P.p.x += mx * spd * dt; P.p.z += mz * spd * dt; P.spd = spd; }
     else { P.spd = 0; if (Math.abs(wrapA(G.yaw - P.mh)) > 1.2) P.mh = G.yaw; }   // turning in place swings the formation behind you
-    P.h = G.yaw;
+    P.h = G.yaw; P.aimPitch = G.pitch;
   } else {
-    const Vt = P.V, target = f * Vt.speed * (f < 0 ? 0.5 : 1) * (K.shift && f > 0 ? 1.2 : 1);
+    const Vt = P.V, target = f * Vt.speed * (f < 0 ? 0.5 : 1) * (sprint && f > 0 ? 1.2 : 1);
     P.vel += clamp(target - P.vel, -10 * dt, (f ? 5 : 8) * dt);
     const canTurn = P.type === 'tank' ? 1 : clamp(Math.abs(P.vel) / 2, 0, 1);
     P.h -= s * Vt.turn * dt * (P.vel < -0.2 ? -1 : 1) * canTurn;
@@ -76,13 +79,16 @@ export function playerUpdate(dt, K) {
   }
   if (P.W) {
     P.cool -= dt; if (P.rl > 0) { P.rl -= dt; if (P.rl <= 0) { P.rl = 0; P.mag = P.W.mag; } }
-    if (G.firing) playerFire(P);
+    // automatic weapons fire while held; semi-automatic ones (marksman, rocket, cannon) once per press
+    if (P.W.semi ? G.fireQueued : G.firing) playerFire(P);
   }
 }
+export function startReload(u) { if (u.W && u.W.reload && u.rl <= 0 && u.mag < u.W.mag) { u.rl = u.W.reload; sound(null, 'reload'); } }
 function playerFire(u) {
   const W = u.W;
   if (u.cool > 0 || u.rl > 0) return;
-  if (u.mag <= 0) { u.rl = W.reload || 0.1; return; }
+  if (u.mag <= 0) { sound(null, 'empty'); G.fireQueued = false; if (W.reload) startReload(u); else u.rl = 0.1; return; }
+  G.fireQueued = false;
   if (u.kind === 'veh' && Math.abs(wrapA(G.yaw - u.th)) > 0.12) return;   // turret still turning
   u.cool = W.rof; if (--u.mag <= 0) { if (W.reload > 0) u.rl = W.reload; else u.mag = W.mag; }
   const moving = u.spd > 0.4, sp = W.spread * (G.aiming ? 0.35 : 1) * (moving ? 1.7 : 1) + G.kick * 0.012;
@@ -92,17 +98,23 @@ function playerFire(u) {
   for (const e of G.units) {
     if (!e.alive || e.team === u.team) continue;
     if (e.kind === 'veh') { const t = raySph(O, TD, e.p.x, e.p.y + 1.3, e.p.z, e.radius + 0.2); if (t > minT && t < bt) { bt = t; bu = e; hd = false; } continue; }
-    let t = raySph(O, TD, e.p.x, e.p.y + 1.9, e.p.z, 0.27); if (t > minT && t < bt) { bt = t; bu = e; hd = true; }
-    t = raySph(O, TD, e.p.x, e.p.y + 1.25, e.p.z, 0.5); if (t > minT && t < bt) { bt = t; bu = e; hd = false; }
-    t = raySph(O, TD, e.p.x, e.p.y + 0.55, e.p.z, 0.4); if (t > minT && t < bt) { bt = t; bu = e; hd = false; }
+    // hitboxes match the soldier model: head, chest, hips, legs
+    let t = raySph(O, TD, e.p.x, e.p.y + EYE_Y + 0.03, e.p.z, 0.17); if (t > minT && t < bt) { bt = t; bu = e; hd = true; }
+    t = raySph(O, TD, e.p.x, e.p.y + 1.3, e.p.z, 0.33); if (t > minT && t < bt) { bt = t; bu = e; hd = false; }
+    t = raySph(O, TD, e.p.x, e.p.y + 1.0, e.p.z, 0.27); if (t > minT && t < bt) { bt = t; bu = e; hd = false; }
+    t = raySph(O, TD, e.p.x, e.p.y + 0.5, e.p.z, 0.26); if (t > minT && t < bt) { bt = t; bu = e; hd = false; }
   }
+  G.lastHitSurface = 'ground';
   const tg = rayGround(O, TD, 340); if (tg > 0 && tg < bt) { bt = tg; bu = null; }
-  const ob = rayObs(O, TD, bt); if (ob.t < bt && ob.t > minT) { bt = ob.t; bu = ob.ref && ob.ref.alive && ob.ref.team !== u.team ? ob.ref : null; }
+  const ob = rayObs(O, TD, bt); if (ob.t < bt && ob.t > minT) { bt = ob.t; bu = ob.ref && ob.ref.alive && ob.ref.team !== u.team ? ob.ref : null; G.lastHitSurface = ob.ref ? 'bld' : 'obs'; }
   const to = O.clone().addScaledVector(TD, bt), cls = bu ? tclass(bu) : 'inf';
   const dmg = bu ? W.dmg * W.vs[cls] * dmgMult(u) * (u.kind === 'inf' ? 1.2 : 1.1) * (hd ? 2.2 : 1) : 0;
   launch(u, W, muzzle(u), to, bu, dmg);
-  G.kick = Math.min(1, G.kick + (W.proj ? 1 : u.type === 'marksman' ? 0.9 : u.type === 'gunner' || u.type === 'scout' ? 0.12 : 0.22));
-  G.pitch += W.proj ? 0.03 : u.type === 'marksman' ? 0.02 : 0.004;
+  // camera and weapon recoil (recovers in updateCamera)
+  const kick = W.proj ? 1 : u.type === 'marksman' ? 0.9 : u.type === 'gunner' || u.type === 'scout' ? 0.14 : 0.24;
+  G.kick = Math.min(1, G.kick + kick); G.vmKick = Math.min(1.5, (G.vmKick || 0) + kick);
+  const climb = (W.proj ? 0.03 : u.type === 'marksman' ? 0.022 : 0.006) * (G.aiming ? 0.6 : 1);
+  G.pitch += climb; G.recoilDebt = (G.recoilDebt || 0) + climb * 0.6; G.yaw += rand(-1, 1) * climb * 0.35;
 }
 export function cycleUnit(dir) {
   const P = G.P; if (!P || P.kind !== 'inf') return;
@@ -132,8 +144,8 @@ function camDesired() {
   }
   const cp = Math.cos(G.pitch), dx = Math.sin(G.yaw) * cp, dy = Math.sin(G.pitch), dz = Math.cos(G.yaw) * cp, [rx, rz] = rgt(G.yaw), p = P.p;
   if (P.kind === 'inf') {
-    if (G.mode === 'fp') CP.set(p.x + Math.sin(G.yaw) * 0.12, p.y + 1.86, p.z + Math.cos(G.yaw) * 0.12);
-    else { const px = p.x + rx * 0.75, py = p.y + 1.78, pz = p.z + rz * 0.75; CP.set(px - dx * G.tpDist, py - dy * G.tpDist + 0.25, pz - dz * G.tpDist); }
+    if (G.mode === 'fp') CP.set(p.x + Math.sin(G.yaw) * 0.1, p.y + EYE_Y, p.z + Math.cos(G.yaw) * 0.1);
+    else { const px = p.x + rx * 0.7, py = p.y + 1.62, pz = p.z + rz * 0.7; CP.set(px - dx * G.tpDist, py - dy * G.tpDist + 0.25, pz - dz * G.tpDist); }
   } else {
     const hgtV = P.type === 'tank' ? 3.4 : P.type === 'harvester' ? 3.6 : 2.6;
     if (G.mode === 'fp') { const [tx, tz] = fwd(P.type === 'harvester' ? P.h : P.th), k = P.type === 'tank' ? 1.3 : P.type === 'harvester' ? 1.9 : 0.4; CP.set(p.x + tx * k, p.y + (P.type === 'tank' ? 3.15 : P.type === 'harvester' ? 3.1 : 2.4), p.z + tz * k); }
@@ -142,13 +154,50 @@ function camDesired() {
   const gy = groundY(CP.x, CP.z) + 0.5; if (CP.y < gy) CP.y = gy;
   CL.set(CP.x + dx * 30, CP.y + dy * 30, CP.z + dz * 30);
 }
-const vm = new THREE.Group();
-{
-  const gm = new THREE.MeshStandardMaterial({ color: 0x26292c, flatShading: true, roughness: 1 });
-  const g = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.034, 0.5), gm); g.position.set(0, 0, -0.2);
-  const s = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.05, 0.04), gm); s.position.set(0, -0.04, -0.12);
-  const a = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.13), new THREE.MeshStandardMaterial({ color: TEAM[0].body, flatShading: true, roughness: 1 })); a.position.set(0.014, -0.028, 0.0);
-  vm.add(g, s, a); vm.rotation.y = 0.07; vm.position.set(0.11, -0.1, -0.42); vm.visible = false; camera.add(vm);
+// first-person viewmodel: the possessed soldier's own arms-and-weapon rig, with ADS, bob, sway, recoil and reload dip
+// camera-space offsets of the rig's shoulder point (the rig is drawn at 80% scale); ADS lines the sights up with the eye
+const VM_SCALE = 0.8;
+const HIP = { rifle: [0.07, -0.17, -0.12], gunner: [0.07, -0.18, -0.12], marksman: [0.07, -0.17, -0.12], rocket: [0.06, -0.2, -0.06] };
+const ADS = { rifle: [-0.112, -0.074, -0.22], gunner: [-0.112, -0.094, -0.22], marksman: [-0.112, -0.056, -0.06], rocket: [-0.04, -0.15, -0.1] };
+let vm = null, vmRole = '', lastYaw = 0, lastPitch = 0, swayX = 0, swayY = 0, bobT = 0;
+function ensureVm(role) {
+  if (vm && vmRole === role) return vm;
+  if (vm) camera.remove(vm.g);
+  vm = makeViewmodel(0, role); vm.g.scale.setScalar(VM_SCALE); vmRole = role; camera.add(vm.g); return vm;
+}
+// slows the look speed while the crosshair is over an enemy (controller and touch only)
+export function aimFriction() {
+  if (!G.P || G.input.device === 'kbm') return 1;
+  camera.getWorldDirection(TD); const o = camera.position, range = G.P.W ? G.P.W.range * 1.2 : 60;
+  for (const e of G.units) {
+    if (!e.alive || e.team === 0) continue;
+    const dx = e.p.x - o.x, dy = e.p.y + 1.2 - o.y, dz = e.p.z - o.z, d = Math.hypot(dx, dy, dz);
+    if (d > range || d < 1) continue;
+    if ((dx * TD.x + dy * TD.y + dz * TD.z) / d > 0.9985) return 0.45;
+  }
+  return 1;
+}
+function updateViewmodel(dt) {
+  const P = G.P, show = G.mode === 'fp' && !!P && P.alive && P.kind === 'inf' && G.trans > 0.55;
+  const scoped = show && P.type === 'marksman' && G.ads > 0.75;
+  document.body.classList.toggle('scoped', scoped);
+  if (!show) { if (vm) vm.g.visible = false; return; }
+  const v = ensureVm(P.type); v.g.visible = !scoped;
+  G.ads += ((G.aiming ? 1 : 0) - G.ads) * (1 - Math.exp(-12 * dt));
+  const h = HIP[P.type], a = ADS[P.type], k = G.ads;
+  // sway follows how fast you're turning; bob follows movement
+  const dyaw = wrapA(G.yaw - lastYaw), dp = G.pitch - lastPitch; lastYaw = G.yaw; lastPitch = G.pitch;
+  swayX += (clamp(dyaw * 1.4, -0.06, 0.06) - swayX) * (1 - Math.exp(-10 * dt)); swayY += (clamp(-dp * 1.4, -0.05, 0.05) - swayY) * (1 - Math.exp(-10 * dt));
+  const moving = P.spd > 0.5; bobT += dt * (moving ? P.spd * 2 : 1.2);
+  const bob = (moving ? 1 : 0.15) * (1 - k * 0.8), sprint = P.spd > 5 ? 1 : 0;
+  G.vmKick = Math.max(0, (G.vmKick || 0) - dt * 8);
+  const rl = P.rl > 0 && P.W && P.W.reload ? Math.sin(Math.min(1, 1 - P.rl / P.W.reload) * Math.PI) : 0;
+  v.g.position.set(
+    h[0] + (a[0] - h[0]) * k + swayX * (1 - k * 0.7) + Math.cos(bobT) * 0.012 * bob,
+    h[1] + (a[1] - h[1]) * k + swayY * (1 - k * 0.7) - Math.abs(Math.sin(bobT)) * 0.012 * bob - rl * 0.1 - sprint * 0.05,
+    h[2] + (a[2] - h[2]) * k + G.vmKick * 0.05);
+  v.g.rotation.set(G.vmKick * 0.12 + rl * 0.7 + sprint * 0.35, swayX * 0.5 + sprint * 0.5, -swayX * 0.6 + rl * 0.3);
+  v.fl.visible = P.flash > 0; if (v.fl.visible) { v.fl.rotation.z = Math.random() * 6.28; }
 }
 export function updateCamera(dt) {
   camDesired(); ghost.position.copy(CP); ghost.lookAt(CL);
@@ -161,6 +210,7 @@ export function updateCamera(dt) {
   const f = G.mode === 'cmd' || !P ? CL : P.p;
   sun.target.position.set(f.x, f.y, f.z); sun.position.copy(sun.target.position).addScaledVector(SUN, 220);
   setShadow(G.mode === 'cmd' ? clamp(G.cmd.dist * 0.85, 50, 150) : 60);
-  vm.visible = G.mode === 'fp' && !!P && P.alive && P.kind === 'inf' && G.trans > 0.55;
-  vm.position.z = -0.42 + G.kick * 0.05; G.kick = Math.max(0, G.kick - dt * 4);
+  updateViewmodel(dt);
+  G.kick = Math.max(0, G.kick - dt * 4);
+  if (G.recoilDebt > 0) { const r = Math.min(G.recoilDebt, dt * 0.25); G.pitch -= r; G.recoilDebt -= r; }   // muzzle climb partly recovers
 }

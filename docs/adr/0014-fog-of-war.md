@@ -21,7 +21,7 @@ Every 0.3 s, enemy units are marked `seen` if within 65 m of a friendly unit or 
 
 ## Alternatives considered
 
-Grid visibility with a shader-darkened map: proper RTS fog, more GPU and code. Planned with artillery in v0.4, which depends on spotting.
+Grid visibility with a shader-darkened map: proper RTS fog, more GPU and code. Planned with artillery in v0.5, which depends on spotting.
 
 ## Related
 

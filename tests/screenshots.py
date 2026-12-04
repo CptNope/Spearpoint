@@ -1,7 +1,8 @@
 """Regenerates the screenshots in docs/img/ from a mid-game AI-vs-AI match.
 
 Run:  python3 tests/screenshots.py
-Writes base, battle, map, build, tank, third-person and first-person JPEGs at 1280x720.
+Writes base, battle, soldiers, map, build, tank, third-person and first-person JPEGs at 1280x720,
+plus touch-command and touch-field at a phone-sized 900x420.
 """
 import asyncio
 import os
@@ -38,6 +39,11 @@ async def main():
             await page.evaluate(f'() => {{ {G}.paused = true }}')
             await page.wait_for_timeout(1200)
             await shot(page, 'battle')
+        # close-up of a full-strength squad
+        await page.evaluate(f"""() => {{ const s = {G}.squads.filter(s => s.team === 0 && !s.dead && s.type === 'rifle' && s.units.every(u => u.alive))[0] || {G}.squads.find(s => s.team === 0 && !s.dead && s.type !== 'veh');
+            if (!s) return; {G}.squads.forEach(q => q.sel = false); Object.assign({G}.cmd, {{x: s.leader.p.x, z: s.leader.p.z + 2, yaw: 2.9, dist: 16}}) }}""")
+        await page.wait_for_timeout(2500)
+        await shot(page, 'soldiers')
         await page.evaluate(f'() => Object.assign({G}.cmd, {{x: 0, z: -20, yaw: 0, dist: 200}})')
         await page.wait_for_timeout(2500)
         await shot(page, 'map')
@@ -46,6 +52,7 @@ async def main():
         await shot(page, 'build')
         await page.evaluate(f'() => {{ {G}.paused = false; {G}.selB = null }}')
         await page.wait_for_function(f"() => {G}.units.some(u => u.alive && u.team === 0 && u.type === 'tank')", timeout=400000, polling=2000)
+        await page.evaluate(f'() => {{ {G}.speed = 1 }}')   # real time while controlling units
         face = f'() => {{ const P = {G}.P; if (P) {{ {G}.yaw = Math.atan2(-P.p.x * 0.3, 40); {G}.pitch = -0.02 }} }}'
         await page.evaluate(f"() => {{ const u = {G}.units.find(u => u.alive && u.team === 0 && u.type === 'tank'); {G}.squads.forEach(s => s.sel = s === u.sq) }}")
         await page.keyboard.press('f')
@@ -67,6 +74,18 @@ async def main():
         await browser.close()
         if errors:
             print('console errors:', errors[:5])
+        # phone-sized touch layout
+        browser, page, errors = await open_game(p, '', 900, 420, touch=True)
+        await page.tap('#deploy')
+        await page.wait_for_timeout(1000)
+        await page.touchscreen.tap(450, 120)
+        await page.evaluate(f"() => {{ const s = {G}.squads.find(s => s.team === 0 && s.type === 'rifle'); {G}.squads.forEach(q => q.sel = q === s) }}")
+        await page.wait_for_timeout(1500)
+        await shot(page, 'touch-command')
+        await page.dispatch_event('#tControl', 'pointerdown')
+        await page.wait_for_timeout(2500)
+        await shot(page, 'touch-field')
+        await browser.close()
 
 
 asyncio.run(main())

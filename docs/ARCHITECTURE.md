@@ -12,17 +12,19 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/engine.js` | Renderer, scene, camera, sky, lights, math helpers, material cache |
 | `src/world.js` | Heightfield, scenery, ore fields, capture points, obstacles, nav grid + A*, ray queries |
 | `src/state.js` | The shared state object `G` and small selectors |
-| `src/models.js` | Low-poly mesh builders for infantry, vehicles, buildings and placement ghosts |
+| `src/models.js` | Merged vertex-coloured models for soldiers (and their first-person rigs), vehicles; buildings and placement ghosts ([ADR 0020](adr/0020-merged-vertex-colour-models.md)) |
 | `src/entities.js` | Spawning, damage, death, building placement rules, levels |
 | `src/sim.js` | The simulation tick: movement, harvesting, combat, projectiles, construction, production, capture, spotting |
 | `src/ai.js` | Enemy commander (also drives blue with `?auto=1`) |
-| `src/player.js` | Possession, direct control of soldiers and vehicles, the camera rig |
-| `src/input.js` | Keyboard and mouse, selection, orders, placement, HUD buttons |
+| `src/player.js` | Possession, direct control of soldiers and vehicles, first-person viewmodel and aiming down sights, recoil, aim assist, the camera rig |
+| `src/input.js` | Device-neutral actions (`clickAt`, `commandAt`, `boxSelect`, placement), keyboard and mouse, HUD buttons, device switching ([ADR 0019](adr/0019-input-abstraction.md)) |
+| `src/gamepad.js` | Controller: command cursor that also presses HUD buttons, twin-stick field controls |
+| `src/touch.js` | Touch gestures, action bar, virtual stick and field buttons |
 | `src/hud.js` | DOM HUD, overlay canvas, minimap, toasts |
-| `src/fx.js` | Tracers, projectile meshes, explosions, smoke, order pings, synthesised audio |
+| `src/fx.js` | Instanced tracers and sparks, muzzle lights, impacts, explosions, smoke, order pings, layered synthesised audio ([ADR 0021](adr/0021-weapon-feel.md)) |
 | `src/main.js` | Boot, initial bases, main loop, end of match |
 | `tools/gen-docs.mjs` | Regenerates stat tables in the docs from `config.js` ([ADR 0018](adr/0018-generated-stat-tables.md)) |
-| `tests/` | Playwright smoke test, AI-vs-AI soak test, screenshot capture ([ADR 0017](adr/0017-testing-strategy.md)) |
+| `tests/` | Playwright smoke test, touch and controller test, AI-vs-AI soak test, screenshot capture ([ADR 0017](adr/0017-testing-strategy.md)) |
 | `.github/workflows/docs.yml` | CI: checks the generated tables are current and the JavaScript parses |
 
 ## Module dependencies
@@ -151,6 +153,22 @@ Why a grid rather than a navmesh: [ADR 0006](adr/0006-grid-astar-navigation.md).
 - **Projectile weapons** (rockets, shells) fly visibly and deal damage on arrival. Splash damage hits enemy units within the splash radius with linear falloff.
 - Why AI and player shots work differently: [ADR 0016](adr/0016-asymmetric-combat.md). The same hit-chance formula feeds the DPS tables in [BALANCE.md](BALANCE.md).
 
+## Input
+
+```mermaid
+flowchart LR
+    KBM[Keyboard + mouse<br/>input.js] --> ACT
+    TOUCH[Touch<br/>touch.js] --> ACT
+    PAD[Controller<br/>gamepad.js] --> ACT
+    ACT[Actions: clickAt · commandAt · boxSelect · placement] --> SEL[Selection & orders]
+    KBM & TOUCH & PAD --> AN[G.input analog state<br/>G.yaw · G.pitch · G.firing · G.fireQueued]
+    AN --> PU[playerUpdate: possessed soldier or vehicle]
+    PAD -.->|cursor presses HUD buttons| HUD[HUD]
+    KBM & TOUCH & PAD -.->|last device used| DEV[body.dev-kbm / dev-touch / dev-pad]
+```
+
+The last device used sets a class on `<body>` that switches HUD hints, the touch overlays and the controller cursor. Browsers send emulated mouse events after a touch, so the mouse handlers ignore input for 900 ms after a touch.
+
 ## Where to change what
 
 | I want to… | Change | Then |
@@ -162,7 +180,9 @@ Why a grid rather than a navmesh: [ADR 0006](adr/0006-grid-astar-navigation.md).
 | Add a structure | `BUILDINGS` + `BUILD_MENU` in config, a branch in `makeBuilding` | Behaviour goes in `buildingTick` (`sim.js`); the AI uses it once it's in `AI.buildOrder` |
 | Add research | `RESEARCH` in config, its effect where the stat is read (for example `dmgMult` in `entities.js`) | The HUD lists it automatically |
 | Change the AI build order | `AI.buildOrder` (`'up:x'` means upgrade) | Soak test |
-| Add a HUD panel | Markup in `index.html`, styles in `css/style.css`, render in `hudSlow()` or `hudFast()` | Use `pointerdown` delegation for buttons ([ADR 0012](adr/0012-dom-hud.md)) |
+| Add a HUD panel | Markup in `index.html`, styles in `css/style.css`, render in `hudSlow()` or `hudFast()` | Use `pointerdown` delegation for buttons ([ADR 0012](adr/0012-dom-hud.md)); controller cursor and touch then work automatically |
+| Add a command | An action in `input.js` | Bind it for keys (`input.js`), the controller (`gamepad.js`) and touch (`touch.js`), and list it in CONTROLS.md |
+| Change a soldier's look or weapon | `WEAPON` / `bodyGeo` in `models.js` (muzzle points are used by the sim) | Check first person (the viewmodel uses the same rig; `HIP` and `ADS` offsets are in `player.js`) |
 | Record a decision | Copy `docs/adr/0000-template.md` | Add it to the ADR index and its diagram |
 
 ## Rendering budget
@@ -171,10 +191,12 @@ Why a grid rather than a navmesh: [ADR 0006](adr/0006-grid-astar-navigation.md).
 |---|---|---|
 | Terrain | 1 | 110 × 110 segments, vertex colours, flat shading |
 | Trees, rocks, ore crystals | about 10 | `InstancedMesh` (3 tree parts, rocks, 6 ore fields) |
-| Each infantry soldier | about 7 visible | Not instanced, so this is the main cost at scale ([known issue #2](ROADMAP.md#known-issues-and-tech-debt)) |
-| Each vehicle | 8–14 | |
+| Each infantry soldier | 6 visible | 2 thighs, 2 shins, body, aiming rig; each merged from many vertex-coloured parts. Not instanced yet ([known issue #2](ROADMAP.md#known-issues-and-tech-debt)) |
+| Each vehicle | 3–8 | Hull, turret and barrel are merged; wheels stay separate so they can spin |
 | Each structure | 8–15 | Plus a scaffold outline while building |
-| Tracers | 1 | One `LineSegments` buffer, up to 400 tracers |
+| Tracers | 1 | One `InstancedMesh` of glowing streaks, up to 320 in flight |
+| Sparks | 1 | One `InstancedMesh`, up to 240 |
+| Muzzle lights | 0 extra | A fixed pool of 3 point lights (the light count never changes, so no shader recompiles) |
 | Explosions and smoke | pooled | Spheres reused from a pool |
 | Shadows | about 2× the casters | One 2048² shadow map following the camera. Its coverage widens with zoom (50–150 m). |
 
@@ -188,6 +210,7 @@ flowchart LR
     SRC[src/*.js] -->|node --check| CI
     H[tests/harness.py] --> SMOKE[tests/smoke.py]
     H --> SOAK[tests/ai_vs_ai.py]
+    H --> INPUT[tests/input_test.py]
     H --> SHOTS[tests/screenshots.py]
     SHOTS --> IMG[docs/img/*.jpg]
 ```

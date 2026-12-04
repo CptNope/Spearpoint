@@ -6,7 +6,9 @@ export const G = {
   mode: 'cmd', lastDirect: 'tp',          // 'cmd' | 'tp' | 'fp'
   P: null,                                  // possessed unit
   yaw: 0, pitch: 0, tpDist: 4.2,
-  firing: false, aiming: false, locked: false, kick: 0, hurt: 0, switchT: 0, hitT: 0, hitKill: false,
+  firing: false, fireQueued: false, aiming: false, ads: 0,
+  input: { moveX: 0, moveY: 0, sprint: false, device: 'kbm' },   // analog state written by touch and gamepad
+  locked: false, kick: 0, hurt: 0, switchT: 0, hitT: 0, hitKill: false,
   cmd: { x: 0, z: -60, yaw: 0, dist: 170 },
   units: [], squads: [], buildings: [], projectiles: [],
   selB: null,                               // selected building

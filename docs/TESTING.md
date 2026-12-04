@@ -25,7 +25,7 @@ python3 -m playwright install chromium      # or point SPEARPOINT_CHROME at an i
 | Variable | Purpose |
 |---|---|
 | `SPEARPOINT_CHROME` | Path to a Chrome or Chromium binary (default: Playwright's bundled Chromium) |
-| `SPEARPOINT_THREE` | Path to a local `three.module.js` 0.160.0, for offline runs (default: fetch from jsDelivr) |
+| `SPEARPOINT_THREE` | Path to a local `three.module.js` 0.160.0, for offline runs (default: fetch from jsDelivr). If jsDelivr isn't reachable and this isn't set, the page fails to load with `THREE.WebGLRenderer is not a constructor`. |
 
 The harness serves the repo from disk through Playwright's request routing at `http://spearpoint.test/`, so **no web server is needed**. Web fonts are blocked in tests, and their load errors are ignored.
 
@@ -34,8 +34,9 @@ The harness serves the repo from disk through Playwright's request routing at `h
 | Command | What it does | Time | Passes when |
 |---|---|---|---|
 | `python3 tests/smoke.py` | Places a factory, waits for construction, upgrades it, builds a tank, takes control of it, drives and fires, switches to first person and back, takes control of a soldier, turns in place (the formation should swing behind), sells with two clicks, checks a harvester delivery | about 3–5 min | All 15 checks pass with no console errors |
-| `python3 tests/ai_vs_ai.py [seconds]` | Two AIs play at 16× speed. Logs economy, structures and armies once per game minute | about 5–12 min | The match ends within 60 minutes of game time with no console errors. Over 25 minutes prints a pacing warning, which is expected until the v0.3 AI siege work lands. |
-| `python3 tests/screenshots.py` | Recaptures the 7 images in `docs/img/` from a mid-game match | about 5 min | Images written |
+| `python3 tests/input_test.py` | Touch (900×420 phone with emulated touches: tap, long-press, pinch, drag, double-tap, virtual stick, look, field buttons, placement) and controller (fake gamepad: cursor, select, order, take control, move, look, fire, view, back, build) | about 3–5 min | All 29 checks pass with no console errors |
+| `python3 tests/ai_vs_ai.py [seconds]` | Two AIs play at 16× speed. Logs economy, structures and armies once per game minute | about 5–12 min | The match ends within 60 minutes of game time with no console errors. Over 25 minutes prints a pacing warning, which is expected until the v0.4 AI siege work lands. |
+| `python3 tests/screenshots.py` | Recaptures the 10 images in `docs/img/` from a mid-game match, plus the phone-sized touch layout | about 6–9 min | Images written |
 | `node tools/gen-docs.mjs --check` | Verifies the stat tables match `config.js` | < 1 s | Exit code 0 |
 
 Run the Python tests from anywhere: they find the repo root themselves.
@@ -76,6 +77,8 @@ Play one real match against the AI on real hardware, with the developer tools co
 - [ ] Minimap: click to look, right-click to move
 - [ ] Survive the first AI wave (around 3:20–5:00)
 - [ ] Destroy the enemy HQ, barracks and factory and the Victory screen appears
+- [ ] Play a few minutes with a controller: cursor, build menu, take control, fire
+- [ ] Play a few minutes on a phone in landscape: tap, pinch, double-tap, virtual stick, Full screen (known issue #22)
 - [ ] Note the frame rate with both armies large (the targets are in the [roadmap](ROADMAP.md#targets))
 - [ ] Note the match length (player vs AI hasn't been measured yet; known issue #18)
 

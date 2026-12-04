@@ -29,18 +29,20 @@ You are working on **Spearpoint**, a base-building real-time strategy game in th
 - **Tuning lives in `src/config.js`.** Logic reads the tables. After changing a number, run `node tools/gen-docs.mjs`; never hand-edit tables between `gen` markers.
 - **Never call across modules at import time.** Circular imports are safe only because everything runs from `main.js` after loading (ADR 0003).
 - **Every controllable unit is in a squad.** Vehicles are squads of one (ADR 0004).
+- **New commands go through the device-neutral actions in `input.js`** and get bindings for keyboard and mouse, controller and touch (ADR 0019).
+- **Models are merged vertex-coloured parts** (ADR 0020); the first-person viewmodel is the soldier's own rig.
 - No per-frame allocations in hot loops. Reuse vectors, and use instancing for scenery.
 - New mechanics ship with a HUD hint, a README controls row (if they add input), a CHANGELOG entry, and Mermaid or table updates in the docs.
 - New architectural choices get an ADR in `docs/adr/` and a line in the ADR index.
 
 ## Definition of done
 
-1. `python3 tests/smoke.py` passes (all 15 checks, no console errors).
-2. Gameplay or balance changes: `python3 tests/ai_vs_ai.py` passes. Record match length, research and tank timing in the BALANCE.md log. The 10–25 minute pacing target is still open (v0.3).
+1. `python3 tests/smoke.py` passes (all 15 checks) and `python3 tests/input_test.py` passes (all 29 touch and controller checks), with no console errors.
+2. Gameplay or balance changes: `python3 tests/ai_vs_ai.py` passes. Record match length, research and tank timing in the BALANCE.md log. The 10–25 minute pacing target is still open (v0.4).
 3. `node tools/gen-docs.mjs --check` passes.
 4. CHANGELOG `[Unreleased]` updated; CONTROLS/README for new input; roadmap statuses and known issues updated; an ADR for any new architectural choice.
 
 ## Next work
 
-1. **v0.3, first: AI siege behaviour.** Two identical AIs stall at 36–45 minutes because waves stream into towers. Build grouped waves at a forward rally, retreat below 30% strength, and tank-led assaults on tower lines. The target is three soak runs between 10 and 25 minutes. The diagnosis is in `docs/BALANCE.md`.
-2. **Then the rest of v0.3:** suppression, cover, Shift-queued waypoints, control groups, stances, repair, AI flanking and scouting.
+1. **v0.4, first: AI siege behaviour.** Two identical AIs stall at 36–45 minutes because waves stream into towers. Build grouped waves at a forward rally, retreat below 30% strength, and tank-led assaults on tower lines. The target is three soak runs between 10 and 25 minutes. The diagnosis is in `docs/BALANCE.md`.
+2. **Then the rest of v0.4:** suppression, cover, Shift-queued waypoints, control groups, stances, repair, AI flanking and scouting.

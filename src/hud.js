@@ -34,6 +34,9 @@ const HELP = {
   cmd: '<kbd>Left-click</kbd> select · drag box · <kbd>Right-click</kbd> move, attack, harvest or set rally · <kbd>Ctrl</kbd>+right attack-move · <kbd>Double-click</kbd>/<kbd>F</kbd> take control · <kbd>WASD</kbd> pan · <kbd>Q</kbd><kbd>E</kbd> rotate',
   direct: '<kbd>WASD</kbd> move or drive · <kbd>Click</kbd> fire · <kbd>Right</kbd> aim · <kbd>R</kbd> reload · <kbd>V</kbd> view · <kbd>T</kbd> send squad · <kbd>G</kbd> follow/hold · <kbd>Q</kbd><kbd>E</kbd> switch soldier · <kbd>Tab</kbd> command',
   place: '<kbd>Left-click</kbd> place · <kbd>Shift</kbd>+click place another · <kbd>Right-click</kbd> or <kbd>Esc</kbd> cancel',
+  'cmd-pad': '<kbd>LS</kbd> cursor · <kbd>RS</kbd> pan · <kbd>D-pad</kbd> zoom/rotate · <kbd>A</kbd> select (hold to box) · <kbd>X</kbd> order · <kbd>RT</kbd>+<kbd>X</kbd> attack-move · <kbd>Y</kbd> take control · <kbd>LB</kbd><kbd>RB</kbd> groups · <kbd>B</kbd> clear',
+  'direct-pad': '<kbd>LS</kbd> move (click to sprint) · <kbd>RS</kbd> look · <kbd>RT</kbd> fire · <kbd>LT</kbd> aim · <kbd>X</kbd> reload · <kbd>Y</kbd> view · <kbd>LB</kbd><kbd>RB</kbd> switch soldier · <kbd>Up</kbd> send squad · <kbd>Down</kbd> follow/hold · <kbd>B</kbd> command',
+  'place-pad': '<kbd>A</kbd> place · <kbd>B</kbd> cancel',
 };
 export function hudSlow() {
   const pl = G.players[0];
@@ -64,8 +67,9 @@ export function hudSlow() {
   $('#foe').textContent = foe ? foe + ' enemy structures spotted' : 'Enemy base not yet scouted';
   const mins = Math.floor(G.time / 60), secs = String(Math.floor(G.time % 60)).padStart(2, '0');
   $('#clock').textContent = mins + ':' + secs;
-  const hk = G.placing ? 'place' : G.mode === 'cmd' ? 'cmd' : 'direct';
-  if (hk !== lastHelp) { $('#help').innerHTML = HELP[hk]; lastHelp = hk; }
+  document.body.classList.toggle('placing', !!G.placing);
+  const hk = (G.placing ? 'place' : G.mode === 'cmd' ? 'cmd' : 'direct') + (G.input.device === 'pad' ? '-pad' : '');
+  if (hk !== lastHelp) { $('#help').innerHTML = HELP[hk] || HELP[hk.replace('-pad', '')]; lastHelp = hk; }
   $('#modeTxt').textContent = G.paused ? 'Paused · press P' : G.mode === 'cmd' ? 'Command view' : (G.mode === 'fp' ? 'First person · ' : 'Third person · ') + (G.P ? G.P.name : '');
 }
 function btn(attrs, title, sub, dis, extra = '') { return `<button class="ab" ${attrs} ${dis ? 'aria-disabled="true" title="' + esc(dis) + '"' : ''}><span class="nm">${title}</span><span class="cost">${sub}</span>${extra}</button>`; }
@@ -87,7 +91,7 @@ function cardHTML() {
     if (b.type !== 'hq') acts.push(`<button class="ab sell${armed ? ' armed' : ''}" data-sell="1"><span class="nm">${armed ? 'Click again to sell' : 'Sell'}</span><span class="cost">+${fmt(b.invested * ECON.sellRefund * b.hp / b.maxhp)}</span></button>`);
     h += `<div class="acts">${acts.join('')}</div>`;
     if (b.queue.length) h += `<div class="queue">${b.queue.map((q, i) => `<button class="qi" data-cancel="${i}" title="Cancel and refund"><span>${esc(qName(q))}</span><i><b style="width:${Math.floor(q.t / q.time * 20) * 5}%"></b></i>${q.blocked ? '<em>Population cap</em>' : ''}</button>`).join('')}</div>`;
-    if (B.trains || B.builds) h += '<p class="tip">Right-click the ground to set where new units gather.</p>';
+    if (B.trains || B.builds) h += '<p class="tip">' + ({ touch: 'Tap', pad: 'Press X on' }[G.input.device] || 'Right-click') + ' the ground to set where new units gather.</p>';
     return h;
   }
   const sel = selectedSquads();
@@ -97,7 +101,7 @@ function cardHTML() {
     h += `<div class="units">${al.map(u => `<button class="un" data-u="${u.id}"><span class="nm">${esc(u.kind === 'inf' ? u.I.name : u.V.name)}${u === s.leader && al.length > 1 ? '<em>Lead</em>' : ''}</span><span class="hp"><b style="width:${Math.round(u.hp / u.maxhp * 100)}%"></b></span></button>`).join('')}</div>`;
     const u0 = al[0];
     if (u0 && u0.type === 'harvester') h += `<p class="tip">Carrying ${Math.round(u0.carry)} / ${ECON.harvesterLoad} ore. Right-click an ore field to send it there.</p>`;
-    else h += '<p class="tip">Click a soldier to take control · Right-click to move or attack · <kbd>H</kbd> halt</p>';
+    else h += '<p class="tip">' + ({ touch: 'Tap a soldier twice to take control · Tap the ground to move · Long-press to attack-move', pad: '<kbd>Y</kbd> take control · <kbd>X</kbd> move or attack · <kbd>LT</kbd> halt' }[G.input.device] || 'Click a soldier to take control · Right-click to move or attack · <kbd>H</kbd> halt') + '</p>';
     return h;
   }
   if (sel.length > 1) return `<div class="ch"><h3>${sel.length} groups selected</h3></div><p class="tip">${sel.map(s => esc(s.call)).join(' · ')}</p><p class="tip">Right-click to move, Ctrl+right-click to attack-move.</p>`;

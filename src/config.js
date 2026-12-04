@@ -36,10 +36,10 @@ export const ECON = {
 export const WEAPONS = {
   rifle:    { range: 44, dmg: 14,  rof: 0.32, acc: 0.50, spread: 0.020, mag: 30, reload: 1.9, vs: { inf: 1, veh: 0.12, bld: 0.08 } },
   gunner:   { range: 40, dmg: 8,   rof: 0.10, acc: 0.30, spread: 0.045, mag: 90, reload: 3.4, vs: { inf: 1, veh: 0.15, bld: 0.1 } },
-  marksman: { range: 72, dmg: 48,  rof: 1.35, acc: 0.72, spread: 0.003, mag: 8,  reload: 2.6, vs: { inf: 1, veh: 0.08, bld: 0.05 }, zoom: 20 },
-  rocket:   { range: 52, dmg: 110, rof: 5.0,  acc: 0.62, spread: 0.010, mag: 1,  reload: 0,   vs: { inf: 0.45, veh: 1.6, bld: 0.6 }, proj: 'rocket', speed: 42, splash: 2.5, pref: { inf: 1.6, veh: 0.5, bld: 0.8 } },
+  marksman: { range: 72, dmg: 48,  rof: 1.35, acc: 0.72, spread: 0.003, mag: 8,  reload: 2.6, vs: { inf: 1, veh: 0.08, bld: 0.05 }, zoom: 20, semi: true },
+  rocket:   { range: 52, dmg: 110, rof: 5.0,  acc: 0.62, spread: 0.010, mag: 1,  reload: 0,   vs: { inf: 0.45, veh: 1.6, bld: 0.6 }, proj: 'rocket', speed: 42, splash: 2.5, pref: { inf: 1.6, veh: 0.5, bld: 0.8 }, semi: true },
   mg:       { range: 44, dmg: 14,  rof: 0.11, acc: 0.42, spread: 0.035, mag: 120, reload: 3, vs: { inf: 0.7, veh: 0.45, bld: 0.15 } },
-  cannon:   { range: 58, dmg: 230, rof: 3.0,  acc: 0.66, spread: 0.006, mag: 1,  reload: 0,   vs: { inf: 0.7, veh: 1, bld: 1 }, proj: 'shell', speed: 90, splash: 3.2, pref: { inf: 1.3, veh: 0.6, bld: 0.8 }, zoom: 30 },
+  cannon:   { range: 58, dmg: 230, rof: 3.0,  acc: 0.66, spread: 0.006, mag: 1,  reload: 0,   vs: { inf: 0.7, veh: 1, bld: 1 }, proj: 'shell', speed: 90, splash: 3.2, pref: { inf: 1.3, veh: 0.6, bld: 0.8 }, zoom: 30, semi: true },
   towerMg:  { range: 50, dmg: 12,  rof: 0.14, acc: 0.55, spread: 0, mag: 999, reload: 0, vs: { inf: 1, veh: 0.25, bld: 0.1 } },
   towerGun: { range: 62, dmg: 150, rof: 3.2,  acc: 0.62, spread: 0, mag: 999, reload: 0, vs: { inf: 0.6, veh: 1.1, bld: 0.9 }, proj: 'shell', speed: 90, splash: 3, pref: { inf: 1.4, veh: 0.5, bld: 1 } },
 };

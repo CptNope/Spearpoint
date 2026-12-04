@@ -5,19 +5,27 @@ import { BUILDINGS, ECON } from './config.js';
 import { rayGround, raySph, groundY, oreAt, EDGE } from './world.js';
 import { canPlace, placeBuilding, destroyBuilding } from './entities.js';
 import { enqueue, cancelQueue, clearGoal } from './sim.js';
-import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, setCancelPlacing } from './player.js';
+import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, setCancelPlacing, startReload } from './player.js';
 import { toast, project, m2w } from './hud.js';
 import { doPing } from './fx.js';
 import { makeGhost } from './models.js';
 
 const $ = s => document.querySelector(s);
 export const K = {};
+// which device the player last used: kbm | touch | pad. Drives the HUD hints and on-screen controls.
+export function setDevice(d) {
+  if (G.input.device === d) return;
+  G.input.device = d; document.body.classList.remove('dev-kbm', 'dev-touch', 'dev-pad'); document.body.classList.add('dev-' + d);
+  if (d !== 'kbm') { G.input.moveX = G.input.moveY = 0; }
+}
+// browsers send emulated mouse events after a touch; ignore them
+export const recentTouch = () => performance.now() - (G.lastTouch || 0) < 900;
 const cv = renderer.domElement, TV = V();
 let drag = null, pan = null, lastClick = { t: 0, u: null }, numTap = { k: '', t: 0 }, mouse = { x: 0, y: 0 };
 
 function mouseRay(mx, my) { return TV.set(mx / innerWidth * 2 - 1, -(my / innerHeight) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize().clone(); }
-function groundAt(mx, my) { const d = mouseRay(mx, my), o = camera.position, t = rayGround(o, d, 900); return t > 0 ? { x: o.x + d.x * t, z: o.z + d.z * t } : null; }
-function pickAt(mx, my) {
+export function groundAt(mx, my) { const d = mouseRay(mx, my), o = camera.position, t = rayGround(o, d, 900); return t > 0 ? { x: o.x + d.x * t, z: o.z + d.z * t } : null; }
+export function pickAt(mx, my) {
   const d = mouseRay(mx, my), o = camera.position, grow = G.cmd.dist * 0.007;
   let bt = 1e9, best = null;
   for (const u of G.units) {
@@ -34,10 +42,10 @@ function pickAt(mx, my) {
 }
 
 /* ---------- selection & orders ---------- */
-function clearSel() { G.squads.forEach(s => (s.sel = false)); G.selB = null; }
-function selectSquad(sq, add) { if (!add) clearSel(); G.selB = null; sq.sel = add ? !sq.sel : true; }
-function selectBuilding(b) { clearSel(); G.selB = b; }
-function centerOn(list) { const L = list.map(s => s.leader).filter(Boolean); if (!L.length) return; G.cmd.x = L.reduce((a, u) => a + u.p.x, 0) / L.length; G.cmd.z = L.reduce((a, u) => a + u.p.z, 0) / L.length; }
+export function clearSel() { G.squads.forEach(s => (s.sel = false)); G.selB = null; }
+export function selectSquad(sq, add) { if (!add) clearSel(); G.selB = null; sq.sel = add ? !sq.sel : true; }
+export function selectBuilding(b) { clearSel(); G.selB = b; }
+export function centerOn(list) { const L = list.map(s => s.leader).filter(Boolean); if (!L.length) return; G.cmd.x = L.reduce((a, u) => a + u.p.x, 0) / L.length; G.cmd.z = L.reduce((a, u) => a + u.p.z, 0) / L.length; }
 function orderAt(x, z, target, amove) {
   const sel = selectedSquads(); if (!sel.length) return false;
   const ore = oreAt(x, z, 2);
@@ -72,7 +80,7 @@ export function startPlacing(type) {
 }
 export function cancelPlacing() { if (!G.placing) return; scene.remove(G.placing.ghost.g); G.placing = null; }
 setCancelPlacing(cancelPlacing);
-function updatePlacing(mx, my) {
+export function updatePlacing(mx, my) {
   const pl = G.placing; if (!pl) return;
   const p = groundAt(mx, my); if (!p) return;
   const x = Math.round(p.x), z = Math.round(p.z);
@@ -81,15 +89,15 @@ function updatePlacing(mx, my) {
   pl.ghost.g.position.set(x, groundY(x, z), z); pl.ghost.g.rotation.y = 0;
   pl.ghost.mat.color.setHex(pl.ok ? 0x8dffb0 : 0xff5a3c);
 }
-function confirmPlacing(shift) {
+export function confirmPlacing(shift, x = mouse.x, y = mouse.y, moveGhost = true) {
   const pl = G.placing; if (!pl) return;
-  updatePlacing(mouse.x, mouse.y);
+  if (moveGhost) updatePlacing(x, y);
   if (!pl.ok) { toast(pl.reason || 'Can’t build there'); return; }
   const B = BUILDINGS[pl.type];
   G.players[0].credits -= B.cost; G.stats.built++;
   const b = placeBuilding(0, pl.type, pl.x, pl.z);
   doPing(pl.x, pl.z, 0xffcf5a);
-  if (shift && G.players[0].credits >= B.cost) updatePlacing(mouse.x, mouse.y); else { cancelPlacing(); G.selB = b; }
+  if (shift && G.players[0].credits >= B.cost) updatePlacing(x, y); else { cancelPlacing(); G.selB = b; }
 }
 
 /* ---------- pointer lock ---------- */
@@ -101,6 +109,7 @@ export function bindInput(callbacks) {
   addEventListener('blur', () => { for (const k in K) K[k] = false; G.firing = G.aiming = false; });
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
+    if (G.started) setDevice('kbm');
     if (['tab', ' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     K[k] = true; K.ctrl = e.ctrlKey || e.metaKey;
     if (e.repeat || !G.started || G.over) return;
@@ -117,7 +126,7 @@ export function bindInput(callbacks) {
     } else {
       if (k === 'tab' || k === 'escape') { if (k === 'tab') toCommand(); }
       else if (k === 'v') { G.mode = G.mode === 'fp' ? 'tp' : 'fp'; callbacks.startTrans(); }
-      else if (k === 'r' && G.P && G.P.alive && G.P.W && G.P.mag < G.P.W.mag && G.P.rl <= 0 && G.P.W.reload) G.P.rl = G.P.W.reload;
+      else if (k === 'r' && G.P && G.P.alive) startReload(G.P);
       else if (k === 'g') toggleFollow(); else if (k === 't') sendSquad();
       else if (k === 'q') cycleUnit(-1); else if (k === 'e') cycleUnit(1);
       else if (k >= '1' && k <= '9') { const s = mineSquads(0)[+k - 1]; if (s && s.leader) possess(s.leader); }
@@ -126,19 +135,22 @@ export function bindInput(callbacks) {
   addEventListener('keyup', e => { K[e.key.toLowerCase()] = false; if (e.key === 'Shift') K.shift = false; K.ctrl = e.ctrlKey || e.metaKey; });
 
   cv.addEventListener('mousedown', e => {
-    if (!G.started || G.over || G.paused) return;
+    if (!G.started || G.over || G.paused || recentTouch()) return;
+    setDevice('kbm');
     if (G.mode === 'cmd') {
       if (G.placing) { if (e.button === 0) confirmPlacing(e.shiftKey); else if (e.button === 2) cancelPlacing(); return; }
       if (e.button === 0) drag = { x: e.clientX, y: e.clientY, on: false };
       else if (e.button === 2) rightClick(e);
       else if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; }
-    } else { if (!G.locked) tryLock(); if (e.button === 0) G.firing = true; if (e.button === 2) G.aiming = true; }
+    } else { if (!G.locked) tryLock(); if (e.button === 0) { G.firing = true; G.fireQueued = true; } if (e.button === 2) G.aiming = true; }
   });
   addEventListener('mouseup', e => {
+    if (recentTouch()) return;
     if (e.button === 0) { G.firing = false; if (drag) { finishDrag(e); drag = null; $('#box').style.display = 'none'; } }
     if (e.button === 2) G.aiming = false; if (e.button === 1) pan = null;
   });
   addEventListener('mousemove', e => {
+    if (recentTouch()) return;
     mouse.x = e.clientX; mouse.y = e.clientY;
     if (G.mode !== 'cmd' && G.started && !G.paused) { if (G.locked || e.buttons) { const s = 0.0024 * (G.aiming ? 0.5 : 1); G.yaw -= e.movementX * s; G.pitch = clamp(G.pitch - e.movementY * s, G.mode === 'fp' ? -1.2 : -0.85, 1.1); } return; }
     if (G.placing) { updatePlacing(e.clientX, e.clientY); return; }
@@ -174,22 +186,29 @@ export function bindInput(callbacks) {
   });
 }
 
-function rightClick(e) {
-  const hit = pickAt(e.clientX, e.clientY), g = groundAt(e.clientX, e.clientY);
+function rightClick(e) { commandAt(e.clientX, e.clientY, e.ctrlKey || e.metaKey); }
+// the context action at a screen point: rally point, attack, harvest, move or attack-move
+export function commandAt(x, y, amove) {
+  const hit = pickAt(x, y), g = groundAt(x, y);
   if (G.selB && G.selB.team === 0 && (G.selB.B.trains || G.selB.B.builds) && g) { G.selB.rally = { x: g.x, z: g.z }; doPing(g.x, g.z, 0xffcf5a); return; }
   if (hit && hit.team === 1) { orderAt(0, 0, hit); return; }
-  if (g) orderAt(g.x, g.z, null, e.ctrlKey || e.metaKey);
+  if (g) orderAt(g.x, g.z, null, amove);
 }
 function finishDrag(e) {
-  if (!drag.on) {
-    const u = pickAt(e.clientX, e.clientY), now = performance.now();
-    if (u && u.isBuilding) { selectBuilding(u); return; }
-    if (u && u.team === 0) { if (lastClick.u === u && now - lastClick.t < 380) { possess(u); lastClick = { t: 0, u: null }; return; } selectSquad(u.sq, e.shiftKey); lastClick = { t: now, u }; }
-    else if (!e.shiftKey) clearSel();
-    return;
-  }
-  const x0 = Math.min(drag.x, e.clientX), x1 = Math.max(drag.x, e.clientX), y0 = Math.min(drag.y, e.clientY), y1 = Math.max(drag.y, e.clientY);
-  if (!e.shiftKey) clearSel();
+  if (!drag.on) { clickAt(e.clientX, e.clientY, e.shiftKey); return; }
+  boxSelect(drag.x, drag.y, e.clientX, e.clientY, e.shiftKey);
+}
+// select what's at a screen point; a second click on the same squad within 380 ms takes control (fingers needn't be exact)
+export function clickAt(x, y, add) {
+  const u = pickAt(x, y), now = performance.now();
+  if (u && u.isBuilding) { selectBuilding(u); return 'building'; }
+  if (u && u.team === 0) { if (lastClick.u && lastClick.u.sq === u.sq && now - lastClick.t < 380) { possess(u); lastClick = { t: 0, u: null }; return 'possess'; } selectSquad(u.sq, add); lastClick = { t: now, u }; return 'unit'; }
+  if (!add) clearSel();
+  return 'none';
+}
+export function boxSelect(ax, ay, bx, by, add) {
+  const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by);
+  if (!add) clearSel();
   const inBox = u => { if (!u.alive) return false; const p = project(u.p.x, u.p.y + 1, u.p.z); return p && p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1; };
   const hits = mineSquads(0).filter(s => s.units.some(inBox));
   const combat = hits.filter(s => s.units[0].type !== 'harvester');

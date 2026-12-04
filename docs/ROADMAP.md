@@ -4,11 +4,11 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 ## Now / next / later
 
-| Now (v0.2.x) | Next (v0.3 Tactics) | Later (v0.4–v1.0) |
+| Shipped (v0.3) | Next (v0.4 Tactics) | Later (v0.5–v1.0) |
 |---|---|---|
-| ✅ Docs overhaul, generated stat tables, tests in the repo | 🟡 **AI siege: grouped waves, retreat, tank-led assaults** (fixes pacing) | ⚪ APC, artillery, power grid, walls |
-| ✅ Balance pass: AT team vs tank, scout car, AI research, economy | 🟡 Suppression and cover | ⚪ Settings, audio layers, instanced infantry |
-| ✅ Small fixes: formation facing, arm model, sell confirmation | 🟡 Waypoint queues, control groups, stances, repair | ⚪ Maps, skirmish setup, difficulty, saves, touch |
+| ✅ New soldier and vehicle models, animation | 🟡 **AI siege: grouped waves, retreat, tank-led assaults** (fixes pacing) | ⚪ APC, artillery, power grid, walls |
+| ✅ Shooting feel: viewmodels, aiming down sights, tracers, impacts, sound | 🟡 Suppression and cover | ⚪ Settings, audio layers, instanced infantry |
+| ✅ Controller and touch controls | 🟡 Waypoint queues, control groups, stances, repair | ⚪ Maps, skirmish setup, difficulty, saves |
 
 ```mermaid
 timeline
@@ -16,27 +16,28 @@ timeline
     v0.1 Squad prototype : Command view and possession : Squads follow whoever leads : Capture points and tickets
     v0.2 Base-building RTS : Harvesters and ore : Six structures with three levels : Research : Tanks, scouts, AT teams : Enemy commander AI
     v0.2.x Hardening : Generated docs and tests : Balance pass and AI research : Sustainable economy : Small fixes
-    v0.3 Tactics : AI siege behaviour : Suppression and cover : Waypoints and control groups : Stances and repair
-    v0.4 Combined arms : APC transport : Artillery and spotting : Power grid : Walls and gates
-    v0.5 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep
-    v0.6 Content : Two more maps : Skirmish setup : AI personalities and difficulty
-    v1.0 Release : Saves : Touch command view : Tutorial mission
+    v0.3 Look, feel and input : New soldier and vehicle models : Viewmodels, aiming down sights, recoil : Tracers, impacts, layered sound : Controller and touch
+    v0.4 Tactics : AI siege behaviour : Suppression and cover : Waypoints and control groups : Stances and repair
+    v0.5 Combined arms : APC transport : Artillery and spotting : Power grid : Walls and gates
+    v0.6 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep
+    v0.7 Content : Two more maps : Skirmish setup : AI personalities and difficulty
+    v1.0 Release : Saves : Tutorial mission : Encyclopedia
 ```
 
 ## Dependencies between milestones
 
 ```mermaid
 flowchart LR
-    BAL[v0.2.x balance pass] --> SUP[v0.3 suppression and cover]
-    SUP --> STANCE[v0.3 stances]
-    WP[v0.3 waypoints and control groups] --> APC[v0.4 APC]
-    FOG[Grid fog of war] --> ART[v0.4 artillery]
-    PWR[v0.4 power grid] --> WALL[v0.4 walls and gates]
-    INST[v0.5 instanced infantry] --> MAPS[v0.6 bigger maps]
-    FIXED[v0.5 fixed timestep] --> SAVE[v1.0 saves and replays]
+    BAL[v0.2.x balance pass] --> SUP[v0.4 suppression and cover]
+    SUP --> STANCE[v0.4 stances]
+    WP[v0.4 waypoints and control groups] --> APC[v0.5 APC]
+    FOG[Grid fog of war] --> ART[v0.5 artillery]
+    PWR[v0.5 power grid] --> WALL[v0.5 walls and gates]
+    INST[v0.6 instanced infantry] --> MAPS[v0.7 bigger maps]
+    FIXED[v0.6 fixed timestep] --> SAVE[v1.0 saves and replays]
     FIXED --> MP[💭 co-op multiplayer]
-    SET[v0.5 settings] --> TOUCH[v1.0 touch]
-    MAPS --> SKIRM[v0.6 skirmish setup]
+    SET[v0.6 settings] --> REBIND[v0.6 control rebinding]
+    MAPS --> SKIRM[v0.7 skirmish setup]
 ```
 
 ---
@@ -55,13 +56,26 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Balance: AT team vs tank** ([BALANCE.md](BALANCE.md#resolved-in-022)) | S | ✅ 0.2.2 | Tank DPS per credit against structures is at least the AT team's: **64 vs 60 per 1,000 credits ✅** |
 | **Balance: scout car harassment** | S | ✅ 0.2.2 | A scout kills a harvester in under 60 s: **51 s ✅** |
 | **AI research** | S | ✅ 0.2.2 | Both AIs research at least 2 items by 12:00: **all 4 by about 12:00 in 3 of 3 runs ✅** |
-| **Match pacing** | S | ❌ moved to v0.3 | Three soak runs end between 10 and 25 minutes: **36:15, 37:33, 41:06, and no finish by 45:21 ❌**. Number tuning didn't fix it; it needs AI siege behaviour ([diagnosis](BALANCE.md#still-open-ai-vs-ai-matches-run-long)). |
+| **Match pacing** | S | ❌ moved to v0.4 | Three soak runs end between 10 and 25 minutes: **36:15, 37:33, 41:06, and no finish by 45:21 ❌**. Number tuning didn't fix it; it needs AI siege behaviour ([diagnosis](BALANCE.md#still-open-ai-vs-ai-matches-run-long)). |
 | Economy: the map ran dry around minute 12–15 (found in soak logs) | S | ✅ 0.2.2 | Mined credits keep rising after minute 15: **✅ (fields 14k, regrowth 5/s)** |
 | Fix: followers block the first-person view when turning in place | S | ✅ 0.2.2 | The formation faces your aim after you turn more than about 70°: **smoke test ✅** |
 | Fix: oversized first-person arm model | S | ✅ 0.2.2 | Under 10% of the screen: **weapon and arm 1.8% ✅** |
 | Confirmation before selling a structure | S | ✅ 0.2.2 | Two clicks to sell: **smoke test ✅** |
 
-## v0.3 — Tactics 🟡
+## v0.3 — Look, feel and input ✅
+
+| Item | Size | Status | Acceptance criteria |
+|---|:-:|---|---|
+| Soldier models: knees, arms holding the weapon, a weapon per role, helmet, vest, pack | M | ✅ | Readable from the command view; 6 visible draw calls per soldier (was 7) with far more detail ([ADR 0020](adr/0020-merged-vertex-colour-models.md)) |
+| Soldier animation: walk with knees, low-ready vs raised weapon, aim pitch, recoil, flinch | S | ✅ | Soldiers raise weapons and track targets up and down |
+| Vehicle model refresh (tank, scout car, harvester) | S | ✅ | Hull, turret and barrel are one draw call each |
+| Shooting feel: first-person viewmodels per role, aiming down sights, sway, bob, reload dip, marksman scope | M | ✅ | Weapon and arm under 10% of the screen at the hip; sights line up when aiming |
+| Semi-automatic marksman rifle, rocket and cannon; empty click; reload sound | S | ✅ | One shot per press for semi-automatic weapons |
+| Instanced glowing tracers, muzzle lights, impact sparks and puffs, layered synthesised gunfire | M | ✅ | One draw call for all tracers; one for all sparks |
+| Controller: twin-stick field controls, command cursor that also presses HUD buttons, light aim assist | M | ✅ | `tests/input_test.py` controller checks pass ([ADR 0019](adr/0019-input-abstraction.md)) |
+| Touch: tap, drag, pinch, twist, double-tap, long-press, virtual stick, field buttons, phone layout | M | ✅ | `tests/input_test.py` touch checks pass at 900×420 |
+
+## v0.4 — Tactics 🟡
 
 | Feature | Size | Why | Acceptance criteria |
 |---|:-:|---|---|
@@ -75,7 +89,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | AI flanking | M | Waves are predictable. | Waves split into two prongs about 40% of the time (retreat is covered by AI siege behaviour above). |
 | AI scouting | S | The AI currently "knows" where your base is. | The AI sends a scout first and only targets structures it has spotted. |
 
-## v0.4 — Combined arms ⚪
+## v0.5 — Combined arms ⚪
 
 | Feature | Size | Notes |
 |---|:-:|---|
@@ -85,24 +99,25 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | Walls and gates | M | Drag to build. They mark the nav grid. |
 | Engineers | M | Capture enemy structures and repair friendly ones in the field. |
 
-## v0.5 — Feel and performance ⚪
+## v0.6 — Feel and performance ⚪
 
 | Feature | Size | Notes |
 |---|:-:|---|
 | Instanced infantry | L | One `InstancedMesh` per body part per team. Target: under 400 draw calls at the population cap. |
 | Fixed 30 Hz timestep with interpolation | M | Supersedes ADR 0013. Unblocks replays and saves. |
 | Settings menu | S | Sensitivity, invert Y, shadow quality, render scale, volume, all stored in localStorage. |
-| Layered audio | M | Engines, ambience, short voice lines ("Unit ready", "Base under attack"). Supersedes ADR 0015. |
+| More audio | M | Engines, ambience, short voice lines ("Unit ready", "Base under attack"). Builds on the layered gunfire from v0.3 ([ADR 0021](adr/0021-weapon-feel.md)). |
+| Control rebinding and sensitivity | S | Keyboard, controller and touch sensitivity, invert Y, button remapping. |
 | Alerts | S | Minimap pings, and the space bar jumps to the last alert. |
 | Hit decals, rubble, better deaths | M | Visual feedback. |
 
-## v0.6 — Content ⚪
+## v0.7 — Content ⚪
 
 Two more maps (a river crossing and a mountain pass), a skirmish setup screen (map, credits, difficulty, 1v2), and AI personalities (turtle, rusher, tech).
 
 ## v1.0 — Release ⚪
 
-Save and load (needs the fixed timestep), a touch-friendly command view, a short tutorial mission, and an in-game encyclopedia built from `config.js`.
+Save and load (needs the fixed timestep), a short tutorial mission, and an in-game encyclopedia built from `config.js`. (Touch controls shipped early, in v0.3.)
 
 ## Ideas 💭
 
@@ -120,29 +135,33 @@ Honest list, roughly by impact. Each has an owner milestone.
 | # | Issue | Where | Impact | Plan |
 |---|---|---|---|---|
 | 1 | ~~AT team outclasses the tank, and the scout car can't raid~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
-| 2 | Infantry aren't instanced (about 9 meshes each), so draw calls grow with army size | `models.js` | High at the population cap, not yet measured on real hardware | v0.5 instancing; measure first |
-| 3 | The simulation isn't deterministic (variable `dt`, `Math.random`) | `main.js`, `sim.js` | Blocks replays, saves and multiplayer | v0.5 fixed timestep (ADR 0013) |
-| 4 | Enemy structures are visible in 3D before they're scouted | `sim.js` / ADR 0014 | Medium: information leak | v0.4 grid fog |
+| 2 | Infantry aren't instanced, so draw calls grow with army size. Improved in v0.3: 6 visible merged meshes per soldier instead of 7 simple ones | `models.js` | Medium at the population cap, not yet measured on real hardware | v0.6 instancing; measure first |
+| 3 | The simulation isn't deterministic (variable `dt`, `Math.random`) | `main.js`, `sim.js` | Blocks replays, saves and multiplayer | v0.6 fixed timestep (ADR 0013) |
+| 4 | Enemy structures are visible in 3D before they're scouted | `sim.js` / ADR 0014 | Medium: information leak | v0.5 grid fog |
 | 5 | ~~Followers stand in front of you in first person after you turn in place~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
-| 6 | AI shots ignore cover once a target is chosen | `sim.js` `fireAt` | Medium | v0.3 cover |
-| 7 | Harvesters jostle at a shared refinery dock | `sim.js` separation | Low: a little lost income | v0.3: dock queue |
+| 6 | AI shots ignore cover once a target is chosen | `sim.js` `fireAt` | Medium | v0.4 cover |
+| 7 | Harvesters jostle at a shared refinery dock | `sim.js` separation | Low: a little lost income | v0.4: dock queue |
 | 8 | The 4 m nav grid closes narrow gaps between trees | `world.js` | Low: some odd detours | Revisit with bigger maps |
-| 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | v0.3 AI siege work |
-| 10 | No settings (sensitivity, invert Y, graphics) | — | Medium for accessibility | v0.5 |
+| 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | v0.4 AI siege work |
+| 10 | No settings (sensitivity, invert Y, graphics) | — | Medium for accessibility | v0.6 |
 | 11 | Pointer lock can be refused in embedded viewers | `input.js` | Low: drag-to-look fallback exists | Document only |
 | 12 | ~~Selling has no confirmation~~ | `input.js` | — | ✅ Fixed in 0.2.2 (two clicks) |
-| 13 | No touch support | — | Excludes mobile | v1.0 |
+| 13 | ~~No touch support~~ | — | — | ✅ Touch and controller support in v0.3 |
 | 14 | ~~First-person arm model is oversized~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
-| 15 | **AI-vs-AI matches stall at 36–45 minutes**: waves stream into towers instead of grouping | `ai.js` | High: pacing | **v0.3 AI siege behaviour, first item** |
+| 15 | **AI-vs-AI matches stall at 36–45 minutes**: waves stream into towers instead of grouping | `ai.js` | High: pacing | **v0.4 AI siege behaviour, first item** |
 | 16 | ~~The AI never researches~~ | `ai.js` | — | ✅ Fixed in 0.2.2 (`res:` build-order steps) |
 | 17 | ~~The map ran out of ore around minute 12–15~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
 | 18 | Player-vs-AI match length hasn't been measured | — | Unknown | Release checklist: time a real match |
+| 19 | The first-person weapon can clip into walls and rocks when you stand right against them (no separate viewmodel pass) | `player.js` | Cosmetic | v0.6: render the viewmodel in its own pass |
+| 20 | No control rebinding or sensitivity settings for any device | — | Medium for accessibility | v0.6 settings |
+| 21 | Touch box-select needs the Box select toggle; there's no two-finger box gesture | `touch.js` | Low | Revisit after playtests on phones |
+| 22 | Touch and controller haven't been tested on real devices, only emulated | — | Unknown | Release checklist: play one match on a phone and with a controller |
 
 ## Risks
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|:-:|:-:|---|
-| Frame rate collapses with large armies on laptops | Medium | High | Measure on real hardware now; instancing in v0.5; a lower population cap as a stopgap |
+| Frame rate collapses with large armies on laptops | Medium | High | Measure on real hardware now; instancing in v0.6; a lower population cap as a stopgap |
 | jsDelivr outage or a breaking change in the Three.js URL | Low | High | Version pinned (0.160.0); a fallback message after 12 s; can vendor `three.module.js` into the repo if needed |
 | Balance changes break the AI's build order | Medium | Medium | AI-vs-AI soak tests after every config change ([BALANCE.md](BALANCE.md#balance-test-procedure)) |
 | Circular module imports break on a refactor | Low | Medium | Rule: no cross-module calls at import time (ADR 0003); the smoke test catches load errors |
@@ -153,7 +172,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | Metric | Target | Current |
 |---|---|---|
 | Frame rate (1080p, integrated GPU, 150 units) | ≥ 50 fps | Not yet measured (CI renders in software) |
-| Draw calls at the population cap | < 1,500 now, < 400 after instancing | Estimated about 2,000 with both sides at the cap |
+| Draw calls at the population cap | < 1,500 now, < 400 after instancing | Estimated about 1,700 with both sides at the cap (6 per soldier since v0.3) |
 | Game JavaScript | < 250 KB unminified | About 130 KB |
 | Time to playable on broadband | < 3 s | Three.js is 1.27 MB raw (258 KB gzipped) plus about 130 KB of game code |
 | AI-vs-AI match length | 10–25 min game time | ❌ 36–45 min in 0.2.2 (known issue #15) |

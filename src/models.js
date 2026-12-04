@@ -13,53 +13,150 @@ const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 function add(g, geo, mat, x, y, z, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } g.add(m); return m; }
 function selRing(g, r) { const ring = add(g, RING, SELM, 0, 0.1, 0, false); ring.scale.setScalar(r); ring.visible = false; ring.renderOrder = 2; return ring; }
 
+/* ---------- merged vertex-coloured parts (one draw call per rigid piece) ---------- */
+export const VCM = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
+const _c = new THREE.Color(), Z = new THREE.Vector3(0, 0, 1);
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// a part: geometry + colour + transform
+function P(geo, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return { geo, col, m: new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V3(1, 1, 1)) }; }
+// a box stretched between two points (limbs)
+function between(a, b, t, col, d) {
+  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
+  return { geo: new THREE.BoxGeometry(t, d ?? t, len), col, m: new THREE.Matrix4().compose(new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(Z, dir.normalize()), V3(1, 1, 1)) };
+}
+export function merge(parts) {
+  let n = 0;
+  const gs = parts.map(p => { const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone(); g.applyMatrix4(p.m); n += g.attributes.position.count; return [g, p.col]; });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+  for (const [g, c] of gs) {
+    const k = g.attributes.position.count; _c.set(c);
+    pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3);
+    for (let i = 0; i < k; i++) { col[(o + i) * 3] = _c.r; col[(o + i) * 3 + 1] = _c.g; col[(o + i) * 3 + 2] = _c.b; }
+    o += k; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.computeBoundingSphere(); return out;
+}
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const CYZ = (r1, r2, len, seg = 8) => new THREE.CylinderGeometry(r1, r2, len, seg).rotateX(Math.PI / 2);   // cylinder along z
+const SPH = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
+const HALF_SPH = r => new THREE.SphereGeometry(r, 10, 5, 0, TAU, 0, Math.PI / 2);
+const MESH = (geo, shadow = true) => { const m = new THREE.Mesh(geo, VCM); m.castShadow = shadow; m.receiveShadow = shadow; return m; };
+
 /* ---------- infantry ---------- */
-const IG = { leg: box(0.26, 0.9, 0.3).translate(0, -0.45, 0), torso: box(0.72, 0.8, 0.44), pack: box(0.52, 0.6, 0.26), head: new THREE.SphereGeometry(0.23, 10, 8), helm: new THREE.SphereGeometry(0.29, 10, 6, 0, TAU, 0, Math.PI / 2), gun: box(0.1, 0.14, 1.0), ant: new THREE.CylinderGeometry(0.02, 0.02, 1.1, 4), tube: new THREE.CylinderGeometry(0.1, 0.1, 1.3, 8).rotateX(Math.PI / 2) };
+const C = { skin: 0xd6a57a, boot: 0x2a2420, glove: 0x2b2b2b, pack: 0x6b6248, pouch: 0x3b3a30, belt: 0x2b2620, metal: 0x24272a, poly: 0x34302c, scope: 0x111315, tube: 0x4a5a3a, goggle: 0x1a1d22, lens: 0x6fb6d8 };
+export const HIP_Y = 0.95, SHOULDER_Y = 1.49, EYE_Y = 1.7;   // heights used by sim, camera and hitboxes
+// per role: weapon parts in rig space (rig origin = shoulder centre, +z forward, -x = soldier's right) and the muzzle point
+const WEAPON = {
+  rifle: { muzzle: [-0.14, -0.02, 0.9], hands: [[-0.14, -0.11, 0.22], [-0.11, -0.07, 0.5]], parts: () => [
+    P(B(0.05, 0.09, 0.2), C.poly, -0.14, -0.05, 0.08), P(B(0.06, 0.09, 0.28), C.metal, -0.14, -0.03, 0.3), P(B(0.045, 0.13, 0.07), C.metal, -0.14, -0.13, 0.33, 0.25),
+    P(B(0.04, 0.09, 0.045), C.poly, -0.14, -0.1, 0.21, -0.3), P(B(0.065, 0.07, 0.24), C.poly, -0.14, -0.03, 0.56), P(CYZ(0.013, 0.013, 0.24), C.metal, -0.14, -0.02, 0.78),
+    P(B(0.022, 0.04, 0.06), C.metal, -0.14, 0.035, 0.3)] },
+  gunner: { muzzle: [-0.14, -0.02, 1.03], hands: [[-0.14, -0.12, 0.22], [-0.09, -0.1, 0.55]], parts: () => [
+    P(B(0.06, 0.1, 0.2), C.poly, -0.14, -0.05, 0.07), P(B(0.085, 0.12, 0.38), C.metal, -0.14, -0.02, 0.33), P(B(0.11, 0.13, 0.13), C.pouch, -0.1, -0.14, 0.32),
+    P(B(0.04, 0.09, 0.045), C.poly, -0.14, -0.11, 0.2, -0.3), P(CYZ(0.022, 0.022, 0.45), C.metal, -0.14, -0.01, 0.78), P(B(0.02, 0.05, 0.16), C.metal, -0.14, 0.06, 0.32),
+    P(B(0.012, 0.012, 0.2), C.metal, -0.17, -0.06, 0.88, 0.2), P(B(0.012, 0.012, 0.2), C.metal, -0.11, -0.06, 0.88, 0.2)] },
+  marksman: { muzzle: [-0.14, -0.02, 1.13], hands: [[-0.14, -0.11, 0.22], [-0.11, -0.07, 0.55]], parts: () => [
+    P(B(0.05, 0.1, 0.24), C.poly, -0.14, -0.05, 0.08), P(B(0.06, 0.08, 0.3), C.metal, -0.14, -0.03, 0.33), P(B(0.04, 0.1, 0.05), C.metal, -0.14, -0.12, 0.36),
+    P(B(0.04, 0.09, 0.045), C.poly, -0.14, -0.1, 0.21, -0.3), P(B(0.06, 0.06, 0.26), C.poly, -0.14, -0.04, 0.6), P(CYZ(0.012, 0.014, 0.42), C.metal, -0.14, -0.02, 0.92),
+    P(CYZ(0.028, 0.028, 0.28), C.scope, -0.14, 0.07, 0.32), P(CYZ(0.036, 0.03, 0.05), C.scope, -0.14, 0.07, 0.47), P(B(0.02, 0.04, 0.03), C.metal, -0.14, 0.03, 0.26), P(B(0.02, 0.04, 0.03), C.metal, -0.14, 0.03, 0.4)] },
+  rocket: { muzzle: [-0.16, 0.09, 0.8], hands: [[-0.15, -0.03, 0.18], [-0.13, -0.01, 0.42]], parts: () => [
+    P(CYZ(0.07, 0.07, 1.2, 10), C.tube, -0.16, 0.09, 0.18), P(CYZ(0.085, 0.07, 0.12, 10), C.metal, -0.16, 0.09, 0.76), P(CYZ(0.08, 0.09, 0.14, 10), C.metal, -0.16, 0.09, -0.4),
+    P(B(0.04, 0.1, 0.05), C.poly, -0.16, -0.02, 0.18, -0.2), P(B(0.04, 0.09, 0.05), C.poly, -0.16, -0.01, 0.42), P(B(0.05, 0.06, 0.1), C.scope, -0.07, 0.12, 0.25)] },
+};
+export const MUZZLE = Object.fromEntries(Object.entries(WEAPON).map(([k, w]) => [k, w.muzzle]));
+function armParts(w, sleeve) {
+  const [rh, lh] = w.hands.map(h => V3(...h));
+  const rs = V3(-0.22, 0, -0.02), ls = V3(0.22, 0, -0.02);
+  const re = V3(-0.27, -0.22, 0.04), le = V3(0.12, -0.24, 0.24);
+  return [between(rs, re, 0.1, sleeve), between(re, rh, 0.085, sleeve), between(ls, le, 0.1, sleeve), between(le, lh, 0.085, sleeve),
+    P(B(0.08, 0.09, 0.09), C.glove, rh.x, rh.y, rh.z), P(B(0.08, 0.09, 0.09), C.glove, lh.x, lh.y, lh.z)];
+}
+const geoCache = new Map();
+function cached(key, fn) { if (!geoCache.has(key)) geoCache.set(key, fn()); return geoCache.get(key); }
+export function rigGeo(team, role) { const T = TEAM[team]; return cached(`rig${team}${role}`, () => merge([...WEAPON[role].parts(), ...armParts(WEAPON[role], T.body)])); }
+function bodyGeo(team) {
+  const T = TEAM[team];
+  return cached(`body${team}`, () => merge([
+    P(B(0.36, 0.16, 0.22), T.dark, 0, 0.02, 0), P(B(0.38, 0.05, 0.24), C.belt, 0, 0.1, 0),
+    P(B(0.42, 0.46, 0.24), T.body, 0, 0.35, 0), P(B(0.46, 0.34, 0.3), T.dark, 0, 0.38, 0.0),
+    P(B(0.1, 0.1, 0.06), C.pouch, -0.13, 0.28, 0.17), P(B(0.1, 0.1, 0.06), C.pouch, 0, 0.28, 0.17), P(B(0.1, 0.1, 0.06), C.pouch, 0.13, 0.28, 0.17),
+    P(B(0.56, 0.12, 0.24), T.body, 0, 0.56, 0), P(B(0.1, 0.08, 0.1), C.skin, 0, 0.65, 0),
+    P(SPH(0.12, 10, 8), C.skin, 0, 0.75, 0.01), P(HALF_SPH(0.155), T.body, 0, 0.77, 0), P(CYZ(0.162, 0.17, 0.03, 12).rotateX(-Math.PI / 2), T.dark, 0, 0.775, 0),
+    P(B(0.21, 0.04, 0.06), C.goggle, 0, 0.83, 0.12), P(B(0.07, 0.025, 0.02), C.lens, -0.05, 0.83, 0.155), P(B(0.07, 0.025, 0.02), C.lens, 0.05, 0.83, 0.155),
+    P(B(0.32, 0.38, 0.16), C.pack, 0, 0.38, -0.21), P(CYZ(0.06, 0.06, 0.34).rotateY(Math.PI / 2), T.dark, 0, 0.6, -0.21), P(B(0.12, 0.12, 0.08), C.pouch, 0.12, 0.25, -0.3),
+  ]));
+}
+const legGeo = team => cached(`thigh${team}`, () => merge([P(B(0.15, 0.45, 0.17), TEAM[team].dark, 0, -0.225, 0)]));
+const shinGeo = team => cached(`shin${team}`, () => merge([P(B(0.13, 0.42, 0.15), TEAM[team].dark, 0, -0.21, 0), P(B(0.14, 0.1, 0.06), C.pouch, 0, -0.03, 0.08), P(B(0.15, 0.1, 0.27), C.boot, 0, -0.45, 0.05)]));
+const FLASH_GEO = merge([P(new THREE.PlaneGeometry(0.12, 0.42), 0xffffff, 0, 0, 0.2, Math.PI / 2), P(new THREE.PlaneGeometry(0.42, 0.12).rotateY(Math.PI / 2), 0xffffff, 0, 0, 0.2), P(SPH(0.06, 6, 4), 0xffffff, 0, 0, 0)]);
+const FLASHM2 = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+function flashMesh(parent, at, scale = 1) { const f = new THREE.Mesh(FLASH_GEO, FLASHM2); f.position.set(...at); f.scale.setScalar(scale); f.visible = false; parent.add(f); return f; }
+
 export function makeInfantry(team, role) {
-  const g = new THREE.Group(); g.rotation.order = 'YXZ'; const M = TM[team];
-  const lL = add(g, IG.leg, M.dark, -0.17, 0.9, 0, false), lR = add(g, IG.leg, M.dark, 0.17, 0.9, 0, false);
-  add(g, IG.torso, M.body, 0, 1.3, 0); add(g, IG.pack, M.dark, 0, 1.34, -0.33, false); add(g, IG.head, SKIN, 0, 1.9, 0.02); add(g, IG.helm, M.dark, 0, 1.94, 0, false);
-  let gun;
-  if (role === 'rocket') { gun = add(g, IG.tube, flat(0x4a5a3a), -0.3, 1.62, 0.15); }
-  else { gun = add(g, IG.gun, GUN, -0.3, 1.32, 0.42, false); if (role === 'gunner') gun.scale.set(1.7, 1.4, 1.05); if (role === 'marksman') { gun.scale.set(0.9, 0.9, 1.5); gun.position.z = 0.62; } }
-  const ant = add(g, IG.ant, GUN, 0.16, 1.95, -0.38, false);
+  const g = new THREE.Group(); g.rotation.order = 'YXZ';
+  const legs = [-1, 1].map(s => { const th = MESH(legGeo(team), false); th.position.set(0.11 * s, HIP_Y, 0); const sh = MESH(shinGeo(team), false); sh.position.y = -0.45; th.add(sh); g.add(th); return [th, sh]; });
+  const body = MESH(bodyGeo(team)); body.position.y = HIP_Y; g.add(body);
+  const rig = MESH(rigGeo(team, role)); rig.position.y = SHOULDER_Y - HIP_Y; rig.rotation.order = 'YXZ'; body.add(rig);
+  const fl = flashMesh(rig, MUZZLE[role], role === 'rocket' ? 1.8 : role === 'gunner' ? 1.2 : 1);
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 4), flat(0x26292c)); ant.position.set(0.1, 0.95, -0.24); body.add(ant);
   const ring = selRing(g, 1);
-  const fl = add(g, FLASH, FLASHM, -0.3, role === 'rocket' ? 1.62 : 1.34, role === 'rocket' ? 0.85 : gun.position.z + 0.5 * gun.scale.z + 0.12, false); fl.visible = false;
   scene.add(g);
-  return { g, lL, lR, ant, ring, fl };
+  return { g, body, rig, thL: legs[1][0], shL: legs[1][1], thR: legs[0][0], shR: legs[0][1], ant, ring, fl };
+}
+// first-person viewmodel: the same arms-and-weapon rig, turned to face down the camera's -z
+export function makeViewmodel(team, role) {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(rigGeo(team, role), VCM); m.rotation.y = Math.PI; g.add(m);
+  const mz = MUZZLE[role]; const fl = flashMesh(g, [-mz[0], mz[1], -mz[2]], role === 'rocket' ? 1.5 : 0.8); fl.rotation.y = Math.PI;
+  return { g, fl };
 }
 
 /* ---------- vehicles ---------- */
-const WHEEL = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 10).rotateZ(Math.PI / 2);
+const VC = { steel: 0x6d6f6a, dark: 0x2b2d2f, tread: 0x1f2022, glass: 0x9fc6e8, rubber: 0x1c1c1e, metal: 0x3a3c3e, light: 0xf5e6b0, olive: 0x4a5a3a };
+const WHEEL = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12).rotateZ(Math.PI / 2);
+const wheelGeo = cached('wheel', () => merge([P(WHEEL, VC.rubber), P(new THREE.CylinderGeometry(0.3, 0.3, 0.42, 8).rotateZ(Math.PI / 2), VC.steel)]));
 export function makeVehicle(team, type) {
-  const g = new THREE.Group(); g.rotation.order = 'YXZ'; const M = TM[team];
+  const g = new THREE.Group(); g.rotation.order = 'YXZ'; const T = TEAM[team];
   const r = { g, turret: null, barrel: null, fill: null, wheels: [], tracks: [], fl: null };
+  const wheel = (x, y, z, s = 1) => { const w = MESH(wheelGeo, false); w.position.set(x, y, z); w.scale.setScalar(s); g.add(w); r.wheels.push(w); };
   if (type === 'harvester') {
-    add(g, box(2.8, 0.8, 5.2), STEEL, 0, 1.0, 0);
-    add(g, box(2.6, 1.5, 1.6), M.body, 0, 2.0, 1.7); add(g, box(2.2, 0.6, 0.1), flat(0x9fc6e8), 0, 2.3, 2.52, false);
-    add(g, box(2.9, 1.7, 3.2), M.dark, 0, 2.2, -0.9);
-    r.fill = add(g, box(2.6, 1, 2.9), flat(0xf2c14e, { emissive: 0x5a3800, emissiveIntensity: 0.6 }), 0, 2.6, -0.9, false); r.fill.scale.y = 0.01;
-    add(g, box(2.95, 0.25, 3.3), M.color, 0, 1.35, -0.9, false);
-    for (const [x, z] of [[-1.5, 1.6], [1.5, 1.6], [-1.5, -1.6], [1.5, -1.6]]) r.wheels.push(add(g, WHEEL, DOOR, x, 0.6, z, false));
+    g.add(MESH(cached(`harv${team}`, () => merge([
+      P(B(2.8, 0.7, 5.4), VC.steel, 0, 1.0, 0), P(B(2.6, 1.5, 1.7), T.body, 0, 2.05, 1.7), P(B(2.2, 0.6, 0.08), VC.glass, 0, 2.35, 2.56), P(B(0.08, 0.5, 1.2), VC.glass, 1.31, 2.35, 1.75), P(B(0.08, 0.5, 1.2), VC.glass, -1.31, 2.35, 1.75),
+      P(B(2.9, 1.7, 3.2), T.dark, 0, 2.2, -0.9), P(B(2.95, 0.25, 3.3), T.color, 0, 1.4, -0.9), P(B(3.0, 0.2, 0.3), VC.dark, 0, 0.85, 2.75), P(B(0.3, 0.18, 0.06), VC.light, -0.9, 1.25, 2.72), P(B(0.3, 0.18, 0.06), VC.light, 0.9, 1.25, 2.72),
+      P(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 6), VC.dark, 1.15, 3.1, 0.9), P(B(2.4, 0.3, 0.6), VC.dark, 0, 0.8, 3.05), P(B(0.4, 0.4, 0.4), VC.olive, 1.1, 3.0, -2.2)]))));
+    r.fill = new THREE.Mesh(B(2.6, 1, 2.9), flat(0xf2c14e, { emissive: 0x5a3800, emissiveIntensity: 0.6 })); r.fill.position.set(0, 2.6, -0.9); r.fill.scale.y = 0.01; g.add(r.fill);
+    for (const [x, z] of [[-1.5, 1.7], [1.5, 1.7], [-1.5, -0.4], [1.5, -0.4], [-1.5, -1.9], [1.5, -1.9]]) wheel(x, 0.6, z);
   } else if (type === 'scout') {
-    add(g, box(2, 0.6, 3.4), M.body, 0, 0.9, 0);
-    add(g, box(1.8, 0.5, 1.2), M.dark, 0, 1.35, -0.3);
-    const cage = flat(0x2f3133); add(g, box(0.08, 0.9, 0.08), cage, -0.85, 1.6, 0.3, false); add(g, box(0.08, 0.9, 0.08), cage, 0.85, 1.6, 0.3, false); add(g, box(1.8, 0.08, 0.08), cage, 0, 2.05, 0.3, false);
-    for (const [x, z] of [[-1.1, 1.1], [1.1, 1.1], [-1.1, -1.1], [1.1, -1.1]]) r.wheels.push(add(g, WHEEL, DOOR, x, 0.55, z, false));
-    r.turret = new THREE.Group(); r.turret.position.set(0, 1.75, -0.4); g.add(r.turret);
-    add(r.turret, box(0.3, 0.5, 0.3), GUN, 0, 0, 0, false); add(r.turret, box(0.12, 0.14, 1.3), GUN, 0, 0.2, 0.6, false);
-    r.fl = add(r.turret, FLASH, FLASHM, 0, 0.2, 1.35, false); r.fl.visible = false;
+    g.add(MESH(cached(`scout${team}`, () => merge([
+      P(B(2, 0.5, 3.6), T.body, 0, 0.9, 0), P(B(1.9, 0.3, 1.1), T.body, 0, 1.0, 1.45, -0.2), P(B(1.8, 0.45, 1.3), T.dark, 0, 1.35, -0.4), P(B(1.6, 0.5, 0.06), VC.glass, 0, 1.45, 0.62, -0.5),
+      P(B(0.08, 1.0, 0.08), VC.dark, -0.85, 1.6, 0.4), P(B(0.08, 1.0, 0.08), VC.dark, 0.85, 1.6, 0.4), P(B(1.8, 0.08, 0.08), VC.dark, 0, 2.1, 0.4), P(B(0.08, 0.08, 1.4), VC.dark, -0.85, 2.1, -0.3), P(B(0.08, 0.08, 1.4), VC.dark, 0.85, 2.1, -0.3),
+      P(B(0.35, 0.15, 0.05), VC.light, -0.65, 1.0, 1.82), P(B(0.35, 0.15, 0.05), VC.light, 0.65, 1.0, 1.82), P(B(0.5, 0.45, 0.4), VC.olive, 0.6, 1.3, -1.6), P(B(2.2, 0.12, 0.6), VC.dark, 0, 0.75, -1.55),
+      P(SPH(0.14), C.skin, 0.4, 1.75, 0.15), P(HALF_SPH(0.17), T.body, 0.4, 1.78, 0.15)]))));
+    for (const [x, z] of [[-1.1, 1.15], [1.1, 1.15], [-1.1, -1.15], [1.1, -1.15]]) wheel(x, 0.55, z, 0.95);
+    r.turret = new THREE.Group(); r.turret.position.set(0, 1.75, -0.5); g.add(r.turret);
+    r.turret.add(MESH(cached('scoutgun', () => merge([P(new THREE.CylinderGeometry(0.08, 0.1, 0.5, 6), VC.dark, 0, -0.1, 0), P(B(0.2, 0.22, 0.5), VC.metal, 0, 0.18, 0.1), P(CYZ(0.035, 0.035, 0.9), VC.metal, 0, 0.2, 0.8), P(B(0.5, 0.35, 0.05), T.dark, 0, 0.25, 0.32), P(B(0.14, 0.14, 0.16), VC.olive, 0.17, 0.12, 0.05)])), false));
+    r.fl = flashMesh(r.turret, [0, 0.2, 1.3], 1.6);
   } else if (type === 'tank') {
-    add(g, box(3, 1.0, 5), M.body, 0, 1.05, 0);
-    add(g, box(2.6, 0.5, 1.2), M.body, 0, 1.3, 2.4).rotation.x = -0.35;
-    for (const x of [-1.65, 1.65]) r.tracks.push(add(g, box(0.75, 1.0, 5.4), DOOR, x, 0.62, 0));
-    r.turret = new THREE.Group(); r.turret.position.set(0, 1.85, -0.2); g.add(r.turret);
-    add(r.turret, box(2.2, 0.85, 2.5), M.dark, 0, 0, 0); add(r.turret, box(0.7, 0.35, 0.7), M.body, 0.55, 0.55, -0.4, false);
-    r.barrel = new THREE.Group(); r.barrel.position.set(0, 0.05, 1.1); r.turret.add(r.barrel);
-    add(r.barrel, new THREE.CylinderGeometry(0.14, 0.17, 3.4, 8).rotateX(Math.PI / 2), GUN, 0, 0, 1.7, false);
-    r.fl = add(r.barrel, FLASH, FLASHM, 0, 0, 3.55, false); r.fl.scale.setScalar(2.2); r.fl.visible = false;
+    const wheels = []; for (const x of [-1.62, 1.62]) for (let i = 0; i < 6; i++) wheels.push(P(new THREE.CylinderGeometry(0.36, 0.36, 0.5, 10).rotateZ(Math.PI / 2), VC.metal, x, 0.48, -2.0 + i * 0.8));
+    g.add(MESH(cached(`tankhull${team}`, () => merge([
+      P(B(2.7, 0.75, 4.6), T.body, 0, 1.05, -0.1), P(B(2.6, 0.5, 1.4), T.body, 0, 1.1, 2.55, 0.45), P(B(2.6, 0.4, 0.9), T.body, 0, 0.75, 2.4, -0.35),
+      P(B(0.82, 0.9, 5.6), VC.tread, -1.62, 0.6, 0), P(B(0.82, 0.9, 5.6), VC.tread, 1.62, 0.6, 0), ...wheels,
+      P(B(0.9, 0.35, 5.4), T.dark, -1.62, 1.15, 0), P(B(0.9, 0.35, 5.4), T.dark, 1.62, 1.15, 0),
+      P(B(1.6, 0.3, 0.6), VC.dark, 0, 1.3, -2.45), P(B(0.5, 0.3, 0.4), VC.olive, -0.8, 1.55, -2.2), P(B(0.5, 0.3, 0.4), VC.olive, 0.8, 1.55, -2.2),
+      P(B(0.35, 0.18, 0.05), VC.light, -1.0, 1.25, 2.95), P(B(0.35, 0.18, 0.05), VC.light, 1.0, 1.25, 2.95)]))));
+    r.turret = new THREE.Group(); r.turret.position.set(0, 1.85, -0.3); g.add(r.turret);
+    r.turret.add(MESH(cached(`tankturret${team}`, () => merge([
+      P(B(2.2, 0.75, 2.6), T.dark, 0, 0, -0.1), P(B(1.8, 0.5, 0.6), T.dark, 0, 0.0, 1.35, 0.35), P(B(2.0, 0.3, 0.8), T.dark, 0, -0.1, -1.6),
+      P(new THREE.CylinderGeometry(0.35, 0.38, 0.35, 10), T.body, 0.55, 0.52, -0.35), P(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 10), VC.dark, 0.55, 0.72, -0.35),
+      P(B(0.7, 0.3, 0.5), VC.olive, -0.6, 0.48, -0.6), P(CYZ(0.08, 0.08, 0.35), VC.metal, -1.05, 0.2, 0.7), P(CYZ(0.08, 0.08, 0.35), VC.metal, 1.05, 0.2, 0.7),
+      P(B(0.6, 0.06, 0.6), T.color, 0, 0.39, -0.3)]))));
+    r.barrel = new THREE.Group(); r.barrel.position.set(0, 0.05, 1.5); r.turret.add(r.barrel);
+    r.barrel.add(MESH(cached('tankgun', () => merge([P(B(0.5, 0.45, 0.4), VC.dark, 0, 0, 0.1), P(CYZ(0.13, 0.16, 3.4), VC.metal, 0, 0, 1.8), P(CYZ(0.22, 0.22, 0.5), VC.metal, 0, 0, 1.6), P(CYZ(0.19, 0.19, 0.3), VC.dark, 0, 0, 3.55)])), false));
+    r.fl = flashMesh(r.barrel, [0, 0, 3.7], 4);
   }
-  r.ant = add(g, new THREE.CylinderGeometry(0.03, 0.03, 1.6, 4), GUN, 0.9, 2.4, -1.5, false); r.ant.visible = false;
+  r.ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 4), flat(0x26292c)); r.ant.position.set(0.9, 2.4, -1.5); r.ant.visible = false; g.add(r.ant);
   r.ring = selRing(g, type === 'scout' ? 2 : 2.8);
   scene.add(g);
   return r;

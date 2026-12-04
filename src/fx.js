@@ -1,26 +1,52 @@
-// Visual and audio effects: tracers, projectiles, explosions, smoke, order pings, synthesised sound.
-import { THREE, scene, camera, lerp } from './engine.js';
+// Visual and audio effects: tracers, muzzle lights, impacts, sparks, projectiles, explosions, smoke, order pings, synthesised sound.
+import { THREE, scene, camera } from './engine.js';
 import { G } from './state.js';
 import { groundY } from './world.js';
 
-/* ---------- tracers ---------- */
-const TMAX = 400, tpos = new Float32Array(TMAX * 6), tcol = new Float32Array(TMAX * 6), tgeo = new THREE.BufferGeometry();
-tgeo.setAttribute('position', new THREE.BufferAttribute(tpos, 3));
-tgeo.setAttribute('color', new THREE.BufferAttribute(tcol, 3));
-const tline = new THREE.LineSegments(tgeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-tline.frustumCulled = false; scene.add(tline);
-const tracers = [], TC = [[1, 0.95, 0.65], [1, 0.55, 0.3]];
-export function tracer(a, b, team) { tracers.push({ a, b, life: 0.09, team }); if (tracers.length > TMAX) tracers.shift(); }
+const ADD = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 
-/* ---------- pooled sprites-as-meshes for explosions and smoke ---------- */
+/* ---------- tracers: glowing streaks that fly from muzzle to impact (one instanced draw call) ---------- */
+const TMAX = 320, TSPEED = 340;
+const tracerMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -0.5), ADD(0xffffff), TMAX);
+tracerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); tracerMesh.frustumCulled = false; tracerMesh.count = 0; scene.add(tracerMesh);
+const TCOL = [new THREE.Color(1, 0.92, 0.6), new THREE.Color(1, 0.5, 0.28)];
+const tracers = [];
+export function tracer(a, b, team, mine) {
+  const len = a.distanceTo(b); if (len < 0.5) return;
+  tracers.push({ a: a.clone(), dir: b.clone().sub(a).normalize(), len, t: 0, team, w: mine ? 0.045 : 0.032, streak: mine ? 3.2 : 2.4 });
+  if (tracers.length > TMAX) tracers.shift();
+}
+
+/* ---------- sparks: small additive chips with gravity ---------- */
+const SMAX = 240;
+const sparkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), ADD(0xffb050), SMAX);
+sparkMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sparkMesh.frustumCulled = false; sparkMesh.count = 0; scene.add(sparkMesh);
+const sparks = [];
+function spark(pos, n, speed = 6) {
+  for (let i = 0; i < n; i++) {
+    sparks.push({ p: pos.clone(), v: new THREE.Vector3((Math.random() - 0.5) * speed, Math.random() * speed * 0.8, (Math.random() - 0.5) * speed), t: 0, life: 0.25 + Math.random() * 0.25 });
+    if (sparks.length > SMAX) sparks.shift();
+  }
+}
+
+/* ---------- muzzle lights: a small fixed pool so the shader light count never changes ---------- */
+const lights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffb866, 0, 9, 2); scene.add(l); return { l, t: 0, k: 1 }; });
+export function muzzleLight(pos, power = 1) {
+  if (pos.distanceToSquared(camera.position) > 90 * 90) return;
+  const slot = lights.reduce((a, b) => (a.t < b.t ? a : b));
+  slot.l.position.copy(pos); slot.t = 0.06 * power; slot.k = power;
+}
+
+/* ---------- pooled puffs for explosions, smoke, dust ---------- */
 const SPH = new THREE.SphereGeometry(1, 10, 8);
 const pool = [];
 function puff(kind, pos, size, life, vel) {
   let p = pool.find(q => !q.on && q.kind === kind);
   if (!p) {
     const mat = kind === 'fire'
-      ? new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
-      : new THREE.MeshStandardMaterial({ color: kind === 'dust' ? 0xb09870 : 0x55504a, transparent: true, depthWrite: false, roughness: 1, flatShading: true });
+      ? ADD(0xffb347)
+      : new THREE.MeshStandardMaterial({ color: kind === 'dust' ? 0xb09870 : kind === 'grit' ? 0x8a8070 : 0x55504a, transparent: true, depthWrite: false, roughness: 1, flatShading: true });
     p = { kind, mesh: new THREE.Mesh(SPH, mat) }; scene.add(p.mesh); pool.push(p);
   }
   Object.assign(p, { on: true, t: 0, life, size, vel: vel || new THREE.Vector3() });
@@ -32,10 +58,19 @@ export function explosion(pos, size = 1) {
   puff('fire', pos.clone().add(new THREE.Vector3(0, 0.6 * size, 0)), 1.5 * size, 0.25);
   for (let i = 0; i < 3 + size * 2; i++) puff('smoke', pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * size * 2, Math.random() * size, (Math.random() - 0.5) * size * 2)), (1.2 + Math.random()) * size, 1.6 + Math.random(), new THREE.Vector3((Math.random() - 0.5) * 0.8, 1.2 + Math.random(), (Math.random() - 0.5) * 0.8));
   puff('dust', new THREE.Vector3(pos.x, groundY(pos.x, pos.z) + 0.3, pos.z), 1.8 * size, 0.9, new THREE.Vector3(0, 0.4, 0));
+  spark(pos, 10 + size * 8, 9 * size);
+  muzzleLight(pos, 4 * size);
   sound(pos, 'boom', size);
 }
 export function smoke(pos, size = 1) { puff('smoke', pos, size, 2.2, new THREE.Vector3((Math.random() - 0.5) * 0.5, 1.6, (Math.random() - 0.5) * 0.5)); }
 export function dust(pos) { puff('dust', pos, 0.5, 0.5, new THREE.Vector3(0, 0.5, 0)); }
+// bullet impacts, by what was hit: inf (cloth puff), veh / bld (sparks), ground (dirt kick)
+export function impact(pos, kind) {
+  if (pos.distanceToSquared(camera.position) > 160 * 160) return;
+  if (kind === 'veh' || kind === 'bld' || kind === 'obs') { spark(pos, 5); puff('grit', pos, 0.22, 0.35, new THREE.Vector3(0, 0.6, 0)); }
+  else if (kind === 'inf') puff('grit', pos, 0.18, 0.3, new THREE.Vector3(0, 0.4, 0));
+  else { puff('dust', pos, 0.3, 0.45, new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.4, (Math.random() - 0.5) * 0.4)); if (Math.random() < 0.4) spark(pos, 2, 3); }
+}
 
 /* ---------- projectiles (visual part; sim owns damage) ---------- */
 const ROCKET = new THREE.CylinderGeometry(0.08, 0.08, 0.7, 6).rotateX(Math.PI / 2), SHELL = new THREE.SphereGeometry(0.18, 6, 4);
@@ -50,52 +85,86 @@ export function doPing(x, z, col = 0x8dffb0) { ping.position.set(x, groundY(x, z
 
 export function updateFx(dt) {
   // tracers
-  for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].life -= dt; if (tracers[i].life <= 0) tracers.splice(i, 1); }
   let n = 0;
+  for (let i = tracers.length - 1; i >= 0; i--) { const t = tracers[i]; t.t += TSPEED * dt; if (t.t - t.streak > t.len) tracers.splice(i, 1); }
   for (const t of tracers) {
-    const k = 1 - t.life / 0.09, s = Math.max(0, k - 0.4), e = Math.min(1, k + 0.15), c = TC[t.team], o = n * 6;
-    tpos[o] = lerp(t.a.x, t.b.x, s); tpos[o + 1] = lerp(t.a.y, t.b.y, s); tpos[o + 2] = lerp(t.a.z, t.b.z, s);
-    tpos[o + 3] = lerp(t.a.x, t.b.x, e); tpos[o + 4] = lerp(t.a.y, t.b.y, e); tpos[o + 5] = lerp(t.a.z, t.b.z, e);
-    for (let j = 0; j < 3; j++) { tcol[o + j] = c[j] * 0.5; tcol[o + 3 + j] = c[j]; }
-    n++;
+    const head = Math.min(t.t, t.len), tail = Math.max(0, t.t - t.streak), L = head - tail; if (L <= 0.01) continue;
+    _v.copy(t.a).addScaledVector(t.dir, head);
+    _q.setFromUnitVectors(Z, t.dir);   // box spans local z 0..-1, so it trails behind the head
+    _m.compose(_v, _q, _s.set(t.w, t.w, L));
+    tracerMesh.setMatrixAt(n, _m); tracerMesh.setColorAt(n, TCOL[t.team]); n++;
   }
-  tgeo.setDrawRange(0, n * 2); tgeo.attributes.position.needsUpdate = tgeo.attributes.color.needsUpdate = true;
+  tracerMesh.count = n; tracerMesh.instanceMatrix.needsUpdate = true; if (tracerMesh.instanceColor) tracerMesh.instanceColor.needsUpdate = true;
+  // sparks
+  let k = 0;
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t += dt; if (s.t > s.life) { sparks.splice(i, 1); continue; } s.v.y -= 18 * dt; s.p.addScaledVector(s.v, dt); }
+  for (const s of sparks) { const sc = 1 - s.t / s.life; _m.compose(s.p, _q.identity(), _s.set(sc, sc, sc * 2.5)); sparkMesh.setMatrixAt(k++, _m); }
+  sparkMesh.count = k; sparkMesh.instanceMatrix.needsUpdate = true;
+  // muzzle lights
+  for (const s of lights) { s.t = Math.max(0, s.t - dt); s.l.intensity = s.t > 0 ? 14 * s.k * (s.t / (0.06 * s.k)) : 0; }
   // puffs
   for (const p of pool) {
     if (!p.on) continue;
-    p.t += dt; const k = p.t / p.life;
-    if (k >= 1) { p.on = false; p.mesh.visible = false; continue; }
+    p.t += dt; const q = p.t / p.life;
+    if (q >= 1) { p.on = false; p.mesh.visible = false; continue; }
     p.mesh.position.addScaledVector(p.vel, dt);
-    p.mesh.scale.setScalar(p.size * (p.kind === 'fire' ? 0.4 + k * 0.8 : 0.4 + k * 1.1));
-    p.mesh.material.opacity = p.kind === 'fire' ? (1 - k) : (1 - k) * 0.55;
+    p.mesh.scale.setScalar(p.size * (p.kind === 'fire' ? 0.4 + q * 0.8 : 0.4 + q * 1.1));
+    p.mesh.material.opacity = p.kind === 'fire' ? (1 - q) : (1 - q) * 0.55;
   }
   if (pingT > 0) { pingT -= dt * 1.4; ping.scale.setScalar(1 + (1 - pingT) * 3); ping.material.opacity = Math.max(0, pingT); if (pingT <= 0) ping.visible = false; }
 }
 
-/* ---------- audio ---------- */
-let AC = null, NB = null, sndN = 0;
+/* ---------- audio: layered synthesis (crack + thump + tail), no sound files ---------- */
+let AC = null, NB = null, master = null, sndN = 0;
 export function initAudio() {
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    const n = AC.sampleRate * 0.9 | 0; NB = AC.createBuffer(1, n, AC.sampleRate); const d = NB.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+    const n = AC.sampleRate * 1.2 | 0; NB = AC.createBuffer(1, n, AC.sampleRate); const d = NB.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    master = AC.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 6; master.connect(AC.destination);
   } catch (e) { AC = null; }
 }
 export function resetSoundBudget() { sndN = 0; }
-// kind: rifle | gunner | marksman | mg | rocket | cannon | boom
+// crack: band-passed noise; thump: falling sine; tail: long low-passed noise (echo)
+const VOICE = {
+  rifle:    { crack: 2400, q: 0.9, cl: 0.06, thump: 140, tl: 0.09, tail: 0.5, g: 0.5 },
+  gunner:   { crack: 1900, q: 0.8, cl: 0.05, thump: 120, tl: 0.08, tail: 0.35, g: 0.45 },
+  marksman: { crack: 3000, q: 1.1, cl: 0.08, thump: 95, tl: 0.14, tail: 0.9, g: 0.65 },
+  rocket:   { crack: 700, q: 0.6, cl: 0.25, thump: 70, tl: 0.2, tail: 0.6, g: 0.6 },
+  mg:       { crack: 1800, q: 0.8, cl: 0.05, thump: 110, tl: 0.08, tail: 0.35, g: 0.45 },
+  cannon:   { crack: 500, q: 0.6, cl: 0.12, thump: 60, tl: 0.35, tail: 1.1, g: 0.85 },
+  boom:     { crack: 300, q: 0.5, cl: 0.2, thump: 48, tl: 0.5, tail: 1.2, g: 1 },
+};
+VOICE.scout = VOICE.mg; VOICE.gtower = VOICE.mg; VOICE.ctower = VOICE.cannon; VOICE.tank = VOICE.cannon;
+function noise(t0, dur, filterType, freq, q, gain, out) {
+  const s = AC.createBufferSource(); s.buffer = NB;
+  const f = AC.createBiquadFilter(); f.type = filterType; f.frequency.value = freq; f.Q.value = q;
+  const g = AC.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(f); f.connect(g); g.connect(out); s.start(t0, Math.random() * 0.3, dur + 0.05);
+}
+function tone(t0, f0, f1, dur, gain, out, type = 'sine') {
+  const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dur + 0.02);
+}
+// kind: a weapon role/type, 'boom', or UI sounds 'reload' | 'empty' | 'hit' | 'kill'
 export function sound(pos, kind, mine) {
-  if (!AC || G.muted || sndN > 5) return;
-  const d = pos.distanceTo(camera.position), maxD = kind === 'boom' || kind === 'cannon' ? 260 : 150;
-  if (d > maxD) return; sndN++;
+  if (!AC || G.muted) return;
   try {
-    const s = AC.createBufferSource(); s.buffer = NB;
-    const rate = { marksman: 0.55, gunner: 1.15, mg: 1.2, rocket: 0.45, cannon: 0.32, boom: 0.22 }[kind] || 0.85;
-    s.playbackRate.value = rate;
-    const f = AC.createBiquadFilter(); f.type = 'lowpass';
-    f.frequency.value = (mine === true ? 5200 : 600 + 2800 * Math.max(0, 1 - d / maxD)) * (kind === 'boom' ? 0.5 : 1);
-    const g = AC.createGain(); const base = kind === 'boom' ? 0.9 : kind === 'cannon' ? 0.8 : 0.42;
-    g.gain.value = base * (mine === true ? 0.75 : 1) * Math.pow(Math.max(0, 1 - d / maxD), 2);
-    s.connect(f); f.connect(g); g.connect(AC.destination);
-    s.start(0, 0, kind === 'boom' || kind === 'cannon' ? 0.9 : 0.3);
+    const t0 = AC.currentTime;
+    if (kind === 'reload') { noise(t0, 0.05, 'bandpass', 3200, 2, 0.25, master); noise(t0 + 0.35, 0.06, 'bandpass', 2600, 2, 0.3, master); return; }
+    if (kind === 'empty') { noise(t0, 0.03, 'bandpass', 4200, 3, 0.25, master); return; }
+    if (kind === 'hit') { tone(t0, 1800, 1500, 0.05, 0.12, master, 'triangle'); return; }
+    if (kind === 'kill') { tone(t0, 1500, 1500, 0.05, 0.12, master, 'triangle'); tone(t0 + 0.07, 2200, 2200, 0.08, 0.12, master, 'triangle'); return; }
+    if (sndN > 6) return;
+    const v = VOICE[kind] || VOICE.rifle, d = pos ? pos.distanceTo(camera.position) : 0, far = kind === 'boom' || kind === 'cannon' ? 320 : 180;
+    if (d > far) return; sndN++;
+    const near = Math.max(0, 1 - d / far), size = typeof mine === 'number' ? mine : 1;
+    const bus = AC.createBiquadFilter(); bus.type = 'lowpass'; bus.frequency.value = mine === true ? 12000 : 700 + 9000 * near * near;
+    const g = AC.createGain(); g.gain.value = v.g * (mine === true ? 0.7 : 1) * Math.min(1.2, near * near * size + 0.02); bus.connect(g); g.connect(master);
+    noise(t0, v.cl, 'bandpass', v.crack * (0.92 + Math.random() * 0.16), v.q, 1, bus);
+    tone(t0, v.thump * 2.2, v.thump * 0.6, v.tl, 0.9, bus);
+    noise(t0 + 0.02 + d / 900, v.tail, 'lowpass', 900, 0.7, 0.25 + (1 - near) * 0.3, bus);
+    if (kind === 'rocket') noise(t0, 0.6, 'bandpass', 1400, 0.4, 0.5, bus);
   } catch (e) { /* audio is optional */ }
 }

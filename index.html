@@ -14,6 +14,7 @@
 <div id="app"></div>
 <canvas id="ov"></canvas>
 <div id="hurt" class="hud"></div>
+<div id="scope" class="hud" aria-hidden="true"><i></i></div>
 <div id="box" class="hud"></div>
 
 <div id="res" class="hud panel ingame">
@@ -35,6 +36,17 @@
 </div>
 <div id="lockhint" class="hud panel">Click to capture the mouse, or hold a mouse button and drag to look</div>
 <div id="toasts" class="hud"></div>
+<div id="padcursor" class="hud" aria-hidden="true"></div>
+<div id="tbar" class="hud panel">
+  <button id="tBox">Box select</button><button id="tAmove">Attack-move</button><button id="tControl">Take control</button>
+  <button id="tHalt">Halt</button><button id="tClear">Clear</button><button id="tHome">Home</button><button id="tPause">Pause</button><button id="tFull">Full screen</button>
+</div>
+<div id="tplace" class="hud panel"><button id="tPlace" class="go">Place here</button><button id="tCancel">Cancel</button></div>
+<div id="tfield" class="hud">
+  <div class="tcol"><button id="fBack">Command</button><button id="fView">View</button><button id="fPrev" aria-label="Previous soldier">&lsaquo;</button><button id="fNext" aria-label="Next soldier">&rsaquo;</button><button id="fSend">Send squad</button><button id="fFollow">Follow / hold</button></div>
+  <button id="fReload" class="round">Reload</button><button id="fAim" class="round">Aim</button><button id="fFire" class="round">Fire</button>
+</div>
+<div id="tstick" class="hud" aria-hidden="true"><i></i></div>
 
 <div id="start" class="cover">
   <div class="card panel">
@@ -56,8 +68,10 @@
         <li><kbd>Tab</kbd> back to command · <kbd>P</kbd> pause · <kbd>M</kbd> mute</li>
       </ul></div>
     </div>
+    <p class="dev"><b>Controller:</b> left stick moves the cursor or your soldier · right stick pans or looks · A select · X order · Y take control · RT fire · LT aim · B back</p>
+    <p class="dev"><b>Touch:</b> tap to select or order · drag to pan · pinch to zoom · twist to rotate · double-tap a unit to take control · long-press to attack-move</p>
     <button class="go" id="deploy">Deploy</button>
-    <p class="fine">Win by destroying the enemy headquarters, barracks and vehicle factory. Capture points A, B and C give bonus income while you hold them. Built for keyboard and mouse. Version 0.2.</p>
+    <p class="fine">Win by destroying the enemy headquarters, barracks and vehicle factory. Capture points A, B and C give bonus income while you hold them. Plays with keyboard and mouse, a controller, or touch. Version 0.3.</p>
   </div>
 </div>
 <div id="end" class="cover gone"><div class="card panel"><h1 id="endT">Victory</h1><p class="lede" id="endS"></p><button class="go" id="again">Play again</button></div></div>

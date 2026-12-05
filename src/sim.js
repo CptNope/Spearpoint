@@ -3,6 +3,7 @@ import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp, TAU } from './engine.js';
 import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI, ENGINEER, TRANSPORT } from './config.js';
 import { G, pop, powerOf, supplyOf } from './state.js';
 import { stamp, visibleTo, refreshFogTexture } from './fog.js';
+import { detach } from './instancing.js';
 import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } from './world.js';
 import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
 import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
@@ -601,6 +602,9 @@ function capture(dt) {
     p.disc.material.opacity = 0.1 + Math.abs(p.prog) * 0.16; p.flag.material.color.setHex(c); p.flag.position.y = p.y + 1.5 + Math.abs(p.prog) * 5.8; p.flag.rotation.y = Math.sin(G.time * 2 + p.x) * 0.25;
   }
 }
+// a wreck's darkened material, one per source material (instanced parts leave their pools first, ADR 0034)
+const BURNT = new Map();
+const burnt = m => { let b = BURNT.get(m); if (!b) { b = m.clone(); b.color.multiplyScalar(0.3); BURNT.set(m, b); BURNT.set(b, b); } return b; };
 let spotT = 0, oreT = 0;
 // what each side can see (grid fog, ADR 0032): every 0.3 s each side stamps its sight into its grid. Your side's grid
 // drives what you see (seen/known) and the fog drawn on the ground; both sides remember enemy structures they've spotted
@@ -660,7 +664,7 @@ export function syncUnit(u, dt) {
   } else {
     u.dead += dt; m.ring.visible = false; if (m.fl) m.fl.visible = false; m.ant.visible = false;
     if (u.kind === 'inf') { g.rotation.x = -Math.min(1, u.dead * 2.2) * Math.PI / 2 * 0.97; if (u.dead > 6) g.position.y -= (u.dead - 6) * 0.7; }
-    else { g.traverse(o => { if (o.isMesh && o.material.color && !o.userData.burnt) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.3); o.userData.burnt = true; } }); if (u.dead < 5 && Math.random() < dt * 6) smoke(V(u.p.x, u.p.y + 2, u.p.z), 1.2); if (u.dead > 9) g.position.y -= (u.dead - 9) * 0.5; }
+    else { if (!u.burnt) { u.burnt = true; detach(g, burnt); } g.traverse(o => { if (o.isMesh && o.material.color && !o.userData.burnt) { o.material = burnt(o.material); o.userData.burnt = true; } }); if (u.dead < 5 && Math.random() < dt * 6) smoke(V(u.p.x, u.p.y + 2, u.p.z), 1.2); if (u.dead > 9) g.position.y -= (u.dead - 9) * 0.5; }
     if (u.dead > (u.kind === 'veh' ? 13 : 8) && !u.gone) { u.gone = true; g.parent && g.parent.remove(g); }
   }
 }

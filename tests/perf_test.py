@@ -1,0 +1,60 @@
+"""Rendering cost test (v0.6, ADR 0034): instanced units.
+
+Run:  python3 tests/perf_test.py
+"""
+import asyncio
+import sys
+
+from playwright.async_api import async_playwright
+
+from harness import open_game
+
+JS = 'const G = window.__spearpoint, D = window.__spearpointDebug;'
+
+
+async def main():
+    failures = []
+
+    def check(cond, msg):
+        print(('  ok   ' if cond else '  FAIL ') + msg)
+        if not cond:
+            failures.append(msg)
+
+    async with async_playwright() as p:
+        browser, page, errors = await open_game(p, '')
+        await page.click('#deploy')
+        await page.wait_for_timeout(1000)
+        frame = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+        # both armies at the population cap, in view
+        r = await page.evaluate(f"""async () => {{ {JS} const e = await import('./src/engine.js'); G.auto = true;
+          for (let i = 0; i < 14; i++) {{ D.spawnSquad(0, 'rifle', -60 + (i % 7) * 18, -40 + Math.floor(i / 7) * 18, 0); D.spawnSquad(1, 'rifle', -60 + (i % 7) * 18, 10 + Math.floor(i / 7) * 18, 3.14); }}
+          for (let i = 0; i < 4; i++) {{ D.spawnVehicle(0, 'tank', -50 + i * 20, -70, 0); D.spawnVehicle(1, 'apc', -50 + i * 20, 45, 3.14); }}
+          Object.assign(G.cmd, {{ x: 0, z: -10, yaw: 0, dist: 140 }}); G.frozen = true;
+          await ({frame})(); return [e.renderer.info.render.calls, G.units.filter(u => u.alive).length]; }}""")
+        check(r[0] < 400, f'{r[1]} units on the field draw in {r[0]} draw calls (target: under 400)')
+        # exactly the visible soldiers are drawn: one body instance each
+        r = await page.evaluate(f"""async () => {{ {JS} const m = await import('./src/models.js'), I = await import('./src/instancing.js');
+          await ({frame})(); const vis = t => G.units.filter(u => u.alive && u.kind === 'inf' && u.team === t && u.m.g.visible).length;
+          return [I.drawnOf(m.bodyGeo(0)), vis(0), I.drawnOf(m.bodyGeo(1)), vis(1)]; }}""")
+        check(r[0] == r[1] and r[2] == r[3], f'one body is drawn per visible soldier (blue {r[0]} of {r[1]}, red {r[2]} of {r[3]})')
+        # hidden units aren't drawn: enemy soldiers out of sight, and passengers in an APC
+        r = await page.evaluate(f"""async () => {{ {JS} const m = await import('./src/models.js'), I = await import('./src/instancing.js'), ent = await import('./src/entities.js');
+          G.auto = false; D.step(0.05, 8); await ({frame})(); const red = I.drawnOf(m.bodyGeo(1)), seenRed = G.units.filter(u => u.alive && u.kind === 'inf' && u.team === 1 && u.seen).length;
+          const before = I.drawnOf(m.bodyGeo(0)); const a = D.spawnVehicle(0, 'apc', 0, -100, 0).units[0]; const s = G.squads.find(q => q.team === 0 && q.type === 'rifle' && !q.inApc);
+          ent.board(s, a); await ({frame})(); return [red, seenRed, before - I.drawnOf(m.bodyGeo(0))]; }}""")
+        check(r[0] == r[1], f"enemy soldiers out of sight aren't drawn ({r[0]} drawn, {r[1]} seen)")
+        check(r[2] == 6, f'a squad that boards an APC stops being drawn ({r[2]} fewer)')
+        # a destroyed vehicle becomes a darkened wreck outside the pools
+        r = await page.evaluate(f"""async () => {{ {JS} const ent = await import('./src/entities.js'); const t = G.units.find(u => u.alive && u.type === 'tank'); window.T = t;
+          ent.kill(t); G.frozen = false; await new Promise(r => setTimeout(r, 600)); G.frozen = true;
+          let meshes = 0, dark = 0; t.m.g.traverse(o => {{ if (o.isMesh && o.visible) {{ meshes++; if (o.material.color && o.material.color.r < 0.5) dark++; }} }});
+          return [meshes, dark, t.m.g.userData.parts.length]; }}""")
+        check(r[0] > 0 and r[1] == r[0] and r[2] == 0, f'a destroyed tank leaves the instance pools as a darkened wreck (meshes, dark, still pooled: {r})')
+
+        check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
+        await browser.close()
+    print('\nPERF ' + ('PASSED' if not failures else f'FAILED ({len(failures)})'))
+    sys.exit(1 if failures else 0)
+
+
+asyncio.run(main())

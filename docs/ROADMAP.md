@@ -6,7 +6,7 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 | Shipped (v0.4 Tactics) | Shipped (v0.5 Combined arms) | Next (v0.6–v1.0) |
 |---|---|---|
-| ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid; ✅ engineers (capture, repair) | ✅ Settings, ✅ alerts; ⚪ instanced infantry, audio layers |
+| ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid; ✅ engineers (capture, repair) | ✅ Settings, ✅ alerts, ✅ **instanced units** (1,227 → 47 draw calls); ⚪ audio layers |
 | ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ✅ Walls and gates; ✅ APC | ⚪ Maps, skirmish setup, difficulty, saves |
 | ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ✅ **Grid fog of war and artillery** | ⚪ Terrain line of sight, AI personalities |
 
@@ -117,7 +117,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 
 | Feature | Size | Notes |
 |---|:-:|---|
-| Instanced infantry | L | One `InstancedMesh` per body part per team. Target: under 400 draw calls at the population cap. **Measured:** 1,227 draw calls with about 190 units on the field (82 at the start). |
+| **Instanced infantry** | L | ✅ One `InstancedMesh` per body part per team. Target: under 400 draw calls at the population cap. Shipped for vehicles too: about 190 units on the field went from **1,227 draw calls to 47** ([ADR 0034](adr/0034-instanced-units.md)) |
 | Fixed 30 Hz timestep with interpolation | M | Supersedes ADR 0013. Unblocks replays and saves. |
 | **Settings menu** | S | ✅ Sensitivity, invert Y, shadow quality, render scale, volume, all stored in localStorage. Opens from the start screen and on pause; controller-navigable ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | More audio | M | Engines, ambience, short voice lines ("Unit ready", "Base under attack"). Builds on the layered gunfire from v0.3 ([ADR 0021](adr/0021-weapon-feel.md)). |

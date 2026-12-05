@@ -1,6 +1,7 @@
 // Low-poly mesh builders. Each returns plain references the sim animates.
 import { THREE, scene, flat, TAU } from './engine.js';
 import { TEAM } from './config.js';
+import { part, track } from './instancing.js';
 
 const TM = TEAM.map(t => ({ body: flat(t.body), dark: flat(t.dark), color: flat(t.color) }));
 const SKIN = flat(0xd6a57a), GUN = flat(0x26292c), STEEL = flat(0x6d6f6a), CONCRETE = flat(0x8a8676), CONCRETE2 = flat(0x77736a), DOOR = flat(0x2b2d2f), ROOF = flat(0x5e5a50);
@@ -43,10 +44,14 @@ const CYZ = (r1, r2, len, seg = 8) => new THREE.CylinderGeometry(r1, r2, len, se
 const SPH = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
 const HALF_SPH = r => new THREE.SphereGeometry(r, 10, 5, 0, TAU, 0, Math.PI / 2);
 const MESH = (geo, shadow = true) => { const m = new THREE.Mesh(geo, VCM); m.castShadow = shadow; m.receiveShadow = shadow; return m; };
+// units draw their parts through instancing.js (ADR 0034): a placeholder per part, one InstancedMesh per geometry
+const UMESH = (geo, shadow = true) => part(geo, VCM, shadow);
 
 /* ---------- infantry ---------- */
 const C = { skin: 0xd6a57a, boot: 0x2a2420, glove: 0x2b2b2b, pack: 0x6b6248, pouch: 0x3b3a30, belt: 0x2b2620, metal: 0x24272a, poly: 0x34302c, scope: 0x111315, tube: 0x4a5a3a, goggle: 0x1a1d22, lens: 0x6fb6d8 };
 const TOOLKIT = flat(0xe0a526);
+// shared rather than built per unit, so they instance: the radio antenna (soldier, vehicle) and the engineer's pack
+const ANT_GEO = merge([P(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 4), 0x26292c)]), VANT_GEO = merge([P(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 4), 0x26292c)]), KIT_GEO = merge([P(B(0.36, 0.22, 0.2), 0xe0a526)]);
 export const HIP_Y = 0.95, SHOULDER_Y = 1.49, EYE_Y = 1.7;   // heights used by sim, camera and hitboxes
 // per role: weapon parts in rig space (rig origin = shoulder centre, +z forward, -x = soldier's right) and the muzzle point
 const WEAPON = {
@@ -80,7 +85,7 @@ function armParts(w, sleeve) {
 const geoCache = new Map();
 function cached(key, fn) { if (!geoCache.has(key)) geoCache.set(key, fn()); return geoCache.get(key); }
 export function rigGeo(team, role) { const T = TEAM[team]; return cached(`rig${team}${role}`, () => merge([...WEAPON[role].parts(), ...armParts(WEAPON[role], T.body)])); }
-function bodyGeo(team) {
+export function bodyGeo(team) {
   const T = TEAM[team];
   return cached(`body${team}`, () => merge([
     P(B(0.36, 0.16, 0.22), T.dark, 0, 0.02, 0), P(B(0.38, 0.05, 0.24), C.belt, 0, 0.1, 0),
@@ -100,14 +105,14 @@ function flashMesh(parent, at, scale = 1) { const f = new THREE.Mesh(FLASH_GEO, 
 
 export function makeInfantry(team, role) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
-  const legs = [-1, 1].map(s => { const th = MESH(legGeo(team), false); th.position.set(0.11 * s, HIP_Y, 0); const sh = MESH(shinGeo(team), false); sh.position.y = -0.45; th.add(sh); g.add(th); return [th, sh]; });
-  const body = MESH(bodyGeo(team)); body.position.y = HIP_Y; g.add(body);
-  const rig = MESH(rigGeo(team, role)); rig.position.y = SHOULDER_Y - HIP_Y; rig.rotation.order = 'YXZ'; body.add(rig);
+  const legs = [-1, 1].map(s => { const th = UMESH(legGeo(team), false); th.position.set(0.11 * s, HIP_Y, 0); const sh = UMESH(shinGeo(team), false); sh.position.y = -0.45; th.add(sh); g.add(th); return [th, sh]; });
+  const body = UMESH(bodyGeo(team)); body.position.y = HIP_Y; g.add(body);
+  const rig = UMESH(rigGeo(team, role)); rig.position.y = SHOULDER_Y - HIP_Y; rig.rotation.order = 'YXZ'; body.add(rig);
   const fl = flashMesh(rig, MUZZLE[role], role === 'rocket' ? 1.8 : role === 'gunner' ? 1.2 : 1);
-  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 4), flat(0x26292c)); ant.position.set(0.1, 0.95, -0.24); body.add(ant);
-  if (role === 'engineer') { const kit = new THREE.Mesh(B(0.36, 0.22, 0.2), TOOLKIT); kit.position.set(0, 0.22, -0.24); body.add(kit); }   // yellow tool pack: engineers read at a glance
+  const ant = UMESH(ANT_GEO, false); ant.position.set(0.1, 0.95, -0.24); body.add(ant);
+  if (role === 'engineer') { const kit = UMESH(KIT_GEO, true); kit.position.set(0, 0.22, -0.24); body.add(kit); }   // yellow tool pack: engineers read at a glance
   const ring = selRing(g, 1);
-  scene.add(g);
+  scene.add(g); track(g);
   return { g, body, rig, thL: legs[1][0], shL: legs[1][1], thR: legs[0][0], shR: legs[0][1], ant, ring, fl };
 }
 // first-person viewmodel: the same arms-and-weapon rig, turned to face down the camera's -z
@@ -127,27 +132,27 @@ const mgGeo = team => cached(`mg${team}`, () => merge([P(new THREE.CylinderGeome
 export function makeVehicle(team, type) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ'; const T = TEAM[team];
   const r = { g, turret: null, barrel: null, fill: null, wheels: [], tracks: [], fl: null };
-  const wheel = (x, y, z, s = 1) => { const w = MESH(wheelGeo, false); w.position.set(x, y, z); w.scale.setScalar(s); g.add(w); r.wheels.push(w); };
+  const wheel = (x, y, z, s = 1) => { const w = UMESH(wheelGeo, false); w.position.set(x, y, z); w.scale.setScalar(s); g.add(w); r.wheels.push(w); };
   if (type === 'harvester') {
-    g.add(MESH(cached(`harv${team}`, () => merge([
+    g.add(UMESH(cached(`harv${team}`, () => merge([
       P(B(2.8, 0.7, 5.4), VC.steel, 0, 1.0, 0), P(B(2.6, 1.5, 1.7), T.body, 0, 2.05, 1.7), P(B(2.2, 0.6, 0.08), VC.glass, 0, 2.35, 2.56), P(B(0.08, 0.5, 1.2), VC.glass, 1.31, 2.35, 1.75), P(B(0.08, 0.5, 1.2), VC.glass, -1.31, 2.35, 1.75),
       P(B(2.9, 1.7, 3.2), T.dark, 0, 2.2, -0.9), P(B(2.95, 0.25, 3.3), T.color, 0, 1.4, -0.9), P(B(3.0, 0.2, 0.3), VC.dark, 0, 0.85, 2.75), P(B(0.3, 0.18, 0.06), VC.light, -0.9, 1.25, 2.72), P(B(0.3, 0.18, 0.06), VC.light, 0.9, 1.25, 2.72),
       P(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 6), VC.dark, 1.15, 3.1, 0.9), P(B(2.4, 0.3, 0.6), VC.dark, 0, 0.8, 3.05), P(B(0.4, 0.4, 0.4), VC.olive, 1.1, 3.0, -2.2)]))));
     r.fill = new THREE.Mesh(B(2.6, 1, 2.9), flat(0xf2c14e, { emissive: 0x5a3800, emissiveIntensity: 0.6 })); r.fill.position.set(0, 2.6, -0.9); r.fill.scale.y = 0.01; g.add(r.fill);
     for (const [x, z] of [[-1.5, 1.7], [1.5, 1.7], [-1.5, -0.4], [1.5, -0.4], [-1.5, -1.9], [1.5, -1.9]]) wheel(x, 0.6, z);
   } else if (type === 'scout') {
-    g.add(MESH(cached(`scout${team}`, () => merge([
+    g.add(UMESH(cached(`scout${team}`, () => merge([
       P(B(2, 0.5, 3.6), T.body, 0, 0.9, 0), P(B(1.9, 0.3, 1.1), T.body, 0, 1.0, 1.45, -0.2), P(B(1.8, 0.45, 1.3), T.dark, 0, 1.35, -0.4), P(B(1.6, 0.5, 0.06), VC.glass, 0, 1.45, 0.62, -0.5),
       P(B(0.08, 1.0, 0.08), VC.dark, -0.85, 1.6, 0.4), P(B(0.08, 1.0, 0.08), VC.dark, 0.85, 1.6, 0.4), P(B(1.8, 0.08, 0.08), VC.dark, 0, 2.1, 0.4), P(B(0.08, 0.08, 1.4), VC.dark, -0.85, 2.1, -0.3), P(B(0.08, 0.08, 1.4), VC.dark, 0.85, 2.1, -0.3),
       P(B(0.35, 0.15, 0.05), VC.light, -0.65, 1.0, 1.82), P(B(0.35, 0.15, 0.05), VC.light, 0.65, 1.0, 1.82), P(B(0.5, 0.45, 0.4), VC.olive, 0.6, 1.3, -1.6), P(B(2.2, 0.12, 0.6), VC.dark, 0, 0.75, -1.55),
       P(SPH(0.14), C.skin, 0.4, 1.75, 0.15), P(HALF_SPH(0.17), T.body, 0.4, 1.78, 0.15)]))));
     for (const [x, z] of [[-1.1, 1.15], [1.1, 1.15], [-1.1, -1.15], [1.1, -1.15]]) wheel(x, 0.55, z, 0.95);
     r.turret = new THREE.Group(); r.turret.position.set(0, 1.75, -0.5); g.add(r.turret);
-    r.turret.add(MESH(mgGeo(team), false));
+    r.turret.add(UMESH(mgGeo(team), false));
     r.fl = flashMesh(r.turret, [0, 0.2, 1.3], 1.6);
   } else if (type === 'apc') {
     // eight-wheeled hull, sloped glacis, rear ramp, a machine-gun cupola
-    g.add(MESH(cached(`apc${team}`, () => merge([
+    g.add(UMESH(cached(`apc${team}`, () => merge([
       P(B(2.5, 1.2, 5.0), T.body, 0, 1.35, -0.1), P(B(2.4, 0.6, 1.1), T.body, 0, 1.3, 2.75, 0.5), P(B(2.3, 0.35, 4.4), T.dark, 0, 2.08, -0.3),
       P(B(2.2, 1.05, 0.12), T.dark, 0, 1.3, -2.66), P(B(0.5, 0.08, 0.08), VC.dark, 0, 1.75, -2.74),
       P(B(0.08, 0.3, 3.6), VC.dark, -1.27, 1.6, -0.2), P(B(0.08, 0.3, 3.6), VC.dark, 1.27, 1.6, -0.2),
@@ -155,44 +160,44 @@ export function makeVehicle(team, type) {
       P(B(0.55, 0.35, 0.5), VC.olive, 0.75, 2.4, -1.6), P(B(0.6, 0.06, 0.6), T.color, -0.6, 2.27, -1.2)]))));
     for (const x of [-1.25, 1.25]) for (const z of [1.75, 0.6, -0.6, -1.75]) wheel(x, 0.6, z, 1.05);
     r.turret = new THREE.Group(); r.turret.position.set(0, 2.45, 0.5); g.add(r.turret);
-    r.turret.add(MESH(mgGeo(team), false));
+    r.turret.add(UMESH(mgGeo(team), false));
     r.fl = flashMesh(r.turret, [0, 0.2, 1.3], 1.6);
   } else if (type === 'arty') {
     // self-propelled howitzer: tracked hull, a big casemate at the back, a long barrel that elevates with range
     const rw = []; for (const x of [-1.55, 1.55]) for (let i = 0; i < 6; i++) rw.push(P(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 10).rotateZ(Math.PI / 2), VC.metal, x, 0.46, -2.0 + i * 0.8));
-    g.add(MESH(cached(`artyhull${team}`, () => merge([
+    g.add(UMESH(cached(`artyhull${team}`, () => merge([
       P(B(2.6, 0.7, 4.8), T.body, 0, 1.0, 0), P(B(2.5, 0.45, 1.2), T.body, 0, 1.05, 2.6, 0.45),
       P(B(0.78, 0.85, 5.6), VC.tread, -1.55, 0.58, 0), P(B(0.78, 0.85, 5.6), VC.tread, 1.55, 0.58, 0), ...rw,
       P(B(0.85, 0.3, 5.4), T.dark, -1.55, 1.1, 0), P(B(0.85, 0.3, 5.4), T.dark, 1.55, 1.1, 0),
       P(B(1.8, 0.35, 0.5), VC.dark, 0, 0.9, -2.7), P(B(0.35, 0.18, 0.05), VC.light, -0.95, 1.2, 3.1), P(B(0.35, 0.18, 0.05), VC.light, 0.95, 1.2, 3.1)]))));
     r.turret = new THREE.Group(); r.turret.position.set(0, 1.75, -0.7); g.add(r.turret);
-    r.turret.add(MESH(cached(`artyturret${team}`, () => merge([
+    r.turret.add(UMESH(cached(`artyturret${team}`, () => merge([
       P(B(2.3, 1.3, 2.9), T.dark, 0, 0.45, -0.2), P(B(2.1, 0.35, 0.5), T.dark, 0, 0.95, 1.3, 0.4), P(B(0.6, 0.06, 0.6), T.color, 0.5, 1.12, -0.6),
       P(B(0.5, 0.35, 0.4), VC.olive, -0.75, 1.25, -1.1), P(B(0.12, 1.1, 0.12), VC.dark, 0.95, 1.4, -1.3)]))));
     r.barrel = new THREE.Group(); r.barrel.position.set(0, 0.55, 1.3); r.turret.add(r.barrel);
-    r.barrel.add(MESH(cached('artygun', () => merge([P(B(0.7, 0.6, 0.6), VC.dark, 0, 0, 0.1), P(CYZ(0.16, 0.18, 4.6), VC.metal, 0, 0, 2.5), P(CYZ(0.26, 0.26, 0.6), VC.dark, 0, 0, 4.7)])), false));
+    r.barrel.add(UMESH(cached('artygun', () => merge([P(B(0.7, 0.6, 0.6), VC.dark, 0, 0, 0.1), P(CYZ(0.16, 0.18, 4.6), VC.metal, 0, 0, 2.5), P(CYZ(0.26, 0.26, 0.6), VC.dark, 0, 0, 4.7)])), false));
     r.fl = flashMesh(r.barrel, [0, 0, 5.1], 4.5);
   } else if (type === 'tank') {
     const wheels = []; for (const x of [-1.62, 1.62]) for (let i = 0; i < 6; i++) wheels.push(P(new THREE.CylinderGeometry(0.36, 0.36, 0.5, 10).rotateZ(Math.PI / 2), VC.metal, x, 0.48, -2.0 + i * 0.8));
-    g.add(MESH(cached(`tankhull${team}`, () => merge([
+    g.add(UMESH(cached(`tankhull${team}`, () => merge([
       P(B(2.7, 0.75, 4.6), T.body, 0, 1.05, -0.1), P(B(2.6, 0.5, 1.4), T.body, 0, 1.1, 2.55, 0.45), P(B(2.6, 0.4, 0.9), T.body, 0, 0.75, 2.4, -0.35),
       P(B(0.82, 0.9, 5.6), VC.tread, -1.62, 0.6, 0), P(B(0.82, 0.9, 5.6), VC.tread, 1.62, 0.6, 0), ...wheels,
       P(B(0.9, 0.35, 5.4), T.dark, -1.62, 1.15, 0), P(B(0.9, 0.35, 5.4), T.dark, 1.62, 1.15, 0),
       P(B(1.6, 0.3, 0.6), VC.dark, 0, 1.3, -2.45), P(B(0.5, 0.3, 0.4), VC.olive, -0.8, 1.55, -2.2), P(B(0.5, 0.3, 0.4), VC.olive, 0.8, 1.55, -2.2),
       P(B(0.35, 0.18, 0.05), VC.light, -1.0, 1.25, 2.95), P(B(0.35, 0.18, 0.05), VC.light, 1.0, 1.25, 2.95)]))));
     r.turret = new THREE.Group(); r.turret.position.set(0, 1.85, -0.3); g.add(r.turret);
-    r.turret.add(MESH(cached(`tankturret${team}`, () => merge([
+    r.turret.add(UMESH(cached(`tankturret${team}`, () => merge([
       P(B(2.2, 0.75, 2.6), T.dark, 0, 0, -0.1), P(B(1.8, 0.5, 0.6), T.dark, 0, 0.0, 1.35, 0.35), P(B(2.0, 0.3, 0.8), T.dark, 0, -0.1, -1.6),
       P(new THREE.CylinderGeometry(0.35, 0.38, 0.35, 10), T.body, 0.55, 0.52, -0.35), P(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 10), VC.dark, 0.55, 0.72, -0.35),
       P(B(0.7, 0.3, 0.5), VC.olive, -0.6, 0.48, -0.6), P(CYZ(0.08, 0.08, 0.35), VC.metal, -1.05, 0.2, 0.7), P(CYZ(0.08, 0.08, 0.35), VC.metal, 1.05, 0.2, 0.7),
       P(B(0.6, 0.06, 0.6), T.color, 0, 0.39, -0.3)]))));
     r.barrel = new THREE.Group(); r.barrel.position.set(0, 0.05, 1.5); r.turret.add(r.barrel);
-    r.barrel.add(MESH(cached('tankgun', () => merge([P(B(0.5, 0.45, 0.4), VC.dark, 0, 0, 0.1), P(CYZ(0.13, 0.16, 3.4), VC.metal, 0, 0, 1.8), P(CYZ(0.22, 0.22, 0.5), VC.metal, 0, 0, 1.6), P(CYZ(0.19, 0.19, 0.3), VC.dark, 0, 0, 3.55)])), false));
+    r.barrel.add(UMESH(cached('tankgun', () => merge([P(B(0.5, 0.45, 0.4), VC.dark, 0, 0, 0.1), P(CYZ(0.13, 0.16, 3.4), VC.metal, 0, 0, 1.8), P(CYZ(0.22, 0.22, 0.5), VC.metal, 0, 0, 1.6), P(CYZ(0.19, 0.19, 0.3), VC.dark, 0, 0, 3.55)])), false));
     r.fl = flashMesh(r.barrel, [0, 0, 3.7], 4);
   }
-  r.ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 4), flat(0x26292c)); r.ant.position.set(0.9, 2.4, -1.5); r.ant.visible = false; g.add(r.ant);
+  r.ant = UMESH(VANT_GEO, false); r.ant.position.set(0.9, 2.4, -1.5); r.ant.visible = false; g.add(r.ant);
   r.ring = selRing(g, type === 'scout' ? 2 : type === 'apc' ? 2.5 : 2.8);
-  scene.add(g);
+  scene.add(g); track(g);
   return r;
 }
 

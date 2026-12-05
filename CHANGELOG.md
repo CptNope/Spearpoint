@@ -5,7 +5,19 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.6: instanced infantry (1,227 draw calls at about 190 units; target under 400), audio layers, key remapping, fixed timestep, hit decals.
+- Rest of v0.6: audio layers, key remapping, fixed timestep, hit decals.
+
+## [0.6.0-alpha.2] — 2026-12-05
+
+Instanced units (ADR 0034).
+
+### Changed
+- **Instanced drawing:** soldiers and vehicles now draw through one instanced mesh per part, instead of seven or eight meshes per soldier. About 190 units on the field went from **1,227 draw calls to 47**, and a quiet start from 82 to 47. The test renderer's frame time fell from 6 ms to 2 ms. Animation is unchanged: each unit keeps its hips, legs, rig, turret and wheels as invisible transforms.
+- **Shared geometry:** soldier and vehicle antennas and the engineer's tool pack share one geometry instead of building their own per unit.
+- **Wrecks:** destroyed vehicles share one darkened material per source material, where each wreck used to clone its own.
+
+### Added
+- `tests/perf_test.py`: 6 checks. It covers draw calls at the cap, one soldier drawn per visible soldier, nothing drawn out of sight or inside an APC, and wrecks.
 
 ## [0.6.0-alpha] — 2026-12-05
 

@@ -1,5 +1,5 @@
 // Shared mutable game state. Every system reads and writes through G.
-import { ECON } from './config.js';
+import { ECON, POWER } from './config.js';
 
 export const G = {
   started: false, paused: false, over: false, time: 0,
@@ -18,7 +18,7 @@ export const G = {
   placing: null,                            // { type, ghost, ok, x, z }
   players: [0, 1].map(t => ({
     team: t, credits: ECON.startCredits, mined: 0, incomeLog: [], research: {}, researching: {},
-    defeated: false, callIdx: 0,
+    defeated: false, callIdx: 0, power: { supply: 0, draw: 0, f: 1 },   // power: refreshed every tick by sim.js
   })),
   stats: { kills: 0, built: 0, lost: 0, destroyed: 0 },
   muted: false,
@@ -35,4 +35,16 @@ export function pop(team) {
   for (const u of G.units) if (u.alive && u.team === team) n += u.kind === 'veh' ? u.V.pop : 1;
   for (const b of G.buildings) if (b.alive && b.team === team) for (const q of b.queue) n += q.pop || 0;
   return n;
+}
+// power (ADR 0029): what a team's finished structures generate and use. Short power (draw > supply) runs every structure
+// of that team at POWER.short speed. A plant below half health gives half its supply.
+export function supplyOf(b) {
+  const B = b.B; if (!B.supply || !b.alive || b.built < 1) return 0;
+  return B.supply * (B.lvlPower ? B.lvlPower[b.lvl - 1] : 1) * (b.hp < b.maxhp * POWER.damagedBelow ? POWER.damagedOutput : 1);
+}
+export function powerOf(team) {
+  let supply = 0, draw = 0;
+  for (const b of G.buildings) if (b.alive && b.team === team && b.built >= 1) { supply += supplyOf(b); draw += b.B.draw || 0; }
+  supply = Math.round(supply);
+  return { supply, draw, f: draw > supply ? POWER.short : 1 };
 }

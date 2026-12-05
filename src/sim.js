@@ -1,9 +1,9 @@
 // The simulation tick: movement, pathing, harvesting, combat, projectiles, construction, production, economy.
 import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp } from './engine.js';
-import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI } from './config.js';
-import { G, pop } from './state.js';
+import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI, ENGINEER } from './config.js';
+import { G, pop, powerOf, supplyOf } from './state.js';
 import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } from './world.js';
-import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader } from './entities.js';
+import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding } from './entities.js';
 import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
 import { MUZZLE, SHOULDER_Y, HIP_Y } from './models.js';
 import { toast } from './hud.js';
@@ -80,6 +80,14 @@ function leaderGoal(sq, u) {
     if (o.type === 'amove' && worth && tdist(u.p, u.tgt) < (u.W ? u.W.range : 40) * 0.75) return 'halt';
     return o;
   }
+  // engineers: walk up to the structure or vehicle; engineerTick does the capturing and repairing
+  if (o.type === 'capture' || o.type === 'repair') {
+    const t = o.tgt;
+    if (!engTargetValid(sq, o)) { nextOrder(sq); return null; }
+    if (engReach(u, t)) return 'halt';
+    const p = t.isBuilding ? t : t.p;
+    return { x: p.x, z: p.z, moving: !t.isBuilding };
+  }
   if (o.type === 'attack') {
     const t = o.tgt;
     if (!t || !t.alive) { nextOrder(sq); return null; }
@@ -91,6 +99,43 @@ function leaderGoal(sq, u) {
   return null;
 }
 const tpos3 = t => (t.isBuilding ? { x: t.x, y: t.y + 1, z: t.z } : t.p);
+
+/* ---------- engineers (ADR 0029) ---------- */
+export const isEng = sq => sq.type === 'eng';
+// within reach of a structure's edge, or of a vehicle
+export function engReach(u, t) { return t.isBuilding ? Math.hypot(t.x - u.p.x, t.z - u.p.z) - t.r < ENGINEER.reach : Math.hypot(t.p.x - u.p.x, t.p.z - u.p.z) < ENGINEER.reach + t.radius; }
+export const capturable = b => b.isBuilding && b.alive && b.built >= 1 && !ENGINEER.noCapture.includes(b.type);
+const needsFix = (t, team) => t.alive && t.team === team && t.hp < t.maxhp - 0.5 && (t.isBuilding ? t.built >= 1 : t.kind === 'veh');
+function engTargetValid(sq, o) {
+  const t = o.tgt; if (!t || !t.alive) return false;
+  return o.type === 'capture' ? t.team !== sq.team && capturable(t) : needsFix(t, sq.team);
+}
+function engineerTick(dt) {
+  for (const sq of G.squads) {
+    if (!isEng(sq) || sq.dead) continue;
+    const o = sq.order, eng = sq.units.filter(u => u.alive);
+    // capture: the first engineer in reach goes inside once the structure is weak enough (not the soldier you control)
+    if (o && o.type === 'capture' && engTargetValid(sq, o) && o.tgt.hp < o.tgt.maxhp * ENGINEER.captureBelow) {
+      const u = eng.find(x => x !== G.P && engReach(x, o.tgt));
+      if (u) { const b = o.tgt; consume(u); captureBuilding(b, sq.team); if (!sq.dead) nextOrder(sq); continue; }
+    }
+    // repair: each engineer fixes the squad's repair target if it reaches it, otherwise the most damaged thing in reach
+    for (const u of eng) {
+      let t = o && o.type === 'repair' && engTargetValid(sq, o) && engReach(u, o.tgt) ? o.tgt : null;
+      if (!t) { let worst = 1; for (const c of [...G.buildings, ...G.units]) if (needsFix(c, sq.team) && c.hp / c.maxhp < worst && engReach(u, c)) { worst = c.hp / c.maxhp; t = c; } }
+      u.fixing = t;
+      if (t) { t.hp = Math.min(t.maxhp, t.hp + (t.isBuilding ? ENGINEER.repairBld : ENGINEER.repairVeh) * dt); u.sparkT = (u.sparkT || 0) - dt; if (u.sparkT <= 0) { u.sparkT = 0.35; const p = aimPoint(t); impact(V((p.x + u.p.x) / 2, p.y * 0.6 + u.p.y * 0.4, (p.z + u.p.z) / 2), 'spark'); } }
+    }
+    // an engineer team with nothing to do walks to anything damaged nearby (your own: only when it has no orders queued)
+    const L = sq.leader;
+    if (!o && L && L.alive && L !== G.P && !(sq.queue && sq.queue.length) && !eng.some(u => u.fixing)) {
+      sq.fixT = (sq.fixT || 0) - dt; if (sq.fixT > 0) continue; sq.fixT = 1;
+      let best = null, bd = ENGINEER.autoRange;
+      for (const c of [...G.buildings, ...G.units]) { if (!needsFix(c, sq.team)) continue; const p = c.isBuilding ? c : c.p, d = Math.hypot(p.x - L.p.x, p.z - L.p.z) - (c.isBuilding ? c.r : 0); if (d < bd) { bd = d; best = c; } }
+      if (best) sq.order = { type: 'repair', tgt: best, auto: 'fix' };
+    }
+  }
+}
 
 /* ---------- stances (your squads only): aggressive, defensive, hold fire ---------- */
 const STANCE = { chase: 45, leash: 28, defendExtra: 12 };
@@ -109,6 +154,7 @@ function stanceTick(sq, dt) {
   for (const t of G.units) { if (!t.alive || t.team === sq.team || (sq.team === 0 && !t.seen)) continue; const d = Math.hypot(t.p.x - c.x, t.p.z - c.z); if (d < bd) { bd = d; e = t; } }
   if (e) sq.order = { type: 'amove', x: e.p.x, z: e.p.z, auto: 'chase' };
   // nothing to fight: a defensive squad walks back to its post however its chase ended; an aggressive one stops
+  else if (sq.order && sq.order.auto === 'fix') return;   // engineers busy repairing nearby stay on the job
   else if (defend && Math.hypot(L.p.x - P.x, L.p.z - P.z) > 4) sq.order = { type: 'move', x: P.x, z: P.z, auto: 'return' };
   else if (sq.order && sq.order.auto === 'chase') sq.order = null;
 }
@@ -134,12 +180,17 @@ function unitAI(u, dt) {
     // a leader that gave up after getting stuck keeps its order: it pauses, then plans afresh from where it stands.
     // Reaching the end of a path ends a move order (the planner already stops short of unreachable targets).
     if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order) {
-      if (u.gaveUp || sq.order.type === 'attack') { u.retry = (u.retry || 0) + dt; if (u.retry > 2.5) { u.retry = 0; u.gaveUp = false; clearGoal(u); } }
+      if (u.gaveUp || sq.order.type === 'attack' || sq.order.type === 'capture' || sq.order.type === 'repair') { u.retry = (u.retry || 0) + dt; if (u.retry > 2.5) { u.retry = 0; u.gaveUp = false; clearGoal(u); } }
       else { nextOrder(sq); clearGoal(u); }
     }
     if (u.kind === 'veh' && u.backT > 0) reverseVeh(u, dt);
     else if (st) { if (u.kind === 'veh') driveVeh(u, st[0], st[1], st[2], dt); else moveInf(u, st[0], st[1], u.speed, dt); }
     else brake(u, dt);
+  } else if (isEng(sq) && sq.order && (sq.order.type === 'repair' || sq.order.type === 'capture') && sq.order.tgt && sq.order.tgt.alive && L && L.alive && engReach(L, sq.order.tgt)) {
+    // engineers travel in formation, then each one closes in on the job once the leader is there
+    const t = sq.order.tgt, p = t.isBuilding ? t : t.p;
+    if (engReach(u, t)) { clearGoal(u); u.spd = 0; }
+    else { if (!u.goal || Math.hypot(u.goal.x - p.x, u.goal.z - p.z) > 2) setGoal(u, p.x, p.z); const st = follow(u, dt, 1); if (st) moveInf(u, st[0], st[1], u.speed, dt); else u.spd = 0; }
   } else {
     const c = sq.hold || (L && L.alive ? { x: L.p.x, z: L.p.z, h: L.mh } : null);
     if (c) {
@@ -376,10 +427,10 @@ function repairStructure(b, dt) {
 }
 function buildingTick(b, dt) {
   repairStructure(b, dt);
-  const pl = G.players[b.team];
+  const pl = G.players[b.team], pf = pl.power.f;   // power factor: 1, or POWER.short when the team is short
   if (b.built < 1) {
-    b.built = Math.min(1, b.built + dt / b.B.time);
-    b.hp = Math.min(b.maxhp, b.hp + b.maxhp * 0.9 * dt / b.B.time);
+    b.built = Math.min(1, b.built + dt * pf / b.B.time);
+    b.hp = Math.min(b.maxhp, b.hp + b.maxhp * 0.9 * dt * pf / b.B.time);
     syncBuilding(b);
     if (b.built >= 1) finishBuilding(b);
     return;
@@ -391,7 +442,7 @@ function buildingTick(b, dt) {
     else {
       q.blocked = false;
       const sp = b.B.lvlSpeed ? b.B.lvlSpeed[b.lvl - 1] : 1;
-      q.t += dt * sp;
+      q.t += dt * sp * pf;
       if (q.t >= q.time) { b.queue.shift(); complete(b, q); }
     }
   }
@@ -399,7 +450,7 @@ function buildingTick(b, dt) {
   if (b.B.weapon) {
     const W = b.W || (b.W = { ...b.weaponBase, range: 0 });
     const base = b.weaponBase; W.range = base.range * (b.B.lvlRange[b.lvl - 1]);
-    b.cool -= dt; b.scan -= dt;
+    b.cool -= dt * pf; b.scan -= dt;
     if (b.scan <= 0) { b.scan = 0.4; b.tgt = findTarget(b, b, W, b.team); }
     const t = b.tgt;
     if (t && (!t.alive || tdist(b, t) > W.range * 1.05)) b.tgt = null;
@@ -573,6 +624,7 @@ function buildingVisual(b, dt) {
   const m = b.m;
   m.ring.visible = G.selB === b;
   if (m.fl) { b.flash = (b.flash || 0) - dt; m.fl.visible = b.flash > 0; }
+  if (m.glow && b.alive) { const on = supplyOf(b) / (b.B.supply * (b.B.lvlPower ? b.B.lvlPower[b.lvl - 1] : 1)); m.glow.material.color.setHex(on >= 1 ? 0x7fe3ff : on > 0 ? 0x3c7a8c : 0x1d2a30); }
   if (b.alive && b.built >= 1 && b.hp < b.maxhp * 0.4) { b.smokeT -= dt; if (b.smokeT <= 0) { b.smokeT = 0.25; smoke(V(b.x + rand(-b.r, b.r) * 0.5, b.y + b.B.h, b.z + rand(-b.r, b.r) * 0.5), 1.4); } }
   if (!b.alive) { b.dead += dt; m.g.position.y = b.y - b.dead * (b.sold ? 2 : 1.4); if (b.dead > 6 && !b.gone) { b.gone = true; m.g.parent && m.g.parent.remove(m.g); } }
 }
@@ -596,6 +648,8 @@ export function sim(dt) {
   for (const u of G.units) { if (u.alive && u.path && u !== G.P && u.px !== undefined && Math.hypot(u.p.x - u.px, u.p.z - u.pz) < u.speed * dt * 0.15) G.nav.blocked += dt; u.px = u.p.x; u.pz = u.p.z; }
   for (const u of G.units) syncUnit(u, dt);
   repairVehicles(dt);
+  engineerTick(dt);
+  powerTick();
   if (G.units.length > 300 || G.time % 5 < dt) G.units = G.units.filter(u => !u.gone);
   for (const b of G.buildings) { if (b.alive) { if (b.B.weapon && !b.weaponBase) b.weaponBase = WEAPON_OF(b); buildingTick(b, dt); } buildingVisual(b, dt); }
   G.buildings = G.buildings.filter(b => !b.gone);
@@ -607,4 +661,12 @@ export function sim(dt) {
   for (const pl of G.players) { const cut = G.time - 30; while (pl.incomeLog.length && pl.incomeLog[0][0] < cut) pl.incomeLog.shift(); }
 }
 const WEAPON_OF = b => WEAPONS[b.B.weapon];
+// power (ADR 0029): refresh each side's supply and draw; tell the player when their base goes short or recovers
+function powerTick() {
+  for (const pl of G.players) {
+    const was = pl.power.f, now = powerOf(pl.team);
+    pl.power = now;
+    if (pl.team === 0 && now.f !== was) toast(now.f < 1 ? `Low power: ${now.draw} needed, ${now.supply} supplied. Your structures run at half speed` : 'Power restored', now.f < 1 ? 'bad' : 'good');
+  }
+}
 export { harvestTick };

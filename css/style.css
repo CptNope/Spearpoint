@@ -3,7 +3,7 @@
    PICTURE: the live 3D battlefield, edge to edge, at golden hour
    COLOUR and TYPE: dusk ochre ground, cobalt vs signal red, gold for ore and command; Chakra Petch + Barlow
    LAYOUT: HUD hugs the edges: resources and army left, build right, command card bottom centre, minimap bottom right */
-:root{--blue:#4d8bff;--red:#ff5a3c;--gold:#ffcf5a;--ore:#f2c14e;--sel:#8dffb0;--panel:rgba(12,16,20,.78);--line:rgba(255,255,255,.1);--ink:#eef1f4;--dim:#9ba7b3;color-scheme:dark}
+:root{--pow:#7fe3ff;--blue:#4d8bff;--red:#ff5a3c;--gold:#ffcf5a;--ore:#f2c14e;--sel:#8dffb0;--panel:rgba(12,16,20,.78);--line:rgba(255,255,255,.1);--ink:#eef1f4;--dim:#9ba7b3;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:#0d1116;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 #app canvas,#ov{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -28,6 +28,16 @@ body.playing.direct .cmdonly{display:none}
 #res .cur{font-size:13px;color:var(--ore)}
 #res .cr .num{font-size:28px;line-height:1.1;color:var(--ore);font-variant-numeric:tabular-nums}
 #res .sub{font-size:13px;color:var(--dim)}
+#res .pw{display:flex;align-items:center;gap:8px;margin-top:3px;font-size:13px}
+#res .pw .cur{color:var(--pow)}
+#res .pw .bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#res .pw .bar b{display:block;height:100%;background:var(--pow)}
+#res .pw .num{color:var(--dim);font-variant-numeric:tabular-nums}
+#res .pw.short .cur,#res .pw.short .num{color:var(--red)}
+#res .pw.short .bar b{background:var(--red)}
+.bt .pwr{font-size:12px;color:var(--pow);margin-left:auto;margin-right:8px;padding-left:8px;white-space:nowrap}
+.bt .pwr.use{color:var(--dim)}
+.bt .pwr.over{color:var(--red)}
 
 /* score */
 #score{top:12px;left:50%;transform:translateX(-50%);padding:7px 12px}
@@ -38,7 +48,7 @@ body.playing #score{display:flex;align-items:center;gap:14px}
 .foe{font-size:13px;color:var(--dim);white-space:nowrap}
 
 /* army list */
-#army{top:126px;left:12px;width:262px;padding:8px 10px;max-height:calc(100% - 330px);overflow:auto}
+#army{top:148px;left:12px;width:262px;padding:8px 10px;max-height:calc(100% - 330px);overflow:auto}
 #army h2,#build h2{font-size:13px;margin:2px 4px 6px;color:var(--dim);font-weight:600}
 #army h3{font-size:12px;margin:8px 4px 4px;color:var(--dim);font-weight:600}
 .sq{display:grid;grid-template-columns:16px 1fr auto;grid-template-rows:auto auto;column-gap:8px;width:100%;text-align:left;background:rgba(255,255,255,.04);border:1px solid transparent;border-radius:8px;padding:5px 8px;margin-bottom:4px}
@@ -68,6 +78,8 @@ body.playing #score{display:flex;align-items:center;gap:14px}
 #card .ch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #card h3{font-size:16px;margin:0 6px 0 0}
 .tag{font-size:12px;color:var(--dim);background:rgba(255,255,255,.07);border-radius:4px;padding:1px 6px}
+.tag.pw{color:var(--pow)}
+#card .tip.warn{color:var(--red)}
 .acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px}
 .ab{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:7px 9px;min-height:44px}
 .ab:hover{background:rgba(255,255,255,.12)}
@@ -180,7 +192,7 @@ body.dev-touch.direct #mini,body.dev-touch.direct #army,body.dev-touch #help{dis
 .panel h2{cursor:pointer}
 body.dev-touch .panel.collapsed h2::after{content:" \25BE"}
 .dev{font-size:13px;color:#c9d1d9;margin:0 0 8px}
-@media(max-height:560px){body.dev-touch #res{width:200px;padding:6px 10px}body.dev-touch #res .cr .num{font-size:20px}body.dev-touch #army{top:96px;width:200px;max-height:calc(100% - 200px)}body.dev-touch #mini,body.dev-touch #mini canvas{width:120px;height:120px}body.dev-touch #card{max-height:36vh;bottom:64px}body.dev-touch:not(.direct) #card{max-height:48vh;bottom:12px}body.dev-touch #card .tip{font-size:12px;line-height:1.35}body.dev-touch #me{bottom:8px;min-width:240px;padding:6px 10px}}
+@media(max-height:560px){body.dev-touch #res{width:200px;padding:6px 10px}body.dev-touch #res .cr .num{font-size:20px}body.dev-touch #army{top:114px;width:200px;max-height:calc(100% - 200px)}body.dev-touch #mini,body.dev-touch #mini canvas{width:120px;height:120px}body.dev-touch #card{max-height:36vh;bottom:64px}body.dev-touch:not(.direct) #card{max-height:48vh;bottom:12px}body.dev-touch #card .tip{font-size:12px;line-height:1.35}body.dev-touch #me{bottom:8px;min-width:240px;padding:6px 10px}}
 @media(max-width:1100px){#help{display:none!important}#card{width:min(520px,calc(100% - 300px));left:calc(50% - 100px)}}
 @media(max-width:760px){.ctl{grid-template-columns:1fr}#army{width:200px}#res{width:200px}#build{width:160px}#mini,#mini canvas{width:140px;height:140px}#card{left:12px;transform:none;width:calc(100% - 180px)}}
 @media(prefers-reduced-motion:reduce){#toasts .t{transition:none}}

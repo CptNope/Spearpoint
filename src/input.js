@@ -1,10 +1,10 @@
 // Keyboard, mouse, selection, orders, building placement and HUD button wiring.
 import { renderer, camera, scene, clamp, fwd, rgt, V } from './engine.js';
 import { G, mineSquads, selectedSquads, listOrder, groupSquads } from './state.js';
-import { BUILDINGS, ECON } from './config.js';
+import { BUILDINGS, ECON, ENGINEER } from './config.js';
 import { rayGround, raySph, groundY, oreAt, EDGE } from './world.js';
 import { canPlace, placeBuilding, destroyBuilding } from './entities.js';
-import { enqueue, cancelQueue, clearGoal } from './sim.js';
+import { enqueue, cancelQueue, clearGoal, isEng, capturable } from './sim.js';
 import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, setCancelPlacing, startReload } from './player.js';
 import { toast, project, m2w } from './hud.js';
 import { doPing } from './fx.js';
@@ -62,9 +62,14 @@ function orderAt(x, z, target, amove, queue = false) {
     else s.order = { type: 'move', x, z };
   }
   if (target && target.team === 1) {
-    for (const s of rest) give(s, { type: 'attack', tgt: target }, queue);
+    // engineers capture structures they can; everyone else attacks
+    const cap = capturable(target), engs = rest.filter(isEng);
+    for (const s of rest) give(s, cap && isEng(s) ? { type: 'capture', tgt: target } : { type: 'attack', tgt: target }, queue);
     const p = target.isBuilding ? target : target.p; doPing(p.x, p.z, 0xff5a3c);
-    if (rest.length) toast((rest.length > 1 ? rest.length + ' groups' : rest[0].call) + ' attacking ' + (target.isBuilding ? 'enemy ' + target.B.name.toLowerCase() : target.sq.call));
+    const nm = target.isBuilding ? 'enemy ' + target.B.name.toLowerCase() : '', hp = target.isBuilding ? Math.round(target.hp / target.maxhp * 100) : 0;
+    if (cap && engs.length) toast(hp < ENGINEER.captureBelow * 100 ? `${engs[0].call}: capturing the ${nm}` : `${engs[0].call} will capture the ${nm} once it drops below ${ENGINEER.captureBelow * 100}% health (it's at ${hp}%)`);
+    else if (target.isBuilding && engs.length && !cap) toast(`Engineers can't capture the ${nm}`);
+    else if (rest.length) toast((rest.length > 1 ? rest.length + ' groups' : rest[0].call) + ' attacking ' + (target.isBuilding ? 'enemy ' + target.B.name.toLowerCase() : target.sq.call));
     return true;
   }
   const [rx, rz] = rgt(G.cmd.yaw), n = rest.length;
@@ -221,6 +226,13 @@ export function commandAt(x, y, amove, queue = false) {
   const hit = pickAt(x, y), g = groundAt(x, y);
   if (G.selB && G.selB.team === 0 && (G.selB.B.trains || G.selB.B.builds) && g) { G.selB.rally = { x: g.x, z: g.z }; doPing(g.x, g.z, 0xffcf5a); return; }
   if (hit && hit.team === 1) { orderAt(0, 0, hit, false, queue); return; }
+  // engineers repair a damaged friendly structure or vehicle you right-click (free, ADR 0029)
+  const engs = selectedSquads().filter(isEng);
+  if (hit && hit.team === 0 && engs.length && hit.hp < hit.maxhp - 0.5 && (hit.isBuilding ? hit.built >= 1 : hit.kind === 'veh')) {
+    for (const s of engs) give(s, { type: 'repair', tgt: hit }, queue);
+    const p = hit.isBuilding ? hit : hit.p; doPing(p.x, p.z, 0x8dffb0);
+    toast(`${engs.length > 1 ? engs.length + ' engineer teams' : engs[0].call}: repairing ${hit.isBuilding ? 'the ' + hit.B.name.toLowerCase() : hit.sq.call}`); return;
+  }
   if (g) orderAt(g.x, g.z, null, amove, queue);
 }
 function finishDrag(e) {

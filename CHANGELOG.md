@@ -5,7 +5,32 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- v0.5 Combined arms: APC, artillery with grid fog of war, power grid, walls, engineers.
+- Rest of v0.5 Combined arms: APC, artillery with grid fog of war, walls and gates.
+
+## [0.5.0-alpha] — 2026-12-05
+
+The first half of v0.5 Combined arms: a power grid and engineers (ADR 0029).
+
+### Added
+- **Power grid:**
+  - **Power plant:** 500 credits, supplies 60 power (80 and 100 with upgrades). The HQ supplies 50.
+  - **Draw:** every other structure uses power once finished: refinery 20, barracks 15, factory 25, armory 20, gun tower 10, cannon tower 20.
+  - **Short power:** when a side uses more than it supplies, its construction, training, vehicle building, upgrades, research and tower fire all run at half speed.
+  - **Damaged plants:** a plant below half health gives half its supply.
+  - **HUD:** a power meter under your credits, red when you're short, with toasts when you go short and when power is restored. Build-menu buttons show +supply or −draw, in red when building would leave you short, and the placement card says how much you'd have spare.
+  - **AI:** it builds a plant before any structure that would leave it short, behind its HQ when there's room.
+- **Engineer team** (barracks, 500 credits, two engineers with a yellow tool pack):
+  - **Capture:** right-click an enemy structure below 50% health and one engineer goes inside: the structure is yours. Above 50% they wait beside it. The HQ can't be captured.
+  - **Repair:** right-click your damaged structure or vehicle for free repair: 15 health per second per engineer on structures, 8 on vehicles.
+  - **On their own:** with no orders, engineers repair anything damaged within 18 m.
+  - **AI:** it keeps one team at home for repairs; it doesn't capture yet.
+- `tests/combined_arms_test.py`: 21 checks for power and engineers, with real right-clicks.
+
+### Fixed
+- Generated AI table: the rally-point row still said the AI doesn't scout.
+
+### Measured
+- 48 AI-vs-AI matches: 45 in 10–25 min, median 16.9; blue 27, red 21. Two ended under 10 minutes (known issue #44).
 
 ## [0.4.0] — 2026-12-05
 

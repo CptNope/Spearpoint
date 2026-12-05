@@ -4,6 +4,7 @@ import { ECON } from './config.js';
 export const G = {
   started: false, paused: false, over: false, time: 0,
   frozen: false, photo: null,
+  groups: {},   // control groups: number -> squad ids (Ctrl/Alt + 1-9)
   nav: { calls: 0, fails: 0, ms: 0, stuck: 0, giveUps: 0, blocked: 0 },   // pathfinding counters for tests/nav_bench.py   // screenshot tooling only: freeze the world without the pause label; override the camera
   mode: 'cmd', lastDirect: 'tp',          // 'cmd' | 'tp' | 'fp'
   P: null,                                  // possessed unit
@@ -24,6 +25,9 @@ export const G = {
 };
 
 export const mineSquads = (team = 0) => G.squads.filter(s => s.team === team && !s.dead);
+// the order squads appear in the army list (infantry, vehicles, harvesters): the number keys follow it
+export const listOrder = () => { const ms = mineSquads(0), harv = s => s.type === 'veh' && s.units[0].type === 'harvester'; return [...ms.filter(s => s.type !== 'veh'), ...ms.filter(s => s.type === 'veh' && !harv(s)), ...ms.filter(harv)]; };
+export const groupSquads = n => (G.groups[n] || []).map(id => G.squads.find(s => s.id === id)).filter(s => s && !s.dead);
 export const selectedSquads = () => G.squads.filter(s => s.team === 0 && !s.dead && s.sel);
 export const aliveBuildings = team => G.buildings.filter(b => b.alive && (team === undefined || b.team === team));
 export function pop(team) {

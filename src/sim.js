@@ -65,10 +65,16 @@ function reverseVeh(u, dt) {
 function brake(u, dt) { if (u.kind === 'veh') { u.vel *= Math.max(0, 1 - 4 * dt); const [fx, fz] = fwd(u.h); u.p.x += fx * u.vel * dt; u.p.z += fz * u.vel * dt; u.spd = Math.abs(u.vel); } else u.spd = 0; }
 
 /* ---------- orders → goals for AI-controlled units ---------- */
+// the current order is done: take the next queued one (Shift + right-click), or settle where we stand
+export function nextOrder(sq) {
+  const done = sq.order;
+  sq.order = sq.queue && sq.queue.length ? sq.queue.shift() : null;
+  if (!sq.order && done && !done.auto && sq.leader) sq.post = { x: sq.leader.p.x, z: sq.leader.p.z };
+}
 function leaderGoal(sq, u) {
   const o = sq.order; if (!o) return null;
   if (o.type === 'move' || o.type === 'amove') {
-    if (Math.hypot(o.x - u.p.x, o.z - u.p.z) < 3) { sq.order = null; return null; }
+    if (Math.hypot(o.x - u.p.x, o.z - u.p.z) < 3) { nextOrder(sq); return null; }
     // attack-move stops to fight units, and structures only with a weapon that can break them (rifles shoot buildings in passing)
     const worth = u.tgt && (!u.tgt.isBuilding || (u.W && u.W.vs.bld >= 0.5));
     if (o.type === 'amove' && worth && tdist(u.p, u.tgt) < (u.W ? u.W.range : 40) * 0.75) return 'halt';
@@ -76,7 +82,7 @@ function leaderGoal(sq, u) {
   }
   if (o.type === 'attack') {
     const t = o.tgt;
-    if (!t || !t.alive) { sq.order = null; return null; }
+    if (!t || !t.alive) { nextOrder(sq); return null; }
     const rng = u.W ? u.W.range : 40;
     if (tdist(u.p, t) < rng * 0.75 && los(u.p, tpos3(t), t)) return 'halt';
     const p = t.isBuilding ? t : t.p;
@@ -86,6 +92,24 @@ function leaderGoal(sq, u) {
 }
 const tpos3 = t => (t.isBuilding ? { x: t.x, y: t.y + 1, z: t.z } : t.p);
 
+/* ---------- stances (your squads only): aggressive, defensive, hold fire ---------- */
+const STANCE = { chase: 45, leash: 28, defendExtra: 12 };
+function stanceTick(sq, dt) {
+  sq.stT = (sq.stT || 0) - dt; if (sq.stT > 0) return; sq.stT = 0.5;
+  const L = sq.leader; if (!L || !L.alive || L === G.P || sq.hold) return;
+  if ((sq.order && !sq.order.auto) || (sq.queue && sq.queue.length)) return;   // your orders come first
+  if (!sq.post) sq.post = { x: L.p.x, z: L.p.z };
+  if (sq.stance === 'hold') { if (sq.order) sq.order = null; return; }
+  const P = sq.post, defend = sq.stance === 'defensive';
+  if (defend && Math.hypot(L.p.x - P.x, L.p.z - P.z) > STANCE.leash) { sq.order = { type: 'move', x: P.x, z: P.z, auto: 'return' }; return; }
+  if (sq.order && sq.order.auto === 'return') return;
+  // nearest enemy we can see, near the post (defensive) or near the squad (aggressive)
+  const c = defend ? P : L.p, reach = defend ? (L.W ? L.W.range : 40) + STANCE.defendExtra : STANCE.chase;
+  let e = null, bd = reach;
+  for (const t of G.units) { if (!t.alive || t.team === sq.team || (sq.team === 0 && !t.seen)) continue; const d = Math.hypot(t.p.x - c.x, t.p.z - c.z); if (d < bd) { bd = d; e = t; } }
+  if (e) sq.order = { type: 'amove', x: e.p.x, z: e.p.z, auto: 'chase' };
+  else if (sq.order && sq.order.auto === 'chase') sq.order = defend ? { type: 'move', x: P.x, z: P.z, auto: 'return' } : null;
+}
 function unitAI(u, dt) {
   const sq = u.sq, L = sq.leader;
   if (u.kind === 'veh' && u.type === 'harvester') { harvesterAI(u, dt); return; }
@@ -109,7 +133,7 @@ function unitAI(u, dt) {
     // Reaching the end of a path ends a move order (the planner already stops short of unreachable targets).
     if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order) {
       if (u.gaveUp || sq.order.type === 'attack') { u.retry = (u.retry || 0) + dt; if (u.retry > 2.5) { u.retry = 0; u.gaveUp = false; clearGoal(u); } }
-      else { sq.order = null; clearGoal(u); }
+      else { nextOrder(sq); clearGoal(u); }
     }
     if (u.kind === 'veh' && u.backT > 0) reverseVeh(u, dt);
     else if (st) { if (u.kind === 'veh') driveVeh(u, st[0], st[1], st[2], dt); else moveInf(u, st[0], st[1], u.speed, dt); }
@@ -156,7 +180,7 @@ function harvestTick(u, dt) {
   if (r && u.carry > 0 && Math.hypot(r.dock.x - u.p.x, r.dock.z - u.p.z) < 4.5 && u.spd < 1.5) {
     u.unloadT += dt;
     if (u.unloadT >= ECON.unloadTime) {
-      const mult = (G.players[u.team].research.oreProc ? 1.25 : 1) * (BUILDINGS.refinery.lvlIncome[r.lvl - 1]);
+      const mult = (G.players[u.team].research.oreProc ? RESEARCH.oreProc.mult : 1) * (BUILDINGS.refinery.lvlIncome[r.lvl - 1]);
       const val = Math.round(u.carry * mult); G.players[u.team].credits += val; G.players[u.team].mined += val; u.carry = 0; u.unloadT = 0;
       G.players[u.team].incomeLog.push([G.time, val]);
       return 'unloaded';
@@ -230,6 +254,8 @@ function combat(u, dt) {
   if (!u.W) return;
   const W = u.W;
   u.cool -= dt; if (u.rl > 0) { u.rl -= dt; if (u.rl <= 0) { u.rl = 0; u.mag = W.mag; } }
+  // hold fire: no shooting unless the squad was ordered to attack something (an ambush waits for your word)
+  if (u.sq.stance === 'hold' && u !== G.P && !(u.sq.order && u.sq.order.type === 'attack')) { u.tgt = null; return; }
   u.scan -= dt;
   if (u.scan <= 0) { u.scan = 0.35 + Math.random() * 0.2; u.tgt = findTarget(u, u.p, W, u.team); }
   const t = u.tgt, isVeh = u.kind === 'veh';
@@ -392,8 +418,8 @@ function complete(b, q) {
     if (b.team === 0) toast(b.B.name + ' upgraded to level ' + b.lvl, 'good');
   } else if (q.kind === 'research') {
     pl.research[q.key] = true; delete pl.researching[q.key];
-    if (q.key === 'infArmor') for (const u of G.units) if (u.alive && u.team === b.team && u.kind === 'inf') { u.maxhp *= 1.2; u.hp *= 1.2; }
-    if (q.key === 'vehArmor') for (const u of G.units) if (u.alive && u.team === b.team && u.kind === 'veh') { u.maxhp *= 1.25; u.hp *= 1.25; }
+    if (q.key === 'infArmor') for (const u of G.units) if (u.alive && u.team === b.team && u.kind === 'inf') { u.maxhp *= RESEARCH.infArmor.mult; u.hp *= RESEARCH.infArmor.mult; }
+    if (q.key === 'vehArmor') for (const u of G.units) if (u.alive && u.team === b.team && u.kind === 'veh') { u.maxhp *= RESEARCH.vehArmor.mult; u.hp *= RESEARCH.vehArmor.mult; }
     if (b.team === 0) toast(RESEARCH[q.key].name + ' researched', 'good');
   }
 }
@@ -535,6 +561,7 @@ function repairVehicles(dt) {
 export function sim(dt) {
   G.time += dt;
   for (const u of G.units) if (u.sup && G.time - u.supT > COMBAT.supDelay) u.sup = Math.max(0, u.sup - COMBAT.supDecay * dt);
+  for (const sq of G.squads) if (sq.stance && !sq.dead) stanceTick(sq, dt);
   for (const u of G.units) if (u.alive && u !== G.P) unitAI(u, dt);
   if (G.P && G.P.alive && G.P.kind === 'veh' && G.P.type === 'harvester') harvestTick(G.P, dt);
   separate();

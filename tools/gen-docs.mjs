@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, upgradeCostFor } from '../src/config.js';
+import { upgradeEffects, researchEffects, researchSummary, lineText } from '../src/effects.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const n = v => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -91,7 +92,11 @@ B.unlocks = table(['Unlock', 'Requires'], [
   ...Object.values(SQUADS).map(q => [q.name, reqTxt(q.req)]), ...Object.values(VEHICLES).map(v => [v.name, reqTxt(v.req)]),
   ['Research', 'Armory'], ['Structures', 'any finished structure within the build radius'],
 ]);
-B.research = table(['Research', 'Cost', 'Time', 'Effect'], Object.values(RESEARCH).map(r => [r.name, n(r.cost), s(r.time), r.desc]), ['---', 'r', 'r', '---']);
+B.research = table(['Research', 'Cost', 'Time', 'Effect', 'Exactly'], Object.entries(RESEARCH).map(([k, r]) => [r.name, n(r.cost), s(r.time), researchSummary(k), researchEffects(k).map(lineText).join('<br>')]), ['---', 'r', 'r', '---', '---']);
+// the same text the command card shows on each upgrade button (src/effects.js)
+B.upgradeEffects = table(['Structure', 'Step', 'Cost', 'Time', 'Exactly'],
+  Object.keys(BUILDINGS).flatMap(k => [1, 2].map(l => { const c = upgradeCostFor(k, l); return [BUILDINGS[k].name, `${l} → ${l + 1}`, n(c.cost), s(c.time), upgradeEffects(k, l).map(lineText).join('<br>')]; })),
+  ['---', '---', 'r', 'r', '---']);
 B.squads = table(['Squad', 'Cost', 'Time', 'Soldiers', 'Total health', 'Requires'],
   Object.values(SQUADS).map(q => [q.name, n(q.cost), s(q.time), q.roster.map((r, i) => (i === 0 ? 'Leader ' : '') + lc(INFANTRY[r].name)).join(', '), n(Math.round(squadHp(q.roster))), reqTxt(q.req)]),
   ['---', 'r', 'r', '---', 'r', '---']);

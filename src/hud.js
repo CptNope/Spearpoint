@@ -1,6 +1,6 @@
 // DOM HUD, overlay canvas (health bars, order lines) and minimap.
 import { THREE, camera, TAU, clamp } from './engine.js';
-import { G, mineSquads, selectedSquads, pop } from './state.js';
+import { G, mineSquads, selectedSquads, pop, listOrder, groupSquads } from './state.js';
 import { BUILDINGS, BUILD_MENU, SQUADS, VEHICLES, RESEARCH, ECON, TEAM, UPGRADE } from './config.js';
 import { hgt, groundColor, groundY, SIZE, HALF, ORE, POINTS, trees } from './world.js';
 
@@ -21,10 +21,13 @@ export function status(s) {
   if (u && u.type === 'harvester') return { toField: 'Heading to ore', mine: 'Mining', toRef: 'Returning ' + Math.round(u.carry), unload: 'Unloading' }[u.hs] || 'Idle';
   const alive = s.units.filter(x => x.alive);
   if (alive.length && alive.filter(pinned).length * 2 >= alive.length) return 'Pinned down';
-  const o = s.order;
-  if (o && o.type === 'move') return 'Moving';
-  if (o && o.type === 'amove') return 'Attack-moving';
-  if (o && o.type === 'attack') return 'Attacking ' + (o.tgt.isBuilding ? o.tgt.B.name.toLowerCase() : o.tgt.sq.call);
+  const o = s.order, more = s.queue && s.queue.length ? ` (+${s.queue.length})` : '';
+  if (o && o.auto === 'chase') return 'Chasing';
+  if (o && o.auto === 'return') return 'Returning to post';
+  if (o && o.type === 'move') return 'Moving' + more;
+  if (o && o.type === 'amove') return 'Attack-moving' + more;
+  if (o && o.type === 'attack') return 'Attacking ' + (o.tgt.isBuilding ? o.tgt.B.name.toLowerCase() : o.tgt.sq.call) + more;
+  if (s.stance === 'hold') return 'Holding fire';
   if (s.units.some(x => x.alive && x.tgt)) return 'Engaging';
   return 'Holding';
 }
@@ -33,7 +36,7 @@ const sqLabel = s => s.type === 'veh' ? s.units[0].V.name : SQUADS[s.type].name;
 /* ---------- slow HUD (5 Hz) ---------- */
 let lastCard = '', lastArmy = '', lastBuild = '', lastHelp = '';
 const HELP = {
-  cmd: '<kbd>Left-click</kbd> select · drag box · <kbd>Right-click</kbd> move, attack, harvest or set rally · <kbd>Ctrl</kbd>+right attack-move · <kbd>Double-click</kbd>/<kbd>F</kbd> take control · <kbd>WASD</kbd> pan · <kbd>Q</kbd><kbd>E</kbd> rotate',
+  cmd: '<kbd>Left-click</kbd> select · drag box · <kbd>Right-click</kbd> move, attack, harvest or set rally · <kbd>Ctrl</kbd>+right attack-move · <kbd>Shift</kbd>+right queue · <kbd>Alt</kbd>+<kbd>1–9</kbd> save group · <kbd>Double-click</kbd>/<kbd>F</kbd> take control · <kbd>WASD</kbd> pan · <kbd>Q</kbd><kbd>E</kbd> rotate',
   direct: '<kbd>WASD</kbd> move or drive · <kbd>Click</kbd> fire · <kbd>Right</kbd> aim · <kbd>R</kbd> reload · <kbd>V</kbd> view · <kbd>T</kbd> send squad · <kbd>G</kbd> follow/hold · <kbd>Q</kbd><kbd>E</kbd> switch soldier · <kbd>Tab</kbd> command',
   place: '<kbd>Left-click</kbd> place · <kbd>Shift</kbd>+click place another · <kbd>Right-click</kbd> or <kbd>Esc</kbd> cancel',
   'cmd-pad': '<kbd>LS</kbd> cursor · <kbd>RS</kbd> pan · <kbd>D-pad</kbd> zoom/rotate · <kbd>A</kbd> select (hold to box) · <kbd>X</kbd> order · <kbd>RT</kbd>+<kbd>X</kbd> attack-move · <kbd>Y</kbd> take control · <kbd>LB</kbd><kbd>RB</kbd> groups · <kbd>B</kbd> clear',
@@ -47,13 +50,16 @@ export function hudSlow() {
   $('#inc').textContent = '+' + fmt(inc) + ' per minute';
   $('#pop').textContent = 'Army ' + pop(0) + ' / ' + ECON.popCap;
   // army list
-  const ms = mineSquads(0);
+  const ms = listOrder();   // same order the number keys use
   const groups = [['Infantry', ms.filter(s => s.type !== 'veh')], ['Vehicles', ms.filter(s => s.type === 'veh' && s.units[0].type !== 'harvester')], ['Harvesters', ms.filter(s => s.type === 'veh' && s.units[0].type === 'harvester')]];
+  // the key column: control groups the squad belongs to (highlighted), else its list number if no group took that key
+  const inGroups = id => Object.keys(G.groups).filter(k => groupSquads(+k).some(s => s.id === id));
+  const keyFor = (s, n) => { const g = inGroups(s.id); return g.length ? `<b>${g.join('')}</b>` : n <= 9 && !groupSquads(n).length ? n : ''; };
   let n = 0;
   const army = groups.filter(g => g[1].length).map(([t, list]) => `<h3>${t}</h3>` + list.map(s => {
     n++; const al = s.units.filter(u => u.alive), u0 = al[0];
     const bar = s.type === 'veh' ? `<span class="hp"><b style="width:${Math.round(u0.hp / u0.maxhp * 100)}%"></b></span>` : `<span class="pips">${s.units.map(u => `<i class="${u.alive ? '' : 'x'}"></i>`).join('')}</span>`;
-    return `<button class="sq${s.sel ? ' on' : ''}${G.P && G.P.sq === s ? ' you' : ''}" data-s="${s.id}"><span class="k">${n <= 9 ? n : ''}</span><span class="nm">${esc(s.call)}</span><span class="st">${esc(status(s))}</span>${bar}</button>`;
+    return `<button class="sq${s.sel ? ' on' : ''}${G.P && G.P.sq === s ? ' you' : ''}" data-s="${s.id}"><span class="k">${keyFor(s, n)}</span><span class="nm">${esc(s.call)}</span><span class="st">${esc(status(s))}</span>${bar}</button>`;
   }).join('')).join('') || '<p class="tip">No units. Train squads at the barracks.</p>';
   if (army !== lastArmy) { $('#armylist').innerHTML = army; lastArmy = army; }
   // build menu
@@ -75,6 +81,12 @@ export function hudSlow() {
   $('#modeTxt').textContent = G.paused ? 'Paused · press P' : G.mode === 'cmd' ? 'Command view' : (G.mode === 'fp' ? 'First person · ' : 'Third person · ') + (G.P ? G.P.name : '');
 }
 function btn(attrs, title, sub, dis, extra = '') { return `<button class="ab" ${attrs} ${dis ? 'aria-disabled="true" title="' + esc(dis) + '"' : ''}><span class="nm">${title}</span><span class="cost">${sub}</span>${extra}</button>`; }
+// stance buttons for the selected squads (harvesters have none); the active one is lit
+const STANCES = [['aggressive', 'Aggressive', 'Chases any enemy it sees'], ['defensive', 'Defensive', 'Fights near its post, then returns'], ['hold', 'Hold fire', 'Shoots only when ordered to attack']];
+function stanceRow(sqs) {
+  const st = sqs.filter(s => s.stance); if (!st.length) return '';
+  return `<div class="stances">${STANCES.map(([k, name, d]) => `<button class="ab st${st.every(s => s.stance === k) ? ' on' : ''}" data-stance="${k}" title="${d}"><span class="nm">${name}</span><span class="ds">${d}</span></button>`).join('')}</div>`;
+}
 function cardHTML() {
   const pl = G.players[0], b = G.selB;
   if (G.placing) { const B = BUILDINGS[G.placing.type]; return `<div class="ch"><h3>Placing ${B.name}</h3><span class="tag">${fmt(B.cost)} credits</span></div><p class="tip">${esc(G.placing.reason || 'Pick a spot near your base.')}</p>`; }
@@ -86,9 +98,10 @@ function cardHTML() {
     const acts = [];
     if (B.trains) for (const k of B.trains) { const S = SQUADS[k], lock = S.req && !reqMet(S.req) ? reqText(S.req) : pl.credits < S.cost ? 'Not enough credits' : ''; acts.push(btn(`data-q="squad:${k}"`, S.name, fmt(S.cost), lock)); }
     if (B.builds) for (const k of B.builds) { const Vt = VEHICLES[k], lock = Vt.req && !reqMet(Vt.req) ? reqText(Vt.req) : pl.credits < Vt.cost ? 'Not enough credits' : ''; acts.push(btn(`data-q="veh:${k}"`, Vt.name, fmt(Vt.cost), lock)); }
-    if (B.research) for (const k in RESEARCH) { const R = RESEARCH[k], done = pl.research[k], going = pl.researching[k]; acts.push(btn(`data-q="research:${k}"`, R.name, done ? 'Done' : going ? 'In progress' : fmt(R.cost), done || going ? (done ? 'Already researched' : 'Researching') : pl.credits < R.cost ? 'Not enough credits' : '', `<span class="ds">${R.desc}</span>`)); }
+    if (B.research) for (const k in RESEARCH) { const R = RESEARCH[k], done = pl.research[k], going = pl.researching[k]; acts.push(btn(`data-q="research:${k}" data-wide="1"`, R.name, done ? 'Done' : going ? 'In progress' : `${fmt(R.cost)} · ${R.time} s`, done || going ? (done ? 'Already researched' : 'Researching') : pl.credits < R.cost ? 'Not enough credits' : '', fxHTML(researchEffects(k, pl.research)))); }
     const up = upCost(b);
-    if (up) acts.push(btn('data-q="upgrade:"', 'Upgrade to level ' + (b.lvl + 1), fmt(up.cost), b.queue.some(q => q.kind === 'upgrade') ? 'Already upgrading' : pl.credits < up.cost ? 'Not enough credits' : '', `<span class="ds">${upText(b)}</span>`));
+    if (up) acts.push(btn('data-q="upgrade:" data-wide="1"', 'Upgrade to level ' + (b.lvl + 1), `${fmt(up.cost)} · ${up.time} s`, b.queue.some(q => q.kind === 'upgrade') ? 'Already upgrading' : pl.credits < up.cost ? 'Not enough credits' : '', fxHTML(upgradeEffects(b.type, b.lvl, pl.research))));
+    else if (b.type !== 'hq' || b.lvl >= 3) acts.push(`<p class="tip maxed">Level ${b.lvl}: fully upgraded</p>`);
     const armed = G.sellArm && G.sellArm.b === b && performance.now() - G.sellArm.t < 3000;
     if (b.type !== 'hq') acts.push(`<button class="ab sell${armed ? ' armed' : ''}" data-sell="1"><span class="nm">${armed ? 'Click again to sell' : 'Sell'}</span><span class="cost">+${fmt(b.invested * ECON.sellRefund * b.hp / b.maxhp)}</span></button>`);
     h += `<div class="acts">${acts.join('')}</div>`;
@@ -103,21 +116,21 @@ function cardHTML() {
     h += `<div class="units">${al.map(u => `<button class="un" data-u="${u.id}"><span class="nm">${esc(u.kind === 'inf' ? u.I.name : u.V.name)}${u === s.leader && al.length > 1 ? '<em>Lead</em>' : ''}</span><span class="hp"><b style="width:${Math.round(u.hp / u.maxhp * 100)}%"></b></span></button>`).join('')}</div>`;
     const u0 = al[0];
     if (u0 && u0.type === 'harvester') h += `<p class="tip">Carrying ${Math.round(u0.carry)} / ${ECON.harvesterLoad} ore. Right-click an ore field to send it there.</p>`;
-    else h += '<p class="tip">' + ({ touch: 'Double-tap a soldier to take control · Tap to move · Long-press to attack-move', pad: '<kbd>Y</kbd> take control · <kbd>X</kbd> move or attack · <kbd>LT</kbd> halt' }[G.input.device] || 'Click a soldier to take control · Right-click to move or attack · <kbd>H</kbd> halt') + '</p>';
+    else h += stanceRow([s]) + '<p class="tip">' + ({ touch: 'Double-tap a soldier to take control · Tap to move · Long-press to attack-move', pad: '<kbd>Y</kbd> take control · <kbd>X</kbd> move or attack · <kbd>LT</kbd> halt' }[G.input.device] || 'Click a soldier to take control · Right-click to move or attack · <kbd>H</kbd> halt') + '</p>';
     return h;
   }
-  if (sel.length > 1) return `<div class="ch"><h3>${sel.length} groups selected</h3></div><p class="tip">${sel.map(s => esc(s.call)).join(' · ')}</p><p class="tip">Right-click to move, Ctrl+right-click to attack-move.</p>`;
+  if (sel.length > 1) return `<div class="ch"><h3>${sel.length} groups selected</h3></div><p class="tip">${sel.map(s => esc(s.call)).join(' · ')}</p>${stanceRow(sel)}<p class="tip">Right-click to move, Ctrl+right-click to attack-move, Shift to queue. Ctrl or Alt + 1–9 saves a group.</p>`;
   return `<div class="ch"><h3>Command</h3></div><p class="tip">Select units with a click or a drag. Click a structure to train units, research or upgrade. Build from the menu on the right.</p>`;
 }
 import { meets as reqMet, reqText, pinned } from './sim.js';
 import { upgradeCost as upCost } from './entities.js';
-function upText(b) {
-  const B = b.B, i = b.lvl;
-  if (b.type === 'hq') return '+35% health, wider build area';
-  if (B.weapon) return '+40% damage, +12% range, +50% health';
-  if (B.lvlSpeed) return '+25% production speed' + (b.type === 'barracks' && i === 1 ? ', unlocks AT team' : b.type === 'factory' && i === 1 ? ', unlocks battle tank' : '');
-  if (B.lvlIncome) return '+15% ore value';
-  return '+30% health';
+import { upgradeEffects, researchEffects } from './effects.js';
+// exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own
+function fxHTML(lines) {
+  const out = []; let vals = [];
+  const flush = () => { if (vals.length) out.push(`<span class="fx">${vals.join(' · ')}</span>`); vals = []; };
+  for (const l of lines) { if (l.text) { flush(); out.push(`<span class="fx note">${esc(l.text)}</span>`); } else vals.push(`${esc(l.label)} ${esc(String(l.from))} → <b>${esc(String(l.to))}</b>`); }
+  flush(); return out.join('');
 }
 function qName(q) { return q.kind === 'squad' ? SQUADS[q.key].name : q.kind === 'veh' ? VEHICLES[q.key].name : q.kind === 'research' ? RESEARCH[q.key].name : 'Upgrade'; }
 
@@ -156,11 +169,18 @@ export function drawOverlay() {
   oc.font = '600 12px "Chakra Petch",sans-serif'; oc.textAlign = 'center';
   const cmd = G.mode === 'cmd';
   if (cmd) {
+    // each selected squad's orders as a chain: leader → current order → queued orders, numbered
     for (const s of selectedSquads()) {
-      const L = s.leader, o = s.order; if (!L || !o) continue;
-      const t = o.type === 'attack' ? (o.tgt.isBuilding ? o.tgt : o.tgt.p) : o;
-      const a = project(L.p.x, L.p.y + 0.3, L.p.z), b = project(t.x, groundY(t.x, t.z) + 0.3, t.z); if (!a || !b) continue;
-      oc.setLineDash([6, 6]); oc.strokeStyle = o.type === 'move' ? 'rgba(141,255,176,.8)' : 'rgba(255,90,60,.85)'; oc.lineWidth = 1.5; oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.stroke(); oc.setLineDash([]);
+      const L = s.leader; if (!L || !s.order) continue;
+      let a = project(L.p.x, L.p.y + 0.3, L.p.z);
+      [s.order, ...(s.queue || [])].forEach((o, i) => {
+        const t = o.type === 'attack' ? (o.tgt.isBuilding ? o.tgt : o.tgt.p) : o, b = project(t.x, groundY(t.x, t.z) + 0.3, t.z);
+        if (a && b) {
+          oc.setLineDash([6, 6]); oc.strokeStyle = o.type === 'move' ? 'rgba(141,255,176,.8)' : 'rgba(255,90,60,.85)'; oc.lineWidth = 1.5; oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.stroke(); oc.setLineDash([]);
+          if (s.queue && s.queue.length) { oc.fillStyle = 'rgba(10,14,18,.75)'; oc.beginPath(); oc.arc(b[0], b[1], 7, 0, Math.PI * 2); oc.fill(); oc.fillStyle = '#fff'; oc.fillText(String(i + 1), b[0], b[1] + 4); }
+        }
+        a = b;
+      });
     }
     const b = G.selB;
     if (b && b.alive && b.team === 0 && b.rally && (b.B.trains || b.B.builds)) { const a = project(b.x, b.y + 1, b.z), r = project(b.rally.x, groundY(b.rally.x, b.rally.z) + 0.3, b.rally.z); if (a && r) { oc.setLineDash([4, 6]); oc.strokeStyle = 'rgba(255,207,90,.9)'; oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(r[0], r[1]); oc.stroke(); oc.setLineDash([]); oc.fillStyle = '#ffcf5a'; oc.beginPath(); oc.arc(r[0], r[1], 4, 0, TAU); oc.fill(); } }

@@ -1,6 +1,6 @@
 // Creating, damaging and destroying units, vehicles and buildings.
 import { THREE, V, fwd, rgt, rand, dxz } from './engine.js';
-import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, upgradeCostFor } from './config.js';
+import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, upgradeCostFor } from './config.js';
 import { G } from './state.js';
 import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, navVersion } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
@@ -15,9 +15,10 @@ function baseUnit(sq, x, z, h) {
   return { id: UID++, sq, team: sq.team, p: V(x, groundY(x, z), z), h, mh: h, th: h, pitch: 0, spd: 0, vel: 0, tgt: null, scan: Math.random() * 0.4, cool: 0, rl: 0,
     alive: true, dead: 0, walk: Math.random() * 6, flash: 0, seen: false, gone: false, path: null, pi: 0, stuck: 0, lastD: 1e9, repath: 0 };
 }
+// stance: your squads only (aggressive / defensive / hold); the AI keeps its own logic, so soak results stay comparable
 function newSquad(team, type, call) {
   const pl = G.players[team], k = call ? 0 : pl.callIdx++;
-  const sq = { id: SID++, team, type, call: call || CALLS[team][k % 16] + (k >= 16 ? ' ' + (1 + (k / 16 | 0)) : ''), units: [], leader: null, order: null, hold: null, follow: true, sel: false, dead: false, think: 0.5 + Math.random() * 2, role: null };
+  const sq = { id: SID++, team, type, call: call || CALLS[team][k % 16] + (k >= 16 ? ' ' + (1 + (k / 16 | 0)) : ''), units: [], leader: null, order: null, queue: [], post: null, stance: team === 0 && !G.auto ? 'defensive' : null, hold: null, follow: true, sel: false, dead: false, think: 0.5 + Math.random() * 2, role: null };
   G.squads.push(sq);
   return sq;
 }
@@ -28,7 +29,7 @@ export function spawnSquad(team, type, x, z, h) {
     const s = SLOTS[i], u = baseUnit(sq, x + rx * s[0] + fx * s[1], z + rz * s[0] + fz * s[1], h);
     const I = INFANTRY[role];
     Object.assign(u, { kind: 'inf', type: role, slot: i, I, W: WEAPONS[I.weapon], name: sq.call + ' ' + (i + 1), radius: 0.45, speed: I.speed });
-    u.maxhp = I.hp * (i === 0 ? 1.15 : 1) * (res(team).infArmor ? 1.2 : 1); u.hp = u.maxhp; u.mag = u.W.mag;
+    u.maxhp = I.hp * (i === 0 ? 1.15 : 1) * (res(team).infArmor ? RESEARCH.infArmor.mult : 1); u.hp = u.maxhp; u.mag = u.W.mag;
     u.m = makeInfantry(team, role);
     sq.units.push(u); G.units.push(u);
   });
@@ -39,8 +40,9 @@ export function spawnVehicle(team, type, x, z, h) {
   const Vt = VEHICLES[type], sq = newSquad(team, 'veh', Vt.name + ' ' + (G.squads.filter(s => s.team === team && s.type === 'veh' && s.units[0]?.type === type).length + 1));
   const u = baseUnit(sq, x, z, h);
   Object.assign(u, { kind: 'veh', type, slot: 0, V: Vt, W: Vt.weapon ? WEAPONS[Vt.weapon] : null, name: sq.call, radius: Vt.radius, speed: Vt.speed, carry: 0, hs: 'toField', field: null, unloadT: 0, dock: null });
-  u.maxhp = Vt.hp * (res(team).vehArmor ? 1.25 : 1); u.hp = u.maxhp; u.mag = u.W ? u.W.mag : 0;
+  u.maxhp = Vt.hp * (res(team).vehArmor ? RESEARCH.vehArmor.mult : 1); u.hp = u.maxhp; u.mag = u.W ? u.W.mag : 0;
   u.m = makeVehicle(team, type);
+  if (type === 'harvester' || !u.W) sq.stance = null;   // harvesters don't fight
   sq.units.push(u); sq.leader = u; G.units.push(u);
   return sq;
 }
@@ -51,7 +53,7 @@ export const tpos = t => (t.isBuilding ? t : t.p);
 export const tdist = (a, t) => dxz(a, tpos(t)) - (t.isBuilding ? t.r : 0);
 export function dmgMult(src) {
   if (!src || src.isBuilding) return src && src.isBuilding ? BUILDINGS[src.type].lvlDmg?.[src.lvl - 1] || 1 : 1;
-  return src.kind === 'inf' && res(src.team).infWeapons ? 1.2 : 1;
+  return src.kind === 'inf' && res(src.team).infWeapons ? RESEARCH.infWeapons.mult : 1;
 }
 
 /* ---------- damage ---------- */
@@ -113,7 +115,7 @@ export const upgradeCost = b => upgradeCostFor(b.type, b.lvl);
 export function applyLevel(b) {
   const B = b.B, frac = b.hp / b.maxhp;
   b.lvl++;
-  b.maxhp = B.hp * (B.lvlHp ? B.lvlHp[b.lvl - 1] : 1); b.hp = b.maxhp * Math.min(1, frac + 0.25);
+  b.maxhp = B.hp * (B.lvlHp ? B.lvlHp[b.lvl - 1] : 1); b.hp = b.maxhp * Math.min(1, frac + UPGRADE.repair);
   syncBuilding(b);
 }
 export function buildRadius(team) {

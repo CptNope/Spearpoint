@@ -1,6 +1,6 @@
 # ADR 0014: Fog of war: units seen by proximity, structures remembered once spotted
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0032](0032-grid-fog-and-artillery.md)
 - **Date:** 2026-12-03
 - **Area:** Gameplay
 

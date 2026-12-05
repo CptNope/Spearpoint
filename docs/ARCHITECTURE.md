@@ -11,6 +11,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/config.js` | **Every tuning number**: weapons, units, squads, vehicles, buildings, upgrades, research, economy, AI build order |
 | `src/engine.js` | Renderer, scene, camera, sky, lights, math helpers, material cache |
 | `src/world.js` | Heightfield, scenery, ore fields, capture points, obstacles, nav grid + A* (a clearance map per team, so gates open for one side), ray queries |
+| `src/fog.js` | Grid fog of war: each side's 4 m visibility grid, `visibleTo`, the fog texture on the ground and the minimap shroud (ADR 0032) |
 | `src/state.js` | The shared state object `G`, small selectors, and power accounting (`powerOf`, `supplyOf`) |
 | `src/models.js` | Merged vertex-coloured models for soldiers (and their first-person rigs), vehicles; buildings and placement ghosts ([ADR 0020](adr/0020-merged-vertex-colour-models.md)) |
 | `src/entities.js` | Spawning, damage, death, building placement rules, levels, transports (`board`, `unload`: riding soldiers leave `G.units`) |

@@ -3,10 +3,11 @@ import { renderer, scene, camera, resize, fwd, rgt, clamp } from './engine.js';
 import { G } from './state.js';
 import { MAP } from './config.js';
 import { buildWorld, EDGE, groundY, POINTS, walkable } from './world.js';
+import { initFog, setFogStrength } from './fog.js';
 import { placeBuilding, spawnSquad, spawnVehicle } from './entities.js';
 import { sim, syncUnit } from './sim.js';
 import { aiTick } from './ai.js';
-import { playerUpdate, updateCamera, startTrans, possess, VM_OFFSETS } from './player.js';
+import { playerUpdate, updateCamera, startTrans, possess, VM_OFFSETS, updateArtyMark } from './player.js';
 import { bindInput, K } from './input.js';
 import { pollGamepad, cursor as padCursor } from './gamepad.js';
 import { bindTouch } from './touch.js';
@@ -20,6 +21,7 @@ addEventListener('resize', () => resize(resizeOverlay));
 
 buildWorld();
 buildMinimapBg();
+initFog();
 
 function setupBase(team) {
   const b = MAP.bases[team], s = team ? -1 : 1;
@@ -73,12 +75,13 @@ function loop(now) {
   if (live && !G.over) {
     resetSoundBudget();
     if (G.mode === 'cmd') cmdPan(dt);
-    playerUpdate(dt, K);
+    playerUpdate(dt, K); updateArtyMark();
     for (let i = 0; i < G.speed && !G.over; i++) { sim(dt); aiTick(dt, 1); if (AUTO) aiTick(dt, 0); checkEnd(); }
   } else if (!G.started) G.cmd.yaw += dt * 0.03;
   if (FAST) { updateFx(live ? dt : 0); return; }   // keeps effect pools from growing; nothing is drawn
   updateCamera(dt);
   updateFx(live ? dt : 0);
+  setFogStrength(G.mode === 'cmd' ? 1 : 0.4);   // lighter fog when you see through a soldier's eyes
   renderer.render(scene, camera);
   drawOverlay();
   if (G.started) { hudT -= dt; if (hudT <= 0) { hudT = 0.2; hudSlow(); } hudFast(); drawMini(); }

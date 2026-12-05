@@ -102,7 +102,10 @@ async def main():
         # --- upgrade buttons state exact effects
         await page.evaluate(f"""() => {{ {JS} const b = D.placeBuilding(0, 'gtower', T.a.leader.p.x + 30, T.a.leader.p.z - 20, true) || G.buildings[G.buildings.length - 1];
           G.squads.forEach(s => s.sel = false); G.selB = G.buildings.find(x => x.team === 0 && x.type === 'gtower'); G.selB.built = 1; }}""")
-        await page.wait_for_timeout(500)
+        try:   # the card refreshes on its own timer: wait for the button rather than a fixed time
+            await page.wait_for_function("() => document.querySelector('#card [data-q=\"upgrade:\"]')", timeout=5000)
+        except Exception:
+            pass
         txt = await page.evaluate("() => document.querySelector('#card [data-q=\"upgrade:\"]').textContent")
         check('Health 900 → 1,350' in txt and 'Range 50 m → 56 m' in txt and 'repairs 25%' in txt, f'gun tower upgrade states exact numbers ({txt[:90]!r}…)')
 

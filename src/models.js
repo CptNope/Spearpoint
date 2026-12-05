@@ -157,6 +157,21 @@ export function makeVehicle(team, type) {
     r.turret = new THREE.Group(); r.turret.position.set(0, 2.45, 0.5); g.add(r.turret);
     r.turret.add(MESH(mgGeo(team), false));
     r.fl = flashMesh(r.turret, [0, 0.2, 1.3], 1.6);
+  } else if (type === 'arty') {
+    // self-propelled howitzer: tracked hull, a big casemate at the back, a long barrel that elevates with range
+    const rw = []; for (const x of [-1.55, 1.55]) for (let i = 0; i < 6; i++) rw.push(P(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 10).rotateZ(Math.PI / 2), VC.metal, x, 0.46, -2.0 + i * 0.8));
+    g.add(MESH(cached(`artyhull${team}`, () => merge([
+      P(B(2.6, 0.7, 4.8), T.body, 0, 1.0, 0), P(B(2.5, 0.45, 1.2), T.body, 0, 1.05, 2.6, 0.45),
+      P(B(0.78, 0.85, 5.6), VC.tread, -1.55, 0.58, 0), P(B(0.78, 0.85, 5.6), VC.tread, 1.55, 0.58, 0), ...rw,
+      P(B(0.85, 0.3, 5.4), T.dark, -1.55, 1.1, 0), P(B(0.85, 0.3, 5.4), T.dark, 1.55, 1.1, 0),
+      P(B(1.8, 0.35, 0.5), VC.dark, 0, 0.9, -2.7), P(B(0.35, 0.18, 0.05), VC.light, -0.95, 1.2, 3.1), P(B(0.35, 0.18, 0.05), VC.light, 0.95, 1.2, 3.1)]))));
+    r.turret = new THREE.Group(); r.turret.position.set(0, 1.75, -0.7); g.add(r.turret);
+    r.turret.add(MESH(cached(`artyturret${team}`, () => merge([
+      P(B(2.3, 1.3, 2.9), T.dark, 0, 0.45, -0.2), P(B(2.1, 0.35, 0.5), T.dark, 0, 0.95, 1.3, 0.4), P(B(0.6, 0.06, 0.6), T.color, 0.5, 1.12, -0.6),
+      P(B(0.5, 0.35, 0.4), VC.olive, -0.75, 1.25, -1.1), P(B(0.12, 1.1, 0.12), VC.dark, 0.95, 1.4, -1.3)]))));
+    r.barrel = new THREE.Group(); r.barrel.position.set(0, 0.55, 1.3); r.turret.add(r.barrel);
+    r.barrel.add(MESH(cached('artygun', () => merge([P(B(0.7, 0.6, 0.6), VC.dark, 0, 0, 0.1), P(CYZ(0.16, 0.18, 4.6), VC.metal, 0, 0, 2.5), P(CYZ(0.26, 0.26, 0.6), VC.dark, 0, 0, 4.7)])), false));
+    r.fl = flashMesh(r.barrel, [0, 0, 5.1], 4.5);
   } else if (type === 'tank') {
     const wheels = []; for (const x of [-1.62, 1.62]) for (let i = 0; i < 6; i++) wheels.push(P(new THREE.CylinderGeometry(0.36, 0.36, 0.5, 10).rotateZ(Math.PI / 2), VC.metal, x, 0.48, -2.0 + i * 0.8));
     g.add(MESH(cached(`tankhull${team}`, () => merge([

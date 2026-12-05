@@ -57,6 +57,9 @@ export const WEAPONS = {
   marksman: { range: 72, dmg: 48,  rof: 1.35, acc: 0.72, spread: 0.003, mag: 8,  reload: 2.6, vs: { inf: 1, veh: 0.08, bld: 0.05 }, zoom: 20, semi: true, sup: 0.1 },
   rocket:   { range: 52, dmg: 110, rof: 5.0,  acc: 0.62, spread: 0.010, mag: 1,  reload: 0,   vs: { inf: 0.45, veh: 1.6, bld: 0.6 }, proj: 'rocket', speed: 42, splash: 2.5, pref: { inf: 1.6, veh: 0.5, bld: 0.8 }, semi: true, sup: 0.35 },
   mg:       { range: 44, dmg: 14,  rof: 0.11, acc: 0.42, spread: 0.035, mag: 120, reload: 3, vs: { inf: 0.7, veh: 0.45, bld: 0.15 }, sup: 0.07 },
+  // artillery (ADR 0032): indirect fire at what your side can see, or at structures it has spotted; shells arc, scatter
+  // with distance and splash units and structures alike
+  howitzer: { range: 150, minRange: 35, dmg: 210, rof: 6.5, acc: 1, spread: 0, mag: 1, reload: 0, vs: { inf: 0.55, veh: 0.6, bld: 1.15 }, proj: 'shell', arc: true, speed: 62, splash: 7, splashBld: true, scatter: 0.035, pref: { inf: 1.2, veh: 1, bld: 0.7 }, semi: true, sup: 0.9 },
   cannon:   { range: 58, dmg: 230, rof: 3.0,  acc: 0.66, spread: 0.006, mag: 1,  reload: 0,   vs: { inf: 0.7, veh: 1, bld: 1 }, proj: 'shell', speed: 90, splash: 3.2, pref: { inf: 1.3, veh: 0.6, bld: 0.8 }, zoom: 30, semi: true, sup: 0.4 },
   smg:      { range: 30, dmg: 9,   rof: 0.12, acc: 0.40, spread: 0.040, mag: 30, reload: 1.8, vs: { inf: 1, veh: 0.08, bld: 0.05 }, sup: 0.04 },
   towerMg:  { range: 50, dmg: 12,  rof: 0.14, acc: 0.55, spread: 0, mag: 999, reload: 0, vs: { inf: 1, veh: 0.25, bld: 0.1 }, sup: 0.06 },
@@ -91,6 +94,7 @@ export const VEHICLES = {
   harvester: { name: 'Harvester', hp: 900,  speed: 5.5, turn: 1.8, radius: 2.3, weapon: null,     cost: 800,  time: 18, pop: 2 },
   scout:     { name: 'Scout car', hp: 380,  speed: 10,  turn: 2.8, radius: 1.6, weapon: 'mg',     cost: 450,  time: 12, pop: 2 },
   apc:       { name: 'APC', hp: 1000, speed: 8, turn: 2.2, radius: 2.0, weapon: 'mg', cost: 650, time: 16, pop: 2, carries: true },   // carries one infantry squad (ADR 0031)
+  arty:      { name: 'Artillery', hp: 650, speed: 4.6, turn: 1.4, radius: 2.2, weapon: 'howitzer', cost: 1100, time: 26, pop: 3, req: { b: 'factory', lvl: 2 } },
   tank:      { name: 'Battle tank', hp: 1400, speed: 5.2, turn: 1.5, radius: 2.2, weapon: 'cannon', cost: 1000, time: 24, pop: 4, req: { b: 'factory', lvl: 2 } },
 };
 
@@ -102,7 +106,7 @@ export const BUILDINGS = {
   power:    { name: 'Power plant',  hp: 1100, r: 5,   h: 7,  cost: 500,  time: 12, supply: 60, lvlHp: [1, 1.3, 1.6], lvlPower: [1, 4 / 3, 5 / 3] },
   refinery: { name: 'Refinery',     hp: 2000, r: 7,   h: 7,  cost: 1400, time: 20, draw: 20, lvlHp: [1, 1.3, 1.6], lvlIncome: [1, 1.15, 1.3], freeUnit: 'harvester' },
   barracks: { name: 'Barracks',     hp: 1800, r: 6.5, h: 5,  cost: 500,  time: 15, draw: 15, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], trains: ['rifle', 'at', 'eng'] },
-  factory:  { name: 'Vehicle factory', hp: 2600, r: 8, h: 7, cost: 1200, time: 25, draw: 25, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], builds: ['harvester', 'scout', 'apc', 'tank'] },
+  factory:  { name: 'Vehicle factory', hp: 2600, r: 8, h: 7, cost: 1200, time: 25, draw: 25, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], builds: ['harvester', 'scout', 'apc', 'tank', 'arty'] },
   armory:   { name: 'Armory',       hp: 1500, r: 5.5, h: 6,  cost: 800,  time: 20, draw: 20, lvlHp: [1, 1.3, 1.6], research: true },
   gtower:   { name: 'Gun tower',    hp: 900,  r: 2.4, h: 6,  cost: 450,  time: 10, draw: 10, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerMg' },
   ctower:   { name: 'Cannon tower', hp: 1300, r: 2.8, h: 6.5, cost: 750, time: 14, draw: 20, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerGun' },
@@ -118,6 +122,8 @@ export const WALL = { seg: 2, maxLen: 80, gap: 0.6 };
 // transports (ADR 0031): a squad boards once its leader is this close to the APC's edge; passengers of a destroyed APC
 // bail out having taken this share of their health
 export const TRANSPORT = { boardReach: 3.5, bailDamage: 0.4 };
+// fog of war (ADR 0032): how far each kind of unit or structure sees, in metres (structures add their radius)
+export const VISION = { infantry: 60, vehicle: 60, scout: 95, arty: 40, building: 45, tower: 65 };
 // upgrade cost/time as a fraction of the building's cost (HQ uses a flat price)
 export const UPGRADE = { costFrac: [0.5, 1.0], timeFrac: [0.8, 1.1], hqCost: [1200, 2000], hqTime: [25, 35], maxLvl: 3, repair: 0.25 };   // repair: share of health restored by an upgrade
 // cost and time to go from `lvl` to lvl + 1 (null at max level). Shared by the game and tools/gen-docs.mjs.
@@ -168,6 +174,7 @@ export const AI = {
   captureSendAt: 0.75,    // engineers with a siege go in once its objective (barracks or factory) drops below this health…
   spareWithin: 40,        // …and within this many metres of it, the wave stops shooting it so it can be captured
   apcDropAt: 12,          // its APC lets the engineers out this close to the objective's edge
+  artyMax: 1,             // artillery pieces it keeps (more made AI-vs-AI games drag: they shell every incoming wave)
   flankChance: 0.4,       // waves of 4+ squads split into two prongs this often
   flankAngle: 0.7,        // radians: how far round the objective the second prong's approach swings (about 40 degrees)
   vehicleReady: 0.75,     // repaired vehicles rejoin waves above this health

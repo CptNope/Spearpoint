@@ -4,11 +4,11 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 ## Now / next / later
 
-| Shipped (v0.3) | Shipped (v0.4 Tactics) | Now (v0.5 Combined arms) and next (v0.6–v1.0) |
+| Shipped (v0.4 Tactics) | Shipped (v0.5 Combined arms) | Next (v0.6–v1.0) |
 |---|---|---|
-| ✅ New soldier and vehicle models, animation | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid, ✅ engineers, ✅ walls and gates, ✅ APC; ⚪ artillery |
-| ✅ Shooting feel: viewmodels, aiming down sights, tracers, impacts, sound | ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ⚪ Settings, audio layers, instanced infantry |
-| ✅ Controller and touch controls | ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ⚪ Maps, skirmish setup, difficulty, saves |
+| ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid; ✅ engineers (capture, repair) | ⚪ Settings, audio layers, instanced infantry |
+| ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ✅ Walls and gates; ✅ APC | ⚪ Maps, skirmish setup, difficulty, saves |
+| ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ✅ **Grid fog of war and artillery** | ⚪ Terrain line of sight, AI personalities |
 
 ```mermaid
 timeline
@@ -103,7 +103,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | AI flanking | M | ✅ | Waves are predictable. | Waves split into two prongs about 40% of the time ✅ (40% of waves with 4+ squads; 21 of 75 launches in a sample). The second prong swings about 40° round the objective and clears its own side's towers ([ADR 0028](adr/0028-ai-scouting-and-flanking.md)) |
 | AI scouting | S | ✅ | The AI currently "knows" where your base is. | The AI sends a scout first ✅ (a rifle squad, then a scout car) and only targets structures it has spotted ✅. Both AIs find the enemy base in about 80 s in soak runs |
 
-## v0.5 — Combined arms 🟡
+## v0.5 — Combined arms ✅
 
 | Feature | Size | Status | Notes |
 |---|:-:|---|---|
@@ -111,7 +111,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Engineers** | M | ✅ | Capture enemy structures and repair friendly ones in the field. Shipped: capture below 50% health (one engineer used, HQ excluded), free repair of structures and vehicles, idle auto-repair. The AI repairs with them and captures siege objectives (holding fire so they survive); an engineer you control captures with F |
 | **Walls and gates** | M | ✅ | Drag to build. They mark the nav grid. Shipped: 2 m segments laid by two clicks or a drag; gates that open for their own side only (a clearance map per team); a warning, not a refusal, when walls seal you in; the AI breaches walls on its way ([ADR 0030](adr/0030-walls-gates-and-ai-capture.md)) |
 | **APC** | L | ✅ | Carries one squad. A possessed squad leader can mount and dismount with F. Shipped: board by right-click or F, Unload button, orders to a riding squad drive its APC, passengers bail out hurt when it's destroyed; the AI uses one as its engineers' taxi ([ADR 0031](adr/0031-apc-transport.md)) |
-| Artillery | M | ⚪ | Long range and needs spotting. Arrives with **grid fog of war**, which replaces the proximity model in ADR 0014. |
+| **Artillery** | M | ✅ | Long range and needs spotting. Arrives with **grid fog of war**, which replaces the proximity model in ADR 0014. Shipped: a 4 m visibility grid per side drawn on the ground and minimap; artillery that fires at what its side can see or has spotted, 35–150 m, aimed by camera pitch when you drive it ([ADR 0032](adr/0032-grid-fog-and-artillery.md)) |
 
 ## v0.6 — Feel and performance ⚪
 
@@ -151,7 +151,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 1 | ~~AT team outclasses the tank, and the scout car can't raid~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
 | 2 | Infantry aren't instanced, so draw calls grow with army size. Improved in v0.3: 6 visible merged meshes per soldier instead of 7 simple ones | `models.js` | Medium at the population cap, not yet measured on real hardware | v0.6 instancing; measure first |
 | 3 | The simulation isn't deterministic (variable `dt`, `Math.random`) | `main.js`, `sim.js` | Blocks replays, saves and multiplayer | v0.6 fixed timestep (ADR 0013) |
-| 4 | Enemy structures are visible in 3D before they're scouted | `sim.js` / ADR 0014 | Medium: information leak | v0.5 grid fog |
+| 4 | ~~Enemy structures are visible in 3D before they're scouted~~ | `sim.js` / ADR 0014 | — | ✅ Fixed in v0.5: unknown enemy structures aren't drawn (ADR 0032) |
 | 5 | ~~Followers stand in front of you in first person after you turn in place~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
 | 6 | ~~AI shots ignore cover once a target is chosen~~ | `sim.js` `fireAt` | — | ✅ Fixed in v0.4: cover cuts AI hit chance by 35% |
 | 7 | Harvesters jostle at a shared refinery dock | `sim.js` separation | Low: a little lost income | v0.4: dock queue |
@@ -196,6 +196,8 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 46 | When breaching, the AI breaks the wall segment most directly on its way, not the weakest one (it ignores a gate that would fall sooner) | `ai.js` | Low | Revisit after playtests |
 | 47 | Passengers can't fire from an APC (no firing ports) | `sim.js` | Low | Decide after playtests |
 | 48 | The AI uses its APC only to carry engineers, never to ferry infantry into an assault | `ai.js` | Low | v0.7, with AI personalities |
+| 49 | Sight isn't blocked by hills or trees (the fog grid has no line-of-sight occlusion) | `fog.js` | Medium | v0.7, with new maps |
+| 50 | The AI uses artillery lightly (8–14 shells a match) and never places spotters on purpose | `ai.js` | Low | v0.7, with AI personalities |
 
 ## Risks
 

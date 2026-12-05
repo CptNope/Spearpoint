@@ -2,6 +2,7 @@
 import { ECON, POWER } from './config.js';
 
 export const G = {
+  alerts: [], alertIdx: -1,   // alerts: newest first (hud.js alert())
   started: false, paused: false, over: false, time: 0,
   frozen: false, photo: null,
   groups: {},   // control groups: number -> squad ids (Ctrl/Alt + 1-9)

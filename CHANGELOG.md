@@ -5,7 +5,26 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- v0.6 Feel and performance: settings, audio layers, instanced infantry.
+- Rest of v0.6: instanced infantry (1,227 draw calls at about 190 units; target under 400), audio layers, key remapping, fixed timestep, hit decals.
+
+## [0.6.0-alpha] — 2026-12-05
+
+Settings and alerts (ADR 0033).
+
+### Added
+- **Settings:**
+  - **What you can change:** mouse, controller and touch look sensitivity, invert vertical look, shadows (high, low, off), render scale and volume.
+  - **Where:** Settings on the start screen, or pause (P, the touch Pause button or Start).
+  - **Keeping them:** changes apply at once and are kept in the browser.
+  - **Controller:** the d-pad moves through the panel and A presses its buttons.
+- **Alerts:**
+  - **Events:** structures under attack, complete, destroyed or captured; squads lost; units ready; and, new, your squads and vehicles under fire (at most once per squad every 25 s).
+  - **On the minimap:** each one pings it, and bad ones beep.
+  - **Jumping there:** Space jumps the camera to the newest alert, and pressing again steps through older ones. Controller: left-stick click. Touch: tap the alert. Alert toasts stay 5 s and say how to jump there.
+- `tests/settings_alerts_test.py`: 19 checks.
+
+### Changed
+- **Space** centres on your selection only when there's been no alert in the last minute.
 
 ## [0.5.0] — 2026-12-05
 

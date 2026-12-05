@@ -36,6 +36,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0030](0030-walls-gates-and-ai-capture.md) | Walls, gates that open for one side, and engineers the AI and the player's own soldier can use | Game | Accepted |
 | [0031](0031-apc-transport.md) | An APC carries one squad, whose soldiers leave the field while they ride | Game | Accepted |
 | [0032](0032-grid-fog-and-artillery.md) | Grid fog of war, and artillery that fires at what its side can see | Game | Accepted |
+| [0033](0033-settings-and-alerts.md) | Settings kept in the browser, opened by pausing; alerts you can jump to | UI | Accepted |
 
 ## How the decisions connect
 
@@ -65,6 +66,7 @@ flowchart LR
       A0030 --> A0031[0031 APC]
       A0014 -.->|superseded by| A0032[0032 Grid fog, artillery]
       A0028 --> A0032
+      A0019 --> A0033[0033 Settings and alerts]
       A0024 --> A0030
     end
     subgraph Quality

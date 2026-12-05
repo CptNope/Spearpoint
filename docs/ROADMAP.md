@@ -6,7 +6,7 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 | Shipped (v0.4 Tactics) | Shipped (v0.5 Combined arms) | Next (v0.6–v1.0) |
 |---|---|---|
-| ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid; ✅ engineers (capture, repair) | ⚪ Settings, audio layers, instanced infantry |
+| ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid; ✅ engineers (capture, repair) | ✅ Settings, ✅ alerts; ⚪ instanced infantry, audio layers |
 | ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ✅ Walls and gates; ✅ APC | ⚪ Maps, skirmish setup, difficulty, saves |
 | ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ✅ **Grid fog of war and artillery** | ⚪ Terrain line of sight, AI personalities |
 
@@ -113,16 +113,16 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **APC** | L | ✅ | Carries one squad. A possessed squad leader can mount and dismount with F. Shipped: board by right-click or F, Unload button, orders to a riding squad drive its APC, passengers bail out hurt when it's destroyed; the AI uses one as its engineers' taxi ([ADR 0031](adr/0031-apc-transport.md)) |
 | **Artillery** | M | ✅ | Long range and needs spotting. Arrives with **grid fog of war**, which replaces the proximity model in ADR 0014. Shipped: a 4 m visibility grid per side drawn on the ground and minimap; artillery that fires at what its side can see or has spotted, 35–150 m, aimed by camera pitch when you drive it ([ADR 0032](adr/0032-grid-fog-and-artillery.md)) |
 
-## v0.6 — Feel and performance ⚪
+## v0.6 — Feel and performance 🟡
 
 | Feature | Size | Notes |
 |---|:-:|---|
-| Instanced infantry | L | One `InstancedMesh` per body part per team. Target: under 400 draw calls at the population cap. |
+| Instanced infantry | L | One `InstancedMesh` per body part per team. Target: under 400 draw calls at the population cap. **Measured:** 1,227 draw calls with about 190 units on the field (82 at the start). |
 | Fixed 30 Hz timestep with interpolation | M | Supersedes ADR 0013. Unblocks replays and saves. |
-| Settings menu | S | Sensitivity, invert Y, shadow quality, render scale, volume, all stored in localStorage. |
+| **Settings menu** | S | ✅ Sensitivity, invert Y, shadow quality, render scale, volume, all stored in localStorage. Opens from the start screen and on pause; controller-navigable ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | More audio | M | Engines, ambience, short voice lines ("Unit ready", "Base under attack"). Builds on the layered gunfire from v0.3 ([ADR 0021](adr/0021-weapon-feel.md)). |
-| Control rebinding and sensitivity | S | Keyboard, controller and touch sensitivity, invert Y, button remapping. |
-| Alerts | S | Minimap pings, and the space bar jumps to the last alert. |
+| Control rebinding and sensitivity | S | 🟡 Sensitivity per device and invert Y shipped with Settings. Button and key remapping still to do. |
+| **Alerts** | S | ✅ Minimap pings, and the space bar jumps to the last alert. Shipped: located alerts for attacks, losses, units ready and squads under fire; Space or a click on the toast jumps there, again for older ones ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | Hit decals, rubble, better deaths | M | Visual feedback. |
 
 ## v0.7 — Content ⚪

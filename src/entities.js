@@ -5,7 +5,7 @@ import { G } from './state.js';
 import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, cutOffNow, navVersion } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
 import { explosion, sound } from './fx.js';
-import { toast } from './hud.js';
+import { toast, alert } from './hud.js';
 
 let UID = 0, SID = 0, BID = 0;
 const res = team => G.players[team].research;
@@ -62,9 +62,11 @@ export function damage(t, amount, src) {
   const mine = t === G.P;
   t.hp -= amount * (mine ? 0.7 : 1);
   t.lastHit = G.time; if (t.kind === 'inf') t.flinch = 1;
+  // your squads and vehicles under fire: an alert at most every 25 s per squad, not for the one you're controlling
+  if (t.team === 0 && t.sq && !mine && !(G.P && G.P.sq === t.sq) && G.time - (t.sq.warned || -99) > 25) { t.sq.warned = G.time; alert(`${t.sq.call} under fire`, 'bad', t.p.x, t.p.z); }
   if (mine) G.hurt = Math.min(1, G.hurt + amount / t.maxhp * 2.2);
   if (src === G.P) { G.hitT = 0.15; G.hitKill = t.hp <= 0; sound(null, G.hitKill ? 'kill' : 'hit'); }
-  if (t.isBuilding) { if (t.team === 0 && !t.B.wall && G.time - (t.warned || -99) > 20) { t.warned = G.time; toast(t.B.name + ' under attack', 'bad'); } if (t.hp <= 0) destroyBuilding(t, src); return; }
+  if (t.isBuilding) { if (t.team === 0 && !t.B.wall && G.time - (t.warned || -99) > 20) { t.warned = G.time; alert(t.B.name + ' under attack', 'bad', t.x, t.z); } if (t.hp <= 0) destroyBuilding(t, src); return; }
   if (t.hp <= 0) kill(t, src);
 }
 export function kill(u, src) {
@@ -78,7 +80,7 @@ export function kill(u, src) {
     const nx = sq.units.filter(x => x.alive).sort((a, b) => a.slot - b.slot)[0];
     if (nx) { setLeader(sq, nx); if (sq.team === 0 && u !== G.P && nx !== G.P) toast(sq.call + ': ' + nx.name + ' takes the lead'); }
   }
-  if (!sq.units.some(x => x.alive)) { sq.dead = true; sq.sel = false; if (sq.team === 0) toast(sq.call + (u.kind === 'veh' ? ' destroyed' : ' squad lost'), 'bad'); }
+  if (!sq.units.some(x => x.alive)) { sq.dead = true; sq.sel = false; if (sq.team === 0) alert(sq.call + (u.kind === 'veh' ? ' destroyed' : ' squad lost'), 'bad', u.p.x, u.p.z); }
   if (u === G.P) { G.switchT = 1.4; toast(u.name + ' is down', 'bad'); }
 }
 
@@ -133,7 +135,7 @@ export function placeBuilding(team, type, x, z, instant, rot0) {
 export function finishBuilding(b, silent) {
   b.built = 1; b.hp = Math.max(b.hp, b.maxhp * 0.999);
   if (b.B.freeUnit === 'harvester') { const s = spawnVehicle(b.team, 'harvester', b.exit.x, b.exit.z, b.rot); s.units[0].home = b; }
-  if (!silent && b.team === 0) toast(b.B.name + ' complete', 'good');
+  if (!silent && b.team === 0) alert(b.B.name + ' complete', 'good', b.x, b.z);
 }
 export function syncBuilding(b) {
   const m = b.m, k = b.built;
@@ -227,7 +229,7 @@ export function destroyBuilding(b, src, sold) {
   if (!sold) {
     for (let i = 0; i < 4; i++) setTimeout(() => explosion(V(b.x + rand(-b.r, b.r) * 0.6, b.y + rand(1, b.B.h), b.z + rand(-b.r, b.r) * 0.6), 1.2 + b.r * 0.12), i * 220);
     if (b.team === 1) G.stats.destroyed++;
-    toast((b.team ? 'Enemy ' : 'Our ') + b.B.name.toLowerCase() + ' destroyed', b.team ? 'good' : 'bad');
+    alert((b.team ? 'Enemy ' : 'Our ') + b.B.name.toLowerCase() + ' destroyed', b.team ? 'good' : 'bad', b.x, b.z);
   }
   checkDefeat(b.team);
 }
@@ -250,8 +252,8 @@ export function captureBuilding(b, team) {
   if (b.m.g.parent) b.m.g.parent.remove(b.m.g);
   b.m = makeBuilding(team, b.type, b.B); b.m.g.position.set(b.x, b.y, b.z); b.m.g.rotation.y = b.rot;
   syncBuilding(b);
-  if (team === 0) { G.stats.captured = (G.stats.captured || 0) + 1; toast('Enemy ' + b.B.name.toLowerCase() + ' captured', 'good'); }
-  else if (old === 0) toast('Our ' + b.B.name.toLowerCase() + ' was captured', 'bad');
+  if (team === 0) { G.stats.captured = (G.stats.captured || 0) + 1; alert('Enemy ' + b.B.name.toLowerCase() + ' captured', 'good', b.x, b.z); }
+  else if (old === 0) alert('Our ' + b.B.name.toLowerCase() + ' was captured', 'bad', b.x, b.z);
   if (G.aiDebug) (G.aiLog = G.aiLog || []).push(`${Math.round(G.time)} T${team} CAPTURED ${b.type}`);
   checkDefeat(old);
 }

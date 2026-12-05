@@ -128,6 +128,9 @@ body.direct #me{display:block}
 #toasts .t{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;transition:opacity .4s,transform .4s;white-space:nowrap}
 #toasts .t.bad{border-color:rgba(255,90,60,.6)}#toasts .t.good{border-color:rgba(77,139,255,.7)}
 #toasts .t.out{opacity:0;transform:translateY(-6px)}
+/* alerts: tap to jump on touch (no Space key there); with a mouse they stay click-through so they never block an order */
+body.dev-touch #toasts .t.at{pointer-events:auto;cursor:pointer}body.dev-touch #toasts .t.at::after{content:' · tap to show';color:var(--dim)}
+body:not(.dev-touch) #toasts .t.at::after{content:' · Space';color:var(--dim)}
 #scope{inset:0;pointer-events:none;display:none;background:radial-gradient(circle at center,transparent 0,transparent 31vmin,#050607 31.4vmin);z-index:1}
 body.scoped #scope{display:block}body.scoped #cross{display:none!important}
 #scope::before,#scope::after{content:"";position:absolute;background:#050607}
@@ -152,6 +155,20 @@ body.scoped #scope{display:block}body.scoped #cross{display:none!important}
 .ctl li{padding:3px 0}
 .go{background:var(--gold);color:#1b1505;border:0;border-radius:8px;padding:12px 26px;font:700 18px 'Chakra Petch',sans-serif;min-height:48px}
 .go:hover{filter:brightness(1.08)}
+.startbtns{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.ghost{background:transparent;color:var(--ink,#e8edf2);border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:12px 22px;font:600 16px 'Chakra Petch',sans-serif;min-height:48px;cursor:pointer}
+.ghost:hover,.ghost:focus-visible{border-color:var(--gold)}
+#settings{z-index:7}
+#settings .card{max-width:560px}
+#settings h3{margin:18px 0 6px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#settings .row{display:grid;grid-template-columns:1fr 160px 52px;gap:12px;align-items:center;padding:6px 0;font-size:15px}
+#settings .row input[type=checkbox],#settings .row select{grid-column:2 / 4;justify-self:start}
+#settings select{background:#1a222c;color:#e8edf2;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:6px 10px;font:inherit}
+#settings input[type=range]{width:100%;accent-color:var(--gold)}
+#settings input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
+#settings output{color:var(--dim);font-variant-numeric:tabular-nums;text-align:right}
+#settings .startbtns{margin-top:20px}
+#settings :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .fine{font-size:13px;color:var(--dim);margin:14px 0 0}
 #end .card{text-align:center;max-width:520px}
 #err{position:fixed;right:12px;bottom:12px;z-index:9;display:none;padding:10px 14px}

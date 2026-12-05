@@ -20,7 +20,7 @@ stateDiagram-v2
 
 | Key | Action |
 |---|---|
-| **P** | Pause or resume |
+| **P** | Pause or resume. Pausing opens the settings: look sensitivity for mouse, controller and touch, invert Y, shadows, render scale and volume. They're kept for next time; **Settings** on the start screen opens them too |
 | **M** | Mute or unmute |
 
 ## Command view
@@ -32,7 +32,7 @@ stateDiagram-v2
 | **Q / E** | Rotate the camera |
 | Mouse wheel | Zoom (the view tilts toward top-down as you zoom out) |
 | **Home** | Jump to your headquarters |
-| **Space** | Centre on the selection (or your whole army) |
+| **Space** | Jump to the latest alert (a structure under attack, a squad under fire, a unit ready…); press again for older ones. With no alerts in the last minute, centre on the selection (or your whole army) |
 | Left-click a unit | Select its squad or vehicle |
 | Left-click a structure | Select it and open its command card |
 | Left-drag | Box-select (combat units first; harvesters only if the box holds nothing else) |
@@ -155,7 +155,8 @@ Standard mapping (Xbox names; PlayStation: A = ✕, B = ○, X = □, Y = △). 
 | **LB / RB** | Previous / next group (selects and centres) |
 | **LT** | Halt the selected groups |
 | **B** | Cancel placement, or clear the selection |
-| **Start** | Pause · **Back/View**: mute |
+| **Left stick click** | Jump to the latest alert, then older ones |
+| **Start** | Pause and open the settings (d-pad moves between controls and changes them, **A** presses a button, **B** resumes) · **Back/View**: mute |
 
 ### In the field
 
@@ -191,7 +192,7 @@ Panels fold on small screens; tap a panel title (**Army**, **Build**) to open or
 | Twist two fingers | Rotate |
 | **Box select** button, then drag | Box-select |
 | **Attack-move** button, then tap | Attack-move to that point |
-| **Take control**, **Halt**, **Clear**, **Home**, **Pause**, **Full screen** | As named |
+| **Take control**, **Halt**, **Clear**, **Home**, **Pause**, **Full screen** | As named. Pause opens the settings. Tap an alert's toast to jump to it |
 | Build menu, then tap the map, then **Place here** | Build (drag or tap to move the ghost first; **Cancel** to stop) |
 
 ### In the field

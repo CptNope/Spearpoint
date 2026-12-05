@@ -2,11 +2,12 @@
 import { renderer, camera, scene, clamp, fwd, rgt, V } from './engine.js';
 import { G, mineSquads, selectedSquads, listOrder, groupSquads } from './state.js';
 import { BUILDINGS, ECON, ENGINEER, WALL } from './config.js';
+import { S as SET, pitchSign } from './settings.js';
 import { rayGround, raySph, groundY, oreAt, EDGE } from './world.js';
 import { canPlace, placeBuilding, destroyBuilding, sealedOff, unload } from './entities.js';
 import { enqueue, cancelQueue, clearGoal, isEng, capturable } from './sim.js';
 import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, setCancelPlacing, startReload, interact } from './player.js';
-import { toast, project, m2w } from './hud.js';
+import { toast, project, m2w, nextAlert } from './hud.js';
 import { doPing } from './fx.js';
 import { makeGhost, tintGhost } from './models.js';
 
@@ -215,7 +216,7 @@ export function bindInput(callbacks) {
         const now = performance.now(); if (numTap.k === num && now - numTap.t < 400) centerOn(list); numTap = { k: num, t: now };
       }
       else if (k === 'f' || k === 'tab') { const s = selectedSquads()[0] || mineSquads(0).find(q => q.type !== 'veh') || mineSquads(0)[0]; if (s && s.leader) possess(s.leader); }
-      else if (k === ' ') centerOn(selectedSquads().length ? selectedSquads() : mineSquads(0));
+      else if (k === ' ') { if (!nextAlert()) centerOn(selectedSquads().length ? selectedSquads() : mineSquads(0)); }   // alerts first (ADR 0033)
       else if (k === 'h') selectedSquads().forEach(s => { s.order = null; s.queue = []; s.post = null; s.units.forEach(clearGoal); });
       else if (k === 'home') { const hq = G.buildings.find(b => b.alive && b.team === 0 && b.type === 'hq'); if (hq) { G.cmd.x = hq.x; G.cmd.z = hq.z; } }
     } else {
@@ -249,7 +250,7 @@ export function bindInput(callbacks) {
   addEventListener('mousemove', e => {
     if (recentTouch()) return;
     mouse.x = e.clientX; mouse.y = e.clientY;
-    if (G.mode !== 'cmd' && G.started && !G.paused) { if (G.locked || e.buttons) { const s = 0.0024 * (G.aiming ? 0.5 : 1); G.yaw -= e.movementX * s; G.pitch = clamp(G.pitch - e.movementY * s, G.mode === 'fp' ? -1.2 : -0.85, 1.1); } return; }
+    if (G.mode !== 'cmd' && G.started && !G.paused) { if (G.locked || e.buttons) { const s = 0.0024 * SET.mouseSens * (G.aiming ? 0.5 : 1); G.yaw -= e.movementX * s; G.pitch = clamp(G.pitch - e.movementY * s * pitchSign(), G.mode === 'fp' ? -1.2 : -0.85, 1.1); } return; }
     if (G.placing) { updatePlacing(e.clientX, e.clientY); return; }
     if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) drag.on = true; if (drag.on) { const b = $('#box').style; b.display = 'block'; b.left = Math.min(drag.x, e.clientX) + 'px'; b.top = Math.min(drag.y, e.clientY) + 'px'; b.width = Math.abs(dx) + 'px'; b.height = Math.abs(dy) + 'px'; } }
     if (pan) { const [fx, fz] = fwd(G.cmd.yaw), [rx, rz] = rgt(G.cmd.yaw), k = G.cmd.dist * 0.0016, dx = e.clientX - pan.x, dy = e.clientY - pan.y; G.cmd.x -= (rx * dx - fx * dy) * k; G.cmd.z -= (rz * dx - fz * dy) * k; pan = { x: e.clientX, y: e.clientY }; }

@@ -4,6 +4,7 @@ import { G } from './state.js';
 import { MAP } from './config.js';
 import { buildWorld, EDGE, groundY, POINTS, walkable } from './world.js';
 import { initFog, setFogStrength } from './fog.js';
+import { apply as applySettings, buildPanel, reset as resetSettings } from './settings.js';
 import { placeBuilding, spawnSquad, spawnVehicle } from './entities.js';
 import { sim, syncUnit } from './sim.js';
 import { aiTick } from './ai.js';
@@ -22,6 +23,25 @@ addEventListener('resize', () => resize(resizeOverlay));
 buildWorld();
 buildMinimapBg();
 initFog();
+applySettings();
+// settings panel (ADR 0033): from the start screen, or whenever the game is paused (P, the touch Pause button, Start)
+{
+  const el = document.querySelector('#settings');
+  buildPanel(el);
+  const close = () => { G.settingsOpen = false; G.paused = false; };
+  document.querySelector('#openSettings').addEventListener('click', () => { G.settingsOpen = true; });
+  document.querySelector('#setClose').addEventListener('click', close);
+  document.querySelector('#setReset').addEventListener('click', () => { resetSettings(); buildPanel(el); });
+  let was = null;
+  setInterval(() => {   // keep the panel in step with the pause state, whichever device paused
+    const open = !!(G.settingsOpen || (G.paused && G.started && !G.over));
+    if (open === was) return; was = open;
+    el.classList.toggle('gone', !open);
+    document.querySelector('#setT').textContent = G.started ? 'Paused' : 'Settings';
+    document.querySelector('#setClose').textContent = G.started ? 'Resume' : 'Close';
+    if (open) { if (document.pointerLockElement) document.exitPointerLock(); buildPanel(el); }
+  }, 100);
+}
 
 function setupBase(team) {
   const b = MAP.bases[team], s = team ? -1 : 1;

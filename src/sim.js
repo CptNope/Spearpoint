@@ -7,7 +7,7 @@ import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } 
 import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
 import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
 import { MUZZLE, SHOULDER_Y, HIP_Y } from './models.js';
-import { toast } from './hud.js';
+import { toast, alert } from './hud.js';
 
 /* ---------- movement ---------- */
 // every path request goes through here so the counters in G.nav see it
@@ -516,7 +516,7 @@ function complete(b, q) {
   if (q.kind === 'squad' || q.kind === 'veh') {
     const sq = q.kind === 'squad' ? spawnSquad(b.team, q.key, b.exit.x, b.exit.z, b.rot) : spawnVehicle(b.team, q.key, b.exit.x, b.exit.z, b.rot);
     if (q.key !== 'harvester') sq.order = { type: 'move', x: b.rally.x + rand(-4, 4), z: b.rally.z + rand(-4, 4) };
-    if (b.team === 0) toast((q.kind === 'squad' ? SQUADS[q.key].name : VEHICLES[q.key].name) + ' ready: ' + sq.call, 'good');
+    if (b.team === 0) alert((q.kind === 'squad' ? SQUADS[q.key].name : VEHICLES[q.key].name) + ' ready: ' + sq.call, 'good', b.x, b.z);
     sq.fresh = true;
   } else if (q.kind === 'upgrade') {
     applyLevel(b);

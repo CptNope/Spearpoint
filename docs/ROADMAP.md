@@ -6,7 +6,7 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 | Shipped (v0.3) | Shipped (v0.4 Tactics) | Now (v0.5 Combined arms) and next (v0.6–v1.0) |
 |---|---|---|
-| ✅ New soldier and vehicle models, animation | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid, ✅ engineers, ✅ walls and gates; ⚪ APC, artillery |
+| ✅ New soldier and vehicle models, animation | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid, ✅ engineers, ✅ walls and gates, ✅ APC; ⚪ artillery |
 | ✅ Shooting feel: viewmodels, aiming down sights, tracers, impacts, sound | ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ⚪ Settings, audio layers, instanced infantry |
 | ✅ Controller and touch controls | ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ⚪ Maps, skirmish setup, difficulty, saves |
 
@@ -110,7 +110,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Power grid** | M | ✅ | Power plants; structures run at 50% speed when power is short (classic C&C tension). Shipped: supply and draw per structure, half output below half health, meter and build-menu power, placement warning, the AI builds plants ahead of need ([ADR 0029](adr/0029-power-grid-and-engineers.md)) |
 | **Engineers** | M | ✅ | Capture enemy structures and repair friendly ones in the field. Shipped: capture below 50% health (one engineer used, HQ excluded), free repair of structures and vehicles, idle auto-repair. The AI repairs with them and captures siege objectives (holding fire so they survive); an engineer you control captures with F |
 | **Walls and gates** | M | ✅ | Drag to build. They mark the nav grid. Shipped: 2 m segments laid by two clicks or a drag; gates that open for their own side only (a clearance map per team); a warning, not a refusal, when walls seal you in; the AI breaches walls on its way ([ADR 0030](adr/0030-walls-gates-and-ai-capture.md)) |
-| APC | L | ⚪ | Carries one squad. A possessed squad leader can mount and dismount with F. Needs the waypoint work first. |
+| **APC** | L | ✅ | Carries one squad. A possessed squad leader can mount and dismount with F. Shipped: board by right-click or F, Unload button, orders to a riding squad drive its APC, passengers bail out hurt when it's destroyed; the AI uses one as its engineers' taxi ([ADR 0031](adr/0031-apc-transport.md)) |
 | Artillery | M | ⚪ | Long range and needs spotting. Arrives with **grid fog of war**, which replaces the proximity model in ADR 0014. |
 
 ## v0.6 — Feel and performance ⚪
@@ -194,6 +194,8 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 44 | Two of 48 AI-vs-AI matches ended under 10 minutes (shortest 8:12), after one side lost an early fight; the previous minimum was 9:45. Not linked to power | `ai.js` | Low | Watch in the next soak batches |
 | 45 | The AI never builds walls or gates; it only breaks through yours | `ai.js` | Low | v0.7, with AI personalities |
 | 46 | When breaching, the AI breaks the wall segment most directly on its way, not the weakest one (it ignores a gate that would fall sooner) | `ai.js` | Low | Revisit after playtests |
+| 47 | Passengers can't fire from an APC (no firing ports) | `sim.js` | Low | Decide after playtests |
+| 48 | The AI uses its APC only to carry engineers, never to ferry infantry into an assault | `ai.js` | Low | v0.7, with AI personalities |
 
 ## Risks
 

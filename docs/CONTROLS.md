@@ -48,6 +48,7 @@ stateDiagram-v2
 | **Ctrl** + right-click | Attack-move: stop to fight enemy units met on the way. Rockets and cannons also stop for structures; rifles shoot structures in passing and keep moving |
 | Right-click an enemy unit or structure | Attack it. Engineers capture the structure instead: below 50% health one engineer goes inside and it's yours; above that they wait beside it. They can't capture an HQ |
 | Right-click a damaged structure or vehicle of yours (engineers selected) | Repair it, free |
+| Right-click your APC (infantry selected) | The first squad on foot boards it. Select the APC or the riding squad for the **Unload** button; orders to a riding squad drive its APC |
 | Right-click an ore field (harvesters selected) | Harvest from that field |
 | Right-click ground (production structure selected) | Set the rally point |
 | Minimap left-click | Move the camera there |
@@ -107,7 +108,7 @@ When the ghost is red, the command card names the rule that fails. Besides cost,
 | **T** | Send your squad to the crosshair (they hold there) |
 | **G** | Squad follows you or holds where you stand |
 | **Q / E** | Jump to the previous or next soldier in the squad |
-| **F** | Interact. An engineer captures the enemy structure it stands beside, once it's below 50% health (the HUD tells you when you're close enough). The APC will use the same key |
+| **F** | Interact (the HUD says what F will do). Beside an empty APC: your squad boards and you drive. Driving an APC with passengers: they unload and you step out with them. As an engineer beside an enemy structure below 50% health: capture it |
 | **1–9** | Jump to the leader of that group |
 | **Tab** | Back to the command view |
 
@@ -166,7 +167,7 @@ Standard mapping (Xbox names; PlayStation: A = ✕, B = ○, X = □, Y = △). 
 | **LB / RB** | Previous / next squadmate |
 | D-pad up | Send your squad to the crosshair |
 | D-pad down | Squad follows you or holds |
-| **A** | Interact: an engineer captures the enemy structure beside it |
+| **A** | Interact: board or unload an APC, or capture with an engineer (as F) |
 | **B** | Back to the command view |
 
 ## Touch
@@ -198,7 +199,7 @@ Panels fold on small screens; tap a panel title (**Army**, **Build**) to open or
 | **Fire** | Fire (hold for automatic weapons) |
 | **Aim** | Toggle aiming down sights |
 | **Reload**, **View**, **‹ ›** (switch soldier), **Send squad**, **Follow / hold** | As named |
-| **Capture** | Appears when an engineer you control stands beside an enemy structure below 50% health: takes it |
+| **Capture / Board / Unload** | Appears when there's something to interact with (as F): capture with an engineer, board an empty APC, or unload the one you drive |
 | **Command** | Back to the command view |
 
 ![Touch command view on a phone-sized screen](img/touch-command.jpg)

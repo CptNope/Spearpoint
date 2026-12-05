@@ -34,6 +34,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0028](0028-ai-scouting-and-flanking.md) | The AI scouts before it attacks, sometimes flanks, and repairs between waves | AI | Accepted |
 | [0029](0029-power-grid-and-engineers.md) | A power grid slows a base that outgrows it, and engineers capture and repair | Game | Accepted, extended by ADR 0030 |
 | [0030](0030-walls-gates-and-ai-capture.md) | Walls, gates that open for one side, and engineers the AI and the player's own soldier can use | Game | Accepted |
+| [0031](0031-apc-transport.md) | An APC carries one squad, whose soldiers leave the field while they ride | Game | Accepted |
 
 ## How the decisions connect
 
@@ -60,6 +61,7 @@ flowchart LR
       A0024 --> A0026[0026 Fair map]
       A0005 --> A0029[0029 Power and engineers]
       A0029 --> A0030[0030 Walls, gates, AI capture]
+      A0030 --> A0031[0031 APC]
       A0024 --> A0030
     end
     subgraph Quality

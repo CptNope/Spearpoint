@@ -1,9 +1,9 @@
 // The simulation tick: movement, pathing, harvesting, combat, projectiles, construction, production, economy.
 import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp } from './engine.js';
-import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI, ENGINEER } from './config.js';
+import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI, ENGINEER, TRANSPORT } from './config.js';
 import { G, pop, powerOf, supplyOf } from './state.js';
 import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } from './world.js';
-import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding } from './entities.js';
+import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
 import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
 import { MUZZLE, SHOULDER_Y, HIP_Y } from './models.js';
 import { toast } from './hud.js';
@@ -80,6 +80,13 @@ function leaderGoal(sq, u) {
     if (o.type === 'amove' && worth && tdist(u.p, u.tgt) < (u.W ? u.W.range : 40) * 0.75) return 'halt';
     return o;
   }
+  // boarding an APC: walk up to it (it may be moving); transportTick puts the squad aboard
+  if (o.type === 'board') {
+    const a = o.tgt;
+    if (!a || !a.alive || a.team !== sq.team || (a.cargo && a.cargo !== sq)) { if (sq.team === 0 && a && a.alive && a.cargo) toast(`${a.sq.call} is already carrying ${a.cargo.call}`); nextOrder(sq); return null; }
+    if (Math.hypot(a.p.x - u.p.x, a.p.z - u.p.z) - a.radius < TRANSPORT.boardReach) return 'halt';
+    return { x: a.p.x, z: a.p.z, moving: true };
+  }
   // engineers: walk up to the structure or vehicle; engineerTick does the capturing and repairing
   if (o.type === 'capture' || o.type === 'repair') {
     const t = o.tgt;
@@ -110,9 +117,19 @@ function engTargetValid(sq, o) {
   const t = o.tgt; if (!t || !t.alive) return false;
   return o.type === 'capture' ? t.team !== sq.team && capturable(t) : needsFix(t, sq.team);
 }
+// a squad whose leader has reached its APC goes aboard (outside the per-unit loops, since boarding edits G.units)
+function transportTick() {
+  for (const sq of G.squads) {
+    if (sq.inApc) { const a = sq.inApc; for (const u of sq.units) if (u.alive) u.p.set(a.p.x, a.p.y + 1, a.p.z); continue; }   // passengers ride along
+    const o = sq.order, L = sq.leader;
+    if (!o || o.type !== 'board' || sq.dead || sq.inApc || !L || !L.alive) continue;
+    const a = o.tgt;
+    if (a && a.alive && !a.cargo && Math.hypot(a.p.x - L.p.x, a.p.z - L.p.z) - a.radius < TRANSPORT.boardReach) board(sq, a);
+  }
+}
 function engineerTick(dt) {
   for (const sq of G.squads) {
-    if (!isEng(sq) || sq.dead) continue;
+    if (!isEng(sq) || sq.dead || sq.inApc) continue;
     const o = sq.order, eng = sq.units.filter(u => u.alive);
     // capture: the first engineer in reach goes inside once the structure is weak enough (not the soldier you control)
     if (o && o.type === 'capture' && engTargetValid(sq, o) && o.tgt.hp < o.tgt.maxhp * ENGINEER.captureBelow) {
@@ -180,7 +197,7 @@ function unitAI(u, dt) {
     // a leader that gave up after getting stuck keeps its order: it pauses, then plans afresh from where it stands.
     // Reaching the end of a path ends a move order (the planner already stops short of unreachable targets).
     if (g && g !== 'halt' && !st && u.goal && !u.path && sq.order) {
-      if (u.gaveUp || sq.order.type === 'attack' || sq.order.type === 'capture' || sq.order.type === 'repair') { u.retry = (u.retry || 0) + dt; if (u.retry > 2.5) { u.retry = 0; u.gaveUp = false; clearGoal(u); } }
+      if (u.gaveUp || sq.order.type === 'attack' || sq.order.type === 'capture' || sq.order.type === 'repair' || sq.order.type === 'board') { u.retry = (u.retry || 0) + dt; if (u.retry > 2.5) { u.retry = 0; u.gaveUp = false; clearGoal(u); } }
       else { nextOrder(sq); clearGoal(u); }
     }
     if (u.kind === 'veh' && u.backT > 0) reverseVeh(u, dt);
@@ -298,7 +315,7 @@ function findTarget(u, from, W, team) {
 }
 export function muzzle(u) {
   if (u.isBuilding) { const [fx, fz] = fwd(u.h); return V(u.x + fx * 2, u.y + 4.3, u.z + fz * 2); }
-  if (u.kind === 'veh') { const [fx, fz] = fwd(u.th), L = u.type === 'tank' ? 4.9 : 1.6; return V(u.p.x + fx * L, u.p.y + (u.type === 'tank' ? 1.95 : 1.95) + Math.sin(u.pitch) * L, u.p.z + fz * L); }
+  if (u.kind === 'veh') { const [fx, fz] = fwd(u.th), L = u.type === 'tank' ? 4.9 : u.type === 'apc' ? 1.8 : 1.6; return V(u.p.x + fx * L, u.p.y + (u.type === 'apc' ? 2.65 : 1.95) + Math.sin(u.pitch) * L, u.p.z + fz * L); }
   // infantry: the muzzle point of the role's weapon, carried by the aiming rig (pitch, then heading)
   const [mx, my, mz] = MUZZLE[u.type], p = u.aimPitch || 0, cp = Math.cos(p), sp = Math.sin(p);
   const y = my * cp + mz * sp, z = -my * sp + mz * cp, ch = Math.cos(u.h), sh = Math.sin(u.h);
@@ -648,7 +665,7 @@ function repairVehicles(dt) {
 export function sim(dt) {
   G.time += dt;
   for (const u of G.units) if (u.sup && G.time - u.supT > COMBAT.supDelay) u.sup = Math.max(0, u.sup - COMBAT.supDecay * dt);
-  for (const sq of G.squads) if (sq.stance && !sq.dead) stanceTick(sq, dt);
+  for (const sq of G.squads) if (sq.stance && !sq.dead && !sq.inApc) stanceTick(sq, dt);
   for (const u of G.units) if (u.alive && u !== G.P) unitAI(u, dt);
   if (G.P && G.P.alive && G.P.kind === 'veh' && G.P.type === 'harvester') harvestTick(G.P, dt);
   separate();
@@ -656,6 +673,7 @@ export function sim(dt) {
   for (const u of G.units) syncUnit(u, dt);
   repairVehicles(dt);
   engineerTick(dt);
+  transportTick();
   powerTick();
   if (G.units.length > 300 || G.time % 5 < dt) G.units = G.units.filter(u => !u.gone);
   for (const b of G.buildings) { if (b.alive) { if (b.B.weapon && !b.weaponBase) b.weaponBase = WEAPON_OF(b); buildingTick(b, dt); } buildingVisual(b, dt); }

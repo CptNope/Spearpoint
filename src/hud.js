@@ -16,6 +16,12 @@ export function toast(msg, kind) {
 }
 
 export function status(s) {
+  if (s.inApc) return 'Riding in ' + s.inApc.sq.call;
+  const c = s.type === 'veh' && s.units[0].cargo;
+  if (c) { const st = statusOf(s); return st + ' · carrying ' + c.call; }
+  return statusOf(s);
+}
+function statusOf(s) {
   const u = s.units.find(x => x.alive);
   if (G.P && G.P.sq === s) return s.type === 'veh' ? 'You are driving' : s.follow ? 'Following you' : 'Holding your mark';
   if (u && u.type === 'harvester') return { toField: 'Heading to ore', mine: 'Mining', toRef: 'Returning ' + Math.round(u.carry), unload: 'Unloading' }[u.hs] || 'Idle';
@@ -133,6 +139,11 @@ function cardHTML() {
     let h = `<div class="ch"><h3>${esc(s.call)}</h3><span class="tag">${esc(sqLabel(s))}</span><span class="tag">${esc(status(s))}</span></div>`;
     h += `<div class="units">${al.map(u => `<button class="un" data-u="${u.id}"><span class="nm">${esc(u.kind === 'inf' ? u.I.name : u.V.name)}${u === s.leader && al.length > 1 ? '<em>Lead</em>' : ''}</span><span class="hp"><b style="width:${Math.round(u.hp / u.maxhp * 100)}%"></b></span></button>`).join('')}</div>`;
     const u0 = al[0];
+    // transports (ADR 0031)
+    const apc = s.inApc || (u0 && u0.V && u0.V.carries ? u0 : null);
+    if (apc && apc.cargo) h += `<div class="acts"><button class="ab" data-unload="${apc.id}" data-wide="1"><span class="nm">Unload ${esc(apc.cargo.call)}</span><span class="cost">out the back</span></button></div>`;
+    if (s.inApc) return h + `<p class="tip">${esc(s.call)} is riding in ${esc(apc.sq.call)}. Orders you give it go to the APC.</p>`;
+    if (apc && !apc.cargo) h += `<p class="tip">Carries one infantry squad: select the squad and right-click this APC to load it.</p>`;
     if (u0 && u0.type === 'harvester') h += `<p class="tip">Carrying ${Math.round(u0.carry)} / ${ECON.harvesterLoad} ore. Right-click an ore field to send it there.</p>`;
     else if (s.type === 'eng') h += stanceRow([s]) + `<p class="tip">Right-click an enemy structure below ${ENGINEER.captureBelow * 100}% health to capture it: one engineer goes inside. Right-click a damaged structure or vehicle of yours to repair it, free (${ENGINEER.repairBld} health per second per engineer on structures, ${ENGINEER.repairVeh} on vehicles). With no orders, engineers repair anything damaged within ${ENGINEER.autoRange} m.</p>`;
     else h += stanceRow([s]) + '<p class="tip">' + ({ touch: 'Double-tap a soldier to take control · Tap to move · Long-press to attack-move', pad: '<kbd>Y</kbd> take control · <kbd>X</kbd> move or attack · <kbd>LT</kbd> halt' }[G.input.device] || 'Click a soldier to take control · Right-click to move or attack · <kbd>H</kbd> halt') + '</p>';
@@ -169,7 +180,8 @@ export function hudFast() {
     $('#meName').textContent = P.name + (P.kind === 'inf' ? ' · ' + P.I.name : '');
     $('#meAmmo').innerHTML = !P.W ? Math.round(P.carry || 0) + ' <small>/ ' + ECON.harvesterLoad + ' ore</small>' : P.W.mag === 1 ? (P.cool > 0 ? 'Loading <small>' + P.cool.toFixed(1) + 's</small>' : 'Ready') : (P.rl > 0 ? 'Reloading' : P.mag) + ' <small>/ ' + P.W.mag + '</small>';
     $('#meHp').style.width = Math.max(0, P.hp / P.maxhp * 100) + '%';
-    $('#meSub').textContent = it ? (G.input.device === 'pad' ? it.text.replace('F:', 'A:') : G.input.device === 'touch' ? it.text.replace('F: c', 'C') : it.text) : !P.alive ? 'Switching…' : P.kind === 'veh' ? (P.type === 'harvester' ? 'Drive into ore to mine, then to a refinery dock to unload' : 'W/S drive · A/D steer · mouse aims the turret') : (P.sq.follow ? P.sq.call + ' is following you' : P.sq.call + ' is holding your mark') + (P === P.sq.leader ? ' · you lead' : '');
+    if (it) $('#fUse').textContent = { capture: 'Capture', board: 'Board', unload: 'Unload' }[it.act];
+    $('#meSub').textContent = it ? (G.input.device === 'pad' ? it.text.replace('F:', 'A:') : G.input.device === 'touch' ? it.text.replace(/^F: (\w)/, (m, c) => c.toUpperCase()) : it.text) : !P.alive ? 'Switching…' : P.kind === 'veh' ? (P.type === 'harvester' ? 'Drive into ore to mine, then to a refinery dock to unload' : 'W/S drive · A/D steer · mouse aims the turret') : (P.sq.follow ? P.sq.call + ' is following you' : P.sq.call + ' is holding your mark') + (P === P.sq.leader ? ' · you lead' : '');
   }
   const cr = $('#cross'); cr.className = G.hitT > 0 ? (G.hitKill ? 'hud kill' : 'hud hit') : 'hud';
   const sp = 4 + G.kick * 10 + (G.aiming ? -3 : 0);
@@ -196,7 +208,7 @@ export function drawOverlay() {
   if (cmd) {
     // each selected squad's orders as a chain: leader → current order → queued orders, numbered
     for (const s of selectedSquads()) {
-      const L = s.leader; if (!L || !s.order) continue;
+      const L = s.leader; if (!L || !s.order || s.inApc) continue;
       let a = project(L.p.x, L.p.y + 0.3, L.p.z);
       [s.order, ...(s.queue || [])].forEach((o, i) => {
         const t = o.type === 'attack' ? (o.tgt.isBuilding ? o.tgt : o.tgt.p) : o, b = project(t.x, groundY(t.x, t.z) + 0.3, t.z);

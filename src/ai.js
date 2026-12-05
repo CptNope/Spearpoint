@@ -2,14 +2,14 @@
 import { rand, dxz, clamp } from './engine.js';
 import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER } from './config.js';
 import { G, pop } from './state.js';
-import { canPlace, placeBuilding, upgradeCost } from './entities.js';
+import { canPlace, placeBuilding, upgradeCost, unload } from './entities.js';
 import { enqueue, meets, capturable } from './sim.js';
 import { ORE, POINTS, reachable } from './world.js';
 
 let T = 1, S = null;
 const STATES = [0, 1].map(() => ({ think: 3, waveN: 0, nextWave: AI.firstWaveAt, extraTowers: 0, milT: 0, siege: null }));
 // engineers aren't army: they stay home and repair (ADR 0029)
-const isArmy = s => s.team === T && !s.dead && s.type !== 'eng' && !(s.type === 'veh' && s.units[0].type === 'harvester');
+const isArmy = s => s.team === T && !s.dead && s.type !== 'eng' && !(s.type === 'veh' && (s.units[0].type === 'harvester' || s.units[0].type === 'apc'));   // the APC is the engineers' taxi
 
 function findSpot(type, anchor) {
   const B = BUILDINGS[type], toC = Math.atan2(-anchor.x, -anchor.z);
@@ -111,6 +111,9 @@ export function aiTick(dt, team = 1) {
   const engs = G.squads.filter(s => s.team === T && !s.dead && s.type === 'eng');
   const engQueued = mine.some(b => b.queue.some(q => q.key === 'eng'));
   if (!engs.length && !engQueued && br && br.queue.length === 0 && mine.some(b => b.type === 'armory' && b.built >= 1) && pl.credits > SQUADS.eng.cost + reserve) enqueue(br, 'squad', 'eng');
+  // an APC as the engineers' taxi (ADR 0031): one, once there's an engineer team; it never joins a wave
+  const apcSq = G.squads.find(s => s.team === T && !s.dead && s.type === 'veh' && s.units[0].type === 'apc'), apc = apcSq && apcSq.units[0].alive ? apcSq.units[0] : null;
+  if (!apcSq && engs.length && fa && !mine.some(b => b.queue.some(q => q.key === 'apc')) && pl.credits > VEHICLES.apc.cost + reserve) enqueue(fa, 'veh', 'apc');
   for (const s of engs) {
     if (!s.leader) continue;
     // capture (ADR 0030): engineers follow a siege on a capturable objective to its rally, go in once the objective is
@@ -118,6 +121,18 @@ export function aiTick(dt, team = 1) {
     const sg = S.siege, obj = sg && sg.obj;
     if (obj && obj.alive && obj.team !== T && capturable(obj)) {
       s.siegeEng = true;
+      const R = sg.rallies[0], go = sg.phase !== 'gather' && obj.hp <= obj.maxhp * AI.captureSendAt;
+      // riding: the APC drives to the rally, then right up to the objective once it's weak, and lets them out beside it
+      if (s.inApc) {
+        const A = s.inApc, d = Math.hypot(R.x - obj.x, R.z - obj.z) || 1, ux = (R.x - obj.x) / d, uz = (R.z - obj.z) / d;
+        const tgt = go ? { x: obj.x + ux * (obj.r + 7), z: obj.z + uz * (obj.r + 7) } : R;
+        if (go && dxz(A.p, obj) - obj.r < AI.apcDropAt) { unload(A); s.order = { type: 'capture', tgt: obj }; note(`APC dropped engineers at ${obj.type} (${Math.round(obj.hp / obj.maxhp * 100)}%)`); }
+        else if (!A.sq.order || Math.hypot(A.sq.order.x - tgt.x, A.sq.order.z - tgt.z) > 4) A.sq.order = { type: 'move', x: tgt.x, z: tgt.z };
+        continue;
+      }
+      // not yet riding and still far off: get in the APC if it's free
+      if (apc && !apc.cargo && !go && dxz(s.leader.p, obj) > 70 && (!s.order || s.order.type !== 'board')) { s.order = { type: 'board', tgt: apc }; continue; }
+      if (s.order && s.order.type === 'board' && apc && !apc.cargo && !go) continue;
       if (sg.phase === 'gather' || obj.hp > obj.maxhp * AI.captureSendAt) { if (!s.order || s.order.type !== 'move') s.order = { type: 'move', x: sg.rallies[0].x + rand(-5, 5), z: sg.rallies[0].z + rand(-5, 5) }; }
       else {
         if (!s.order || s.order.type !== 'capture' || s.order.tgt !== obj) { s.order = { type: 'capture', tgt: obj }; note(`engineers sent to capture ${obj.type} at ${Math.round(obj.hp / obj.maxhp * 100)}%`); }
@@ -125,6 +140,8 @@ export function aiTick(dt, team = 1) {
       }
       continue;
     }
+    // no siege: an APC carrying them drives home and lets them out by the HQ
+    if (s.inApc) { const A = s.inApc; if (dxz(A.p, anchor) < 30) unload(A); else if (!A.sq.order) A.sq.order = { type: 'move', x: anchor.exit.x, z: anchor.exit.z }; continue; }
     if (s.siegeEng) { s.siegeEng = false; s.order = null; }   // the siege ended or its objective changed hands: head home
     if (s.order) continue;
     const hurt = mine.filter(b => b.built >= 1 && b.hp < b.maxhp * AI.engineerFixBelow && !G.units.some(u => u.alive && u.team !== T && dxz(u.p, b) < AI.repairSafe)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];

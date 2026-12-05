@@ -3,7 +3,7 @@ import { renderer, camera, scene, clamp, fwd, rgt, V } from './engine.js';
 import { G, mineSquads, selectedSquads, listOrder, groupSquads } from './state.js';
 import { BUILDINGS, ECON, ENGINEER, WALL } from './config.js';
 import { rayGround, raySph, groundY, oreAt, EDGE } from './world.js';
-import { canPlace, placeBuilding, destroyBuilding, sealedOff } from './entities.js';
+import { canPlace, placeBuilding, destroyBuilding, sealedOff, unload } from './entities.js';
 import { enqueue, cancelQueue, clearGoal, isEng, capturable } from './sim.js';
 import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, setCancelPlacing, startReload, interact } from './player.js';
 import { toast, project, m2w } from './hud.js';
@@ -53,7 +53,8 @@ function give(s, o, queue) {
   s.hold = null; s.post = null;
 }
 function orderAt(x, z, target, amove, queue = false) {
-  const sel = selectedSquads(); if (!sel.length) return false;
+  // a squad riding in an APC can't walk anywhere: its orders go to the APC (ADR 0031)
+  const sel = [...new Set(selectedSquads().map(s => s.inApc ? s.inApc.sq : s))].filter(s => !s.dead); if (!sel.length) return false;
   const ore = oreAt(x, z, 2);
   const harv = sel.filter(s => s.units[0].type === 'harvester'), rest = sel.filter(s => s.units[0].type !== 'harvester');
   for (const s of harv) {
@@ -273,8 +274,9 @@ export function bindInput(callbacks) {
   $('#buildlist').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && G.started && !G.over) startPlacing(b.dataset.build); });
   $('#card').addEventListener('pointerdown', e => {
     const b = e.target.closest('button'); if (!b || !G.started) return;
-    if (b.dataset.u) { const u = G.units.find(x => x.id === +b.dataset.u); if (u) possess(u); return; }
+    if (b.dataset.u) { const u = G.units.find(x => x.id === +b.dataset.u) || G.squads.flatMap(q => q.units).find(x => x.id === +b.dataset.u); if (u) possess(u); return; }
     if (b.dataset.stance) { setStance(b.dataset.stance); return; }
+    if (b.dataset.unload) { const a = G.units.find(x => x.id === +b.dataset.unload); if (a && a.cargo) unload(a); return; }
     const sb = G.selB; if (!sb || sb.team !== 0) return;
     if (b.dataset.q) { const [kind, key] = b.dataset.q.split(':'); const err = enqueue(sb, kind, key); if (err) toast(err); }
     else if (b.dataset.cancel) cancelQueue(sb, +b.dataset.cancel);
@@ -290,6 +292,15 @@ export function commandAt(x, y, amove, queue = false) {
   const hit = pickAt(x, y), g = groundAt(x, y);
   if (G.selB && G.selB.team === 0 && (G.selB.B.trains || G.selB.B.builds) && g) { G.selB.rally = { x: g.x, z: g.z }; doPing(g.x, g.z, 0xffcf5a); return; }
   if (hit && hit.team === 1) { orderAt(0, 0, hit, false, queue); return; }
+  // infantry selected + right-click your APC: the first squad on foot boards it (an APC carries one squad)
+  if (hit && hit.team === 0 && hit.kind === 'veh' && hit.V.carries) {
+    const inf = selectedSquads().filter(s => s.type !== 'veh' && !s.inApc && !s.dead);
+    if (inf.length) {
+      if (hit.cargo) { toast(`${hit.sq.call} is already carrying ${hit.cargo.call}: unload it first`); return; }
+      give(inf[0], { type: 'board', tgt: hit }, queue); doPing(hit.p.x, hit.p.z, 0x8dffb0);
+      toast(`${inf[0].call}: boarding ${hit.sq.call}` + (inf.length > 1 ? ` (an APC carries one squad; ${inf.length - 1} more stay put)` : '')); return;
+    }
+  }
   // engineers repair a damaged friendly structure or vehicle you right-click (free, ADR 0029)
   const engs = selectedSquads().filter(isEng);
   if (hit && hit.team === 0 && engs.length && hit.hp < hit.maxhp - 0.5 && (hit.isBuilding ? hit.built >= 1 : hit.kind === 'veh')) {

@@ -122,6 +122,8 @@ export function makeViewmodel(team, role) {
 const VC = { steel: 0x6d6f6a, dark: 0x2b2d2f, tread: 0x1f2022, glass: 0x9fc6e8, rubber: 0x1c1c1e, metal: 0x3a3c3e, light: 0xf5e6b0, olive: 0x4a5a3a };
 const WHEEL = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12).rotateZ(Math.PI / 2);
 const wheelGeo = cached('wheel', () => merge([P(WHEEL, VC.rubber), P(new THREE.CylinderGeometry(0.3, 0.3, 0.42, 8).rotateZ(Math.PI / 2), VC.steel)]));
+// the pintle machine gun with its shield, shared by the scout car and the APC
+const mgGeo = team => cached(`mg${team}`, () => merge([P(new THREE.CylinderGeometry(0.08, 0.1, 0.5, 6), VC.dark, 0, -0.1, 0), P(B(0.2, 0.22, 0.5), VC.metal, 0, 0.18, 0.1), P(CYZ(0.035, 0.035, 0.9), VC.metal, 0, 0.2, 0.8), P(B(0.5, 0.35, 0.05), TEAM[team].dark, 0, 0.25, 0.32), P(B(0.14, 0.14, 0.16), VC.olive, 0.17, 0.12, 0.05)]));
 export function makeVehicle(team, type) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ'; const T = TEAM[team];
   const r = { g, turret: null, barrel: null, fill: null, wheels: [], tracks: [], fl: null };
@@ -141,7 +143,19 @@ export function makeVehicle(team, type) {
       P(SPH(0.14), C.skin, 0.4, 1.75, 0.15), P(HALF_SPH(0.17), T.body, 0.4, 1.78, 0.15)]))));
     for (const [x, z] of [[-1.1, 1.15], [1.1, 1.15], [-1.1, -1.15], [1.1, -1.15]]) wheel(x, 0.55, z, 0.95);
     r.turret = new THREE.Group(); r.turret.position.set(0, 1.75, -0.5); g.add(r.turret);
-    r.turret.add(MESH(cached('scoutgun', () => merge([P(new THREE.CylinderGeometry(0.08, 0.1, 0.5, 6), VC.dark, 0, -0.1, 0), P(B(0.2, 0.22, 0.5), VC.metal, 0, 0.18, 0.1), P(CYZ(0.035, 0.035, 0.9), VC.metal, 0, 0.2, 0.8), P(B(0.5, 0.35, 0.05), T.dark, 0, 0.25, 0.32), P(B(0.14, 0.14, 0.16), VC.olive, 0.17, 0.12, 0.05)])), false));
+    r.turret.add(MESH(mgGeo(team), false));
+    r.fl = flashMesh(r.turret, [0, 0.2, 1.3], 1.6);
+  } else if (type === 'apc') {
+    // eight-wheeled hull, sloped glacis, rear ramp, a machine-gun cupola
+    g.add(MESH(cached(`apc${team}`, () => merge([
+      P(B(2.5, 1.2, 5.0), T.body, 0, 1.35, -0.1), P(B(2.4, 0.6, 1.1), T.body, 0, 1.3, 2.75, 0.5), P(B(2.3, 0.35, 4.4), T.dark, 0, 2.08, -0.3),
+      P(B(2.2, 1.05, 0.12), T.dark, 0, 1.3, -2.66), P(B(0.5, 0.08, 0.08), VC.dark, 0, 1.75, -2.74),
+      P(B(0.08, 0.3, 3.6), VC.dark, -1.27, 1.6, -0.2), P(B(0.08, 0.3, 3.6), VC.dark, 1.27, 1.6, -0.2),
+      P(B(0.5, 0.4, 0.06), VC.glass, -0.6, 1.65, 3.1, -0.5), P(B(0.35, 0.15, 0.05), VC.light, -0.9, 1.15, 3.15), P(B(0.35, 0.15, 0.05), VC.light, 0.9, 1.15, 3.15),
+      P(B(0.55, 0.35, 0.5), VC.olive, 0.75, 2.4, -1.6), P(B(0.6, 0.06, 0.6), T.color, -0.6, 2.27, -1.2)]))));
+    for (const x of [-1.25, 1.25]) for (const z of [1.75, 0.6, -0.6, -1.75]) wheel(x, 0.6, z, 1.05);
+    r.turret = new THREE.Group(); r.turret.position.set(0, 2.45, 0.5); g.add(r.turret);
+    r.turret.add(MESH(mgGeo(team), false));
     r.fl = flashMesh(r.turret, [0, 0.2, 1.3], 1.6);
   } else if (type === 'tank') {
     const wheels = []; for (const x of [-1.62, 1.62]) for (let i = 0; i < 6; i++) wheels.push(P(new THREE.CylinderGeometry(0.36, 0.36, 0.5, 10).rotateZ(Math.PI / 2), VC.metal, x, 0.48, -2.0 + i * 0.8));
@@ -162,7 +176,7 @@ export function makeVehicle(team, type) {
     r.fl = flashMesh(r.barrel, [0, 0, 3.7], 4);
   }
   r.ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 4), flat(0x26292c)); r.ant.position.set(0.9, 2.4, -1.5); r.ant.visible = false; g.add(r.ant);
-  r.ring = selRing(g, type === 'scout' ? 2 : 2.8);
+  r.ring = selRing(g, type === 'scout' ? 2 : type === 'apc' ? 2.5 : 2.8);
   scene.add(g);
   return r;
 }

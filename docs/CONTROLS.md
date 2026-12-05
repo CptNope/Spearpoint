@@ -20,8 +20,19 @@ stateDiagram-v2
 
 | Key | Action |
 |---|---|
-| **P** | Pause or resume. Pausing opens the settings: look sensitivity for mouse, controller and touch, invert Y, shadows, render scale, volume, engines and ambience, and voice announcements. They're kept for next time; **Settings** on the start screen opens them too |
+| **P** | Pause or resume. Pausing opens the settings: look sensitivity for mouse, controller and touch, invert Y, shadows, render scale, volume, engines and ambience, voice announcements and keyboard bindings ([below](#rebinding-keys)). They're kept for next time; **Settings** on the start screen opens them too |
 | **M** | Mute or unmute |
+
+### Rebinding keys
+
+Every key in the tables below can be moved: open **Settings** (on the start screen, or press **P** in a match), scroll to **Keyboard**, click an action and press the new key. **Escape** cancels.
+
+- **Physical keys:** bindings follow the key's position, so they work the same on QWERTY, AZERTY or Dvorak. The help line at the bottom of the screen always shows your keys.
+- **Clashes swap:** if another action already uses that key in the same view, the two swap, and the panel says so. An action used only in the field and one used only in the command view can share a key.
+- **Fixed keys:** Escape, Enter, F5, F11, F12 and 1–9 (army list and control groups) can't be bound. The arrow keys always move as well, whatever is bound.
+- **Restore defaults** puts every key back. Controller buttons can't be remapped yet.
+
+The tables show the default keys.
 
 ## Command view
 

@@ -39,6 +39,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0033](0033-settings-and-alerts.md) | Settings kept in the browser, opened by pausing; alerts you can jump to | UI | Accepted |
 | [0034](0034-instanced-units.md) | Units draw through one InstancedMesh per part, while keeping their bone hierarchy | Rendering | Accepted |
 | [0035](0035-soundscape.md) | A procedural soundscape (engines, wind, distant battle) and spoken announcements | Audio | Accepted |
+| [0036](0036-key-rebinding-and-battle-feedback.md) | Keyboard rebinding, and battle feedback (scorch marks, rubble, deaths) | Input, rendering | Accepted |
 
 ## How the decisions connect
 
@@ -71,6 +72,7 @@ flowchart LR
       A0019 --> A0033[0033 Settings and alerts]
       A0033 --> A0034[0034 Instanced units]
       A0033 --> A0035[0035 Soundscape]
+      A0033 --> A0036[0036 Rebinding, battle feedback]
       A0024 --> A0030
     end
     subgraph Quality

@@ -2,7 +2,7 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.6.0-alpha.3 · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.6.0-alpha.4 · keyboard and mouse, controller, or touch · no build step
 
 ![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
 
@@ -50,9 +50,9 @@ A base-building real-time strategy game in the browser, built with Three.js. Har
 | **Upgrades** | Every structure has three levels. Upgrades unlock AT teams and battle tanks, speed up production, and harden defences. The armory researches four army-wide upgrades. |
 | **Units** | Rifle squads (rifles, gunner, marksman), AT teams (rockets), engineers (capture weakened enemy structures, repair yours for free), harvesters, scout cars, APCs (carry a squad; drive one with the squad aboard), battle tanks, artillery (shells what your side can see) |
 | **Take control** | Double-click anything you own. Soldiers: WASD, aim down sights, recoil, semi- and fully-automatic weapons. Vehicles: drive and aim the turret. Your squad follows you, T sends it to your crosshair, and G makes it hold. |
-| **Looks and feels** | Detailed low-poly soldiers with a weapon per role, knee-bending walk cycles, raised weapons and aim tracking; glowing tracers, muzzle flashes that light the scene, impact sparks, layered synthesised gunfire |
+| **Looks and feels** | Detailed low-poly soldiers with a weapon per role, knee-bending walk cycles, raised weapons and aim tracking; glowing tracers, muzzle flashes that light the scene, impact sparks, layered synthesised gunfire; scorch marks where shells land, rubble where structures fall, soldiers thrown by blasts and tank turrets that pop |
 | **Any device** | Keyboard and mouse, a controller (cursor-driven command view, twin-stick combat, light aim assist), or touch (tap, pinch, twist, virtual stick); the HUD adapts to whatever you used last |
-| **Settings and alerts** | Look sensitivity per device, invert Y, shadows, render scale and volume, kept in the browser. Alerts ping the minimap, and Space jumps to them. |
+| **Settings and alerts** | Look sensitivity per device, invert Y, shadows, render scale, volume and every keyboard key, kept in the browser. Alerts ping the minimap, and Space jumps to them. |
 | **Performance** | Soldiers and vehicles are drawn instanced: a full battle of about 190 units costs under 50 draw calls. |
 | **Sound** | Layered procedural gunfire, engines that rise with speed, wind, a distant-battle rumble, and spoken announcements ("Unit ready", "Base under attack"). No audio files. |
 | **Orders** | Queue orders with Shift, save control groups with Alt + 1–9, and set each squad's stance: defensive, aggressive or hold fire. Every upgrade and research button says exactly what it changes. |
@@ -102,7 +102,7 @@ flowchart LR
 | [Balance](docs/BALANCE.md) | Generated DPS, time-to-kill and harvester income tables, known balance problems with options, and the balance log |
 | [Controls](docs/CONTROLS.md) | Every input in every mode, for keyboard and mouse, controller and touch |
 | [Architecture](docs/ARCHITECTURE.md) | Module map, entity model, frame loop, unit decision flow, navigation, rendering budget, a "where to change what" cookbook |
-| [Decision records](docs/adr/README.md) | 35 ADRs with a relationship diagram and a template |
+| [Decision records](docs/adr/README.md) | 36 ADRs with a relationship diagram and a template |
 | [Roadmap](docs/ROADMAP.md) | Now/next/later, milestones with acceptance criteria, dependencies, **known issues**, risks, targets |
 | [Testing](docs/TESTING.md) | Smoke test, AI-vs-AI soak test, release checklist |
 | [Contributing](CONTRIBUTING.md) | Workflow and definition of done |

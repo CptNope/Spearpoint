@@ -69,13 +69,15 @@ const sqLabel = s => s.type === 'veh' ? s.units[0].V.name : SQUADS[s.type].name;
 
 /* ---------- slow HUD (5 Hz) ---------- */
 let lastCard = '', lastArmy = '', lastBuild = '', lastHelp = '';
+// the keyboard hints read the current bindings (ADR 0036)
+const kb = a => `<kbd>${label(a)}</kbd>`, move = () => ['forward', 'left', 'back', 'right'].map(label).join('').length === 4 ? `<kbd>${['forward', 'left', 'back', 'right'].map(label).join('')}</kbd>` : ['forward', 'left', 'back', 'right'].map(kb).join('');
 const HELP = {
-  cmd: '<kbd>Left-click</kbd> select · drag box · <kbd>Right-click</kbd> move, attack, harvest or set rally · <kbd>Ctrl</kbd>+right attack-move · <kbd>Shift</kbd>+right queue · <kbd>Alt</kbd>+<kbd>1–9</kbd> save group · <kbd>Double-click</kbd>/<kbd>F</kbd> take control · <kbd>WASD</kbd> pan · <kbd>Q</kbd><kbd>E</kbd> rotate',
-  direct: '<kbd>WASD</kbd> move or drive · <kbd>Click</kbd> fire · <kbd>Right</kbd> aim · <kbd>R</kbd> reload · <kbd>V</kbd> view · <kbd>T</kbd> send squad · <kbd>G</kbd> follow/hold · <kbd>Q</kbd><kbd>E</kbd> switch soldier · <kbd>Tab</kbd> command',
-  place: '<kbd>Left-click</kbd> place · <kbd>Shift</kbd>+click place another · <kbd>Right-click</kbd> or <kbd>Esc</kbd> cancel',
-  'cmd-pad': '<kbd>LS</kbd> cursor · <kbd>RS</kbd> pan · <kbd>D-pad</kbd> zoom/rotate · <kbd>A</kbd> select (hold to box) · <kbd>X</kbd> order · <kbd>RT</kbd>+<kbd>X</kbd> attack-move · <kbd>Y</kbd> take control · <kbd>LB</kbd><kbd>RB</kbd> groups · <kbd>B</kbd> clear',
-  'direct-pad': '<kbd>LS</kbd> move (click to sprint) · <kbd>RS</kbd> look · <kbd>RT</kbd> fire · <kbd>LT</kbd> aim · <kbd>X</kbd> reload · <kbd>Y</kbd> view · <kbd>LB</kbd><kbd>RB</kbd> switch soldier · <kbd>Up</kbd> send squad · <kbd>Down</kbd> follow/hold · <kbd>B</kbd> command',
-  'place-pad': '<kbd>A</kbd> place · <kbd>B</kbd> cancel',
+  cmd: () => `<kbd>Left-click</kbd> select · drag box · <kbd>Right-click</kbd> move, attack, harvest or set rally · <kbd>Ctrl</kbd>+right attack-move · <kbd>Shift</kbd>+right queue · <kbd>Alt</kbd>+<kbd>1–9</kbd> save group · <kbd>Double-click</kbd>/${kb('interact')} take control · ${move()} pan · ${kb('prev')}${kb('next')} rotate · ${kb('alert')} alerts`,
+  direct: () => `${move()} move or drive · <kbd>Click</kbd> fire · <kbd>Right</kbd> aim · ${kb('reload')} reload · ${kb('view')} view · ${kb('send')} send squad · ${kb('follow')} follow/hold · ${kb('prev')}${kb('next')} switch soldier · ${kb('command')} command`,
+  place: () => '<kbd>Left-click</kbd> place · <kbd>Shift</kbd>+click place another · <kbd>Right-click</kbd> or <kbd>Esc</kbd> cancel',
+  'cmd-pad': () => '<kbd>LS</kbd> cursor · <kbd>RS</kbd> pan · <kbd>D-pad</kbd> zoom/rotate · <kbd>A</kbd> select (hold to box) · <kbd>X</kbd> order · <kbd>RT</kbd>+<kbd>X</kbd> attack-move · <kbd>Y</kbd> take control · <kbd>LB</kbd><kbd>RB</kbd> groups · <kbd>B</kbd> clear',
+  'direct-pad': () => '<kbd>LS</kbd> move (click to sprint) · <kbd>RS</kbd> look · <kbd>RT</kbd> fire · <kbd>LT</kbd> aim · <kbd>X</kbd> reload · <kbd>Y</kbd> view · <kbd>LB</kbd><kbd>RB</kbd> switch soldier · <kbd>Up</kbd> send squad · <kbd>Down</kbd> follow/hold · <kbd>B</kbd> command',
+  'place-pad': () => '<kbd>A</kbd> place · <kbd>B</kbd> cancel',
 };
 export function hudSlow() {
   const pl = G.players[0];
@@ -117,7 +119,7 @@ export function hudSlow() {
   $('#clock').textContent = mins + ':' + secs;
   document.body.classList.toggle('placing', !!G.placing);
   const hk = (G.placing ? 'place' : G.mode === 'cmd' ? 'cmd' : 'direct') + (G.input.device === 'pad' ? '-pad' : '');
-  if (hk !== lastHelp) { $('#help').innerHTML = HELP[hk] || HELP[hk.replace('-pad', '')]; lastHelp = hk; }
+  const help = (HELP[hk] || HELP[hk.replace('-pad', '')])(); if (help !== lastHelp) { $('#help').innerHTML = help; lastHelp = help; }
   $('#modeTxt').textContent = G.paused ? 'Paused' : G.mode === 'cmd' ? 'Command view' : (G.mode === 'fp' ? 'First person · ' : 'Third person · ') + (G.P ? G.P.name : '');
 }
 function btn(attrs, title, sub, dis, extra = '') { return `<button class="ab" ${attrs} ${dis ? 'aria-disabled="true" title="' + esc(dis) + '"' : ''}><span class="nm">${title}</span><span class="cost">${sub}</span>${extra}</button>`; }
@@ -183,6 +185,7 @@ import { upgradeCost as upCost } from './entities.js';
 import { interactTarget, artyAim } from './player.js';
 import { fogMinimap } from './fog.js';
 import { sound } from './fx.js';
+import { label } from './bindings.js';
 import { say } from './soundscape.js';
 import { upgradeEffects, researchEffects, repairEffects, placePowerText } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own

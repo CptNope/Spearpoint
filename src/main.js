@@ -6,8 +6,9 @@ import { buildWorld, EDGE, groundY, POINTS, walkable } from './world.js';
 import { initFog, setFogStrength } from './fog.js';
 import { flush as flushInstances } from './instancing.js';
 import { updateSoundscape } from './soundscape.js';
+import { down } from './bindings.js';
 import { apply as applySettings, buildPanel, reset as resetSettings } from './settings.js';
-import { placeBuilding, spawnSquad, spawnVehicle } from './entities.js';
+import { placeBuilding, spawnSquad, spawnVehicle, damage, destroyBuilding } from './entities.js';
 import { sim, syncUnit } from './sim.js';
 import { aiTick } from './ai.js';
 import { playerUpdate, updateCamera, startTrans, possess, VM_OFFSETS, updateArtyMark } from './player.js';
@@ -15,7 +16,7 @@ import { bindInput, K } from './input.js';
 import { pollGamepad, cursor as padCursor } from './gamepad.js';
 import { bindTouch } from './touch.js';
 import { hudSlow, hudFast, drawOverlay, drawMini, resizeOverlay, buildMinimapBg, toast, project } from './hud.js';
-import { updateFx, initAudio, resetSoundBudget } from './fx.js';
+import { updateFx, initAudio, resetSoundBudget, fxStats } from './fx.js';
 
 const $ = s => document.querySelector(s);
 $('#app').appendChild(renderer.domElement);
@@ -57,9 +58,9 @@ for (const u of G.units) syncUnit(u, 0);
 
 function cmdPan(dt) {
   const c = G.cmd, [fx, fz] = fwd(c.yaw), [rx, rz] = rgt(c.yaw), sp = c.dist * 0.95 * dt;
-  const f = (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0), s = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0);
+  const f = (down('forward') ? 1 : 0) - (down('back') ? 1 : 0), s = (down('right') ? 1 : 0) - (down('left') ? 1 : 0);   // keys as bound
   c.x = clamp(c.x + (fx * f + rx * s) * sp, -EDGE, EDGE); c.z = clamp(c.z + (fz * f + rz * s) * sp, -EDGE, EDGE);
-  if (K.q) c.yaw += 1.7 * dt; if (K.e) c.yaw -= 1.7 * dt;
+  if (down('prev')) c.yaw += 1.7 * dt; if (down('next')) c.yaw -= 1.7 * dt;
 }
 function checkEnd() {
   const win = G.players[1].defeated, lose = G.players[0].defeated;
@@ -114,4 +115,4 @@ requestAnimationFrame(loop);
 window.__spearpoint = G;
 // used by the automated browser tests and tests/screenshots.py; step() advances a frozen world by fixed frames (no AI commander)
 function step(dt = 1 / 30, n = 1) { for (let i = 0; i < n && !G.over; i++) { resetSoundBudget(); playerUpdate(dt, K); sim(dt); updateFx(dt); } }
-window.__spearpointDebug = { project, padCursor, step, spawnSquad, spawnVehicle, placeBuilding, possess, syncUnit, groundY, walkable, POINTS, vm: VM_OFFSETS };
+window.__spearpointDebug = { project, padCursor, step, spawnSquad, spawnVehicle, placeBuilding, possess, syncUnit, groundY, damage, destroyBuilding, fxStats, walkable, POINTS, vm: VM_OFFSETS };

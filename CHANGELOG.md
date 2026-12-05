@@ -5,7 +5,27 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.6: key remapping, fixed timestep, hit decals and better deaths.
+- Rest of v0.6: the fixed 30 Hz timestep with interpolation.
+
+## [0.6.0-alpha.4] — 2026-12-05
+
+Keyboard rebinding and battle feedback (ADR 0036).
+
+### Added
+- **Keyboard rebinding:** a Keyboard section in Settings for all 18 actions. Click one and press a key; Escape cancels.
+  - **Physical keys:** bindings follow the key's position, so they work on any layout.
+  - **Clashes:** a key another action uses in the same view swaps the two, and the panel says so. Field-only and command-only actions can share a key.
+  - **Fixed keys:** Escape, Enter, F5, F11, F12 and 1–9 can't be bound. The arrow keys always move.
+  - **Everywhere:** the help line shows your keys. Bindings are kept with the other settings and reset with Restore defaults.
+- **Scorch marks:** shells, artillery, wrecks and falling buildings blacken the ground where they burst. Marks fade after about a minute. All of them together are one draw call.
+- **Rubble:** a destroyed structure, wall or gate leaves a pile of broken concrete for two and a half minutes. It's cosmetic: you can build and drive over it.
+- **Deaths:**
+  - **Soldiers:** they fall away from whatever killed them, onto their back or front. A blast throws them clear, and they land in a puff of dust.
+  - **Tanks:** a tank killed by a blast often loses its turret, which goes up and lands askew on the hull. Other wrecks jolt and settle at a slight tilt.
+- `tests/feedback_test.py`: 20 checks for rebinding, scorch marks, rubble and death poses.
+
+### Fixed
+- **Roadmap:** the draw-call target showed a pre-instancing estimate (about 1,700); it's now the measured 47.
 
 ## [0.6.0-alpha.3] — 2026-12-05
 

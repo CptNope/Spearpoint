@@ -9,6 +9,7 @@ import { sound } from './fx.js';
 import { toast } from './hud.js';
 import { doPing } from './fx.js';
 import { TEAM, ENGINEER } from './config.js';
+import { down } from './bindings.js';
 
 G.trans = 1;
 const CP = V(), CL = V(), fromP = V(), fromQ = new THREE.Quaternion(), TD = V();
@@ -59,8 +60,8 @@ export function playerUpdate(dt, K) {
     }
     return;
   }
-  const I = G.input, sprint = K.shift || I.sprint;
-  const f = clamp((K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0) + I.moveY, -1, 1), s = clamp((K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0) + I.moveX, -1, 1);
+  const I = G.input, sprint = down('sprint') || I.sprint;   // keys as bound (ADR 0036)
+  const f = clamp((down('forward') ? 1 : 0) - (down('back') ? 1 : 0) + I.moveY, -1, 1), s = clamp((down('right') ? 1 : 0) - (down('left') ? 1 : 0) + I.moveX, -1, 1);
   if (P.kind === 'inf') {
     const [fx, fz] = fwd(G.yaw), [rx, rz] = rgt(G.yaw);
     let mx = fx * f + rx * s, mz = fz * f + rz * s; const l = Math.hypot(mx, mz), amt = Math.min(1, l);   // analog sticks give partial speed

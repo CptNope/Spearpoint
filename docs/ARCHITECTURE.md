@@ -14,10 +14,11 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/fog.js` | Grid fog of war: each side's 4 m visibility grid, `visibleTo`, the fog texture on the ground and the minimap shroud (ADR 0032) |
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced unit drawing: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034) |
+| `src/bindings.js` | Keyboard bindings: the 18 actions and their default keys, `is(e, action)` and `down(action)` for handlers, key names for the HUD, binding with swaps on a clash (ADR 0036) |
 | `src/soundscape.js` | Continuous audio: four engine voices on the nearest vehicles, wind, the distant-battle rumble, and spoken announcements (ADR 0035) |
 | `src/state.js` | The shared state object `G`, small selectors, and power accounting (`powerOf`, `supplyOf`) |
 | `src/models.js` | Merged vertex-coloured models for soldiers (and their first-person rigs), vehicles; buildings and placement ghosts ([ADR 0020](adr/0020-merged-vertex-colour-models.md)) |
-| `src/entities.js` | Spawning, damage, death, building placement rules, levels, transports (`board`, `unload`: riding soldiers leave `G.units`) |
+| `src/entities.js` | Spawning, damage (with where the hit came from), death and the death pose it picks, building placement rules, levels, transports (`board`, `unload`: riding soldiers leave `G.units`) |
 | `src/sim.js` | The simulation tick: movement, harvesting, combat, projectiles, construction, production, repair, power (`powerTick`: half speed when short), engineers (`engineerTick`: capture and free repair), capture points, spotting (fog of war for you; `b.spotted[team]` memory for both sides, which is all the AI may plan with) |
 | `src/effects.js` | Exact upgrade and research effects worked out from config, for the command card and the docs ([ADR 0027](adr/0027-effects-from-config.md)) |
 | `src/ai.js` | Enemy commander: economy, build order, production, defence, raids and sieges (also drives blue with `?auto=1`) |
@@ -26,7 +27,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/gamepad.js` | Controller: command cursor that also presses HUD buttons, twin-stick field controls |
 | `src/touch.js` | Touch gestures, action bar, virtual stick and field buttons |
 | `src/hud.js` | DOM HUD, overlay canvas, minimap, toasts |
-| `src/fx.js` | Instanced tracers and sparks, muzzle lights, impacts, explosions, smoke, order pings, layered synthesised audio ([ADR 0021](adr/0021-weapon-feel.md)) |
+| `src/fx.js` | Instanced tracers and sparks, muzzle lights, impacts, explosions, smoke, order pings, layered synthesised audio ([ADR 0021](adr/0021-weapon-feel.md)); instanced scorch marks and rubble ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)) |
 | `src/main.js` | Boot, initial bases, main loop, end of match |
 | `tools/gen-docs.mjs` | Regenerates stat tables in the docs from `config.js` ([ADR 0018](adr/0018-generated-stat-tables.md)) |
 | `tests/` | Playwright smoke test, touch and controller test, AI-vs-AI soak test, screenshot capture ([ADR 0017](adr/0017-testing-strategy.md)) |

@@ -3,9 +3,10 @@
 import { renderer, sun } from './engine.js';
 import { setVolume } from './fx.js';
 import { setAmbience, setVoice } from './soundscape.js';
+import { ACTIONS, label, bind, keyName } from './bindings.js';
 
 const KEY = 'spearpoint.settings.v1';
-export const DEFAULTS = { mouseSens: 1, padSens: 1, touchSens: 1, invertY: false, shadows: 'high', renderScale: 1, volume: 0.8, ambience: 0.6, voice: true };
+export const DEFAULTS = { mouseSens: 1, padSens: 1, touchSens: 1, invertY: false, shadows: 'high', renderScale: 1, volume: 0.8, ambience: 0.6, voice: true, keys: {} };   // keys: action → KeyboardEvent.code, only those you changed (bindings.js)
 export const S = { ...DEFAULTS };
 try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in DEFAULTS) if (typeof saved[k] === typeof DEFAULTS[k]) S[k] = saved[k]; } catch (e) { /* no storage: defaults */ }
 
@@ -23,7 +24,7 @@ export function apply() {
   dispatchEvent(new Event('resize'));   // the canvas picks up the new pixel ratio
 }
 export function set(k, v) { S[k] = v; apply(); save(); }
-export function reset() { Object.assign(S, DEFAULTS); apply(); save(); }
+export function reset() { Object.assign(S, DEFAULTS, { keys: {} }); apply(); save(); }
 
 /* ---------- the panel: from the start screen, or whenever the game is paused ---------- */
 const ROWS = [
@@ -48,7 +49,10 @@ export function buildPanel(el) {
     if (type === 'check') return `<label class="row"><span>${label}</span><input type="checkbox" data-k="${k}"${S[k] ? ' checked' : ''}></label>`;
     return `<label class="row"><span>${label}</span><select data-k="${k}">${r[3].map(([v, n]) => `<option value="${v}"${S[k] === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
   }).join('');
-  el.querySelector('.rows').innerHTML = rows;
+  // keyboard bindings (ADR 0036): click an action, then press its new key; Escape cancels
+  const keys = '<h3>Keyboard</h3><p class="keymsg" aria-live="polite"></p>' + ACTIONS.map(([a, lbl]) => `<div class="row key"><span>${lbl}</span><button class="kb" data-bind="${a}">${label(a)}</button></div>`).join('');
+  el.querySelector('.rows').innerHTML = rows + keys;
+  el.querySelectorAll('[data-bind]').forEach(b => b.addEventListener('click', () => listen(el, b)));
   el.querySelectorAll('[data-k]').forEach(inp => inp.addEventListener('input', () => {
     const k = inp.dataset.k, r = ROWS.find(x => x[0] === k);
     const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? +inp.value : inp.value;
@@ -69,4 +73,18 @@ export function padNav(dir) {
   if (el.type === 'range') { el.value = Math.min(+el.max, Math.max(+el.min, +el.value + d * +el.step)); el.dispatchEvent(new Event('input')); }
   else if (el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + d + el.options.length) % el.options.length; el.dispatchEvent(new Event('input')); }
   else if (el.type === 'checkbox') { el.checked = !el.checked; el.dispatchEvent(new Event('input')); }
+}
+
+let waiting = null;
+function listen(el, btn) {
+  if (waiting) waiting();
+  const a = btn.dataset.bind, msg = el.querySelector('.keymsg');
+  btn.textContent = 'Press a key…'; btn.classList.add('wait'); msg.textContent = '';
+  const onKey = e => {
+    e.preventDefault(); e.stopImmediatePropagation();   // the game doesn't act on it
+    if (e.code !== 'Escape') { const m = bind(a, e.code); msg.textContent = m || `${ACTIONS.find(x => x[0] === a)[1]}: ${keyName(e.code)}`; }
+    done(); buildPanel(el); el.querySelector('.keymsg').textContent = msg.textContent;
+  };
+  const done = () => { removeEventListener('keydown', onKey, true); btn.classList.remove('wait'); waiting = null; };
+  addEventListener('keydown', onKey, true); waiting = () => { done(); btn.textContent = label(a); };
 }

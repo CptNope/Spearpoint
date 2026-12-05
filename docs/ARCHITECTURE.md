@@ -14,6 +14,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/fog.js` | Grid fog of war: each side's 4 m visibility grid, `visibleTo`, the fog texture on the ground and the minimap shroud (ADR 0032) |
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced unit drawing: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034) |
+| `src/soundscape.js` | Continuous audio: four engine voices on the nearest vehicles, wind, the distant-battle rumble, and spoken announcements (ADR 0035) |
 | `src/state.js` | The shared state object `G`, small selectors, and power accounting (`powerOf`, `supplyOf`) |
 | `src/models.js` | Merged vertex-coloured models for soldiers (and their first-person rigs), vehicles; buildings and placement ghosts ([ADR 0020](adr/0020-merged-vertex-colour-models.md)) |
 | `src/entities.js` | Spawning, damage, death, building placement rules, levels, transports (`board`, `unload`: riding soldiers leave `G.units`) |

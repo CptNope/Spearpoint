@@ -33,7 +33,7 @@ async def main():
         await page.click('#openSettings')
         await until("() => !document.querySelector('#settings').classList.contains('gone')")
         r = await page.evaluate("() => [!document.querySelector('#settings').classList.contains('gone'), document.querySelector('#setT').textContent, document.querySelectorAll('#settings [data-k]').length]")
-        check(r == [True, 'Settings', 7], f'Settings on the start screen opens the panel with 7 controls ({r})')
+        check(r == [True, 'Settings', 9], f'Settings on the start screen opens the panel with 9 controls ({r})')
 
         async def set_range(k, v):
             await page.evaluate(f"""() => {{ const el = document.querySelector('#settings [data-k="{k}"]'); el.value = {v}; el.dispatchEvent(new Event('input')); }}""")

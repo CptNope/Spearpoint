@@ -20,7 +20,7 @@ stateDiagram-v2
 
 | Key | Action |
 |---|---|
-| **P** | Pause or resume. Pausing opens the settings: look sensitivity for mouse, controller and touch, invert Y, shadows, render scale and volume. They're kept for next time; **Settings** on the start screen opens them too |
+| **P** | Pause or resume. Pausing opens the settings: look sensitivity for mouse, controller and touch, invert Y, shadows, render scale, volume, engines and ambience, and voice announcements. They're kept for next time; **Settings** on the start screen opens them too |
 | **M** | Mute or unmute |
 
 ## Command view

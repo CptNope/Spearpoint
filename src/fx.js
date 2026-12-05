@@ -131,6 +131,8 @@ export function initAudio() {
   } catch (e) { AC = null; }
 }
 export function resetSoundBudget() { sndN = 0; }
+// the audio graph, for the continuous layers in soundscape.js
+export const audio = () => (AC ? { AC, NB, master, volume } : null);
 // crack: band-passed noise; thump: falling sine; tail: long low-passed noise (echo)
 const VOICE = {
   rifle:    { crack: 2400, q: 0.9, cl: 0.06, thump: 140, tl: 0.09, tail: 0.5, g: 0.5 },
@@ -163,6 +165,7 @@ export function sound(pos, kind, mine) {
     if (kind === 'alert') { tone(t0, 880, 880, 0.09, 0.16, master, 'square'); tone(t0 + 0.13, 660, 660, 0.12, 0.16, master, 'square'); return; }   // an alert's two-tone beep
     if (kind === 'hit') { tone(t0, 1800, 1500, 0.05, 0.12, master, 'triangle'); return; }
     if (kind === 'kill') { tone(t0, 1500, 1500, 0.05, 0.12, master, 'triangle'); tone(t0 + 0.07, 2200, 2200, 0.08, 0.12, master, 'triangle'); return; }
+    G.shotHeat = Math.min(30, (G.shotHeat || 0) + (kind === 'boom' || kind === 'cannon' ? 2.5 : 0.4));   // the distant-battle rumble follows this
     if (sndN > 6) return;
     const v = VOICE[kind] || VOICE.rifle, d = pos ? pos.distanceTo(camera.position) : 0, far = kind === 'boom' || kind === 'cannon' ? 320 : 180;
     if (d > far) return; sndN++;

@@ -1,6 +1,6 @@
 # ADR 0029: A power grid slows a base that outgrows it, and engineers capture and repair
 
-- **Status:** Accepted
+- **Status:** Accepted, extended by ADR 0030
 - **Date:** 2026-12-05
 - **Area:** Game
 

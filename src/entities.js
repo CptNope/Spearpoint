@@ -1,8 +1,8 @@
 // Creating, damaging and destroying units, vehicles and buildings.
 import { THREE, V, fwd, rgt, rand, dxz } from './engine.js';
-import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, upgradeCostFor } from './config.js';
+import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, WALL, upgradeCostFor } from './config.js';
 import { G } from './state.js';
-import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, navVersion } from './world.js';
+import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, cutOffNow, navVersion } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
 import { explosion, sound } from './fx.js';
 import { toast } from './hud.js';
@@ -64,7 +64,7 @@ export function damage(t, amount, src) {
   t.lastHit = G.time; if (t.kind === 'inf') t.flinch = 1;
   if (mine) G.hurt = Math.min(1, G.hurt + amount / t.maxhp * 2.2);
   if (src === G.P) { G.hitT = 0.15; G.hitKill = t.hp <= 0; sound(null, G.hitKill ? 'kill' : 'hit'); }
-  if (t.isBuilding) { if (t.team === 0 && G.time - (t.warned || -99) > 20) { t.warned = G.time; toast(t.B.name + ' under attack', 'bad'); } if (t.hp <= 0) destroyBuilding(t, src); return; }
+  if (t.isBuilding) { if (t.team === 0 && !t.B.wall && G.time - (t.warned || -99) > 20) { t.warned = G.time; toast(t.B.name + ' under attack', 'bad'); } if (t.hp <= 0) destroyBuilding(t, src); return; }
   if (t.hp <= 0) kill(t, src);
 }
 export function kill(u, src) {
@@ -82,14 +82,14 @@ export function kill(u, src) {
 }
 
 /* ---------- buildings ---------- */
-export function placeBuilding(team, type, x, z, instant) {
-  const B = BUILDINGS[type], rot = team ? Math.PI : 0, y = groundY(x, z);
+export function placeBuilding(team, type, x, z, instant, rot0) {
+  const B = BUILDINGS[type], rot = rot0 ?? (team ? Math.PI : 0), y = groundY(x, z);
   const b = { id: BID++, isBuilding: true, team, type, B, x, y, z, rot, r: B.r, lvl: 1, alive: true, seen: team === 0, known: team === 0, spotted: [team === 0, team === 1],   // spotted[t]: team t has seen it (sides always know their own)
     built: instant ? 1 : 0, maxhp: B.hp, hp: instant ? B.hp : B.hp * 0.1, queue: [], rally: null, cool: 0, tgt: null, scan: 0, h: rot, invested: B.cost, dead: 0, smokeT: 0 };
   b.p = b;   // so generic code can use t.p
   b.m = makeBuilding(team, type, B);
   b.m.g.position.set(x, y, z); b.m.g.rotation.y = rot;
-  b.obs = addObs(x, z, B.r, y + B.h, b);
+  b.obs = addObs(x, z, B.r, y + B.h, b, B.gate ? 'gate' : B.wall ? 'wall' : 'building', B.gate ? team : undefined);
   const [fx, fz] = fwd(rot);
   b.exit = { x: x + fx * (B.r + 4), z: z + fz * (B.r + 4) };
   if (type === 'refinery') b.dock = { x: x + fx * (B.r + 1.5), z: z + fz * (B.r + 1.5) };
@@ -134,11 +134,38 @@ function cutsOff(team, x, z, r) {
   const mine = G.buildings.filter(b => b.alive && b.team === team), refs = mine.filter(b => b.type === 'refinery');
   const fields = ORE.filter(f => refs.some(b => Math.hypot(b.x - f.x, b.z - f.z) < 80)).map(f => ({ x: f.x, z: f.z }));
   const pts = [...mine.filter(b => b.exit).map(b => b.exit), ...refs.map(b => b.dock), ...fields, { x: 0, z: 0 }];
-  const v = wouldCutOff(x, z, r, hq.exit, pts, Math.max(VEHICLES.tank.radius, VEHICLES.harvester.radius));
+  const v = wouldCutOff(x, z, r, hq.exit, pts, Math.max(VEHICLES.tank.radius, VEHICLES.harvester.radius), team);
   cutCache.set(key, v); return v;
+}
+// the points your vehicles must be able to reach from the HQ (exits, docks, nearby ore) that walls have sealed off
+export function sealedOff(team) {
+  const hq = G.buildings.find(b => b.alive && b.team === team && b.type === 'hq'); if (!hq) return [];
+  const mine = G.buildings.filter(b => b.alive && b.team === team && !b.B.wall && b.type !== 'hq'), refs = mine.filter(b => b.type === 'refinery');
+  const pts = [...mine.filter(b => b.exit && (b.B.trains || b.B.builds)).map(b => ({ ...b.exit, b })), ...refs.map(b => ({ ...b.dock, b }))];
+  return cutOffNow(hq.exit, pts, Math.max(VEHICLES.tank.radius, VEHICLES.harvester.radius), team).map(p => p.b);
+}
+// walls and gates (ADR 0030): near your base, off trees, ore and points, and not on top of other structures. A gate may
+// go on your own wall (it replaces those segments). They skip the vehicle-gap and route rules; sealing yourself in warns instead
+function canPlaceWall(team, type, x, z) {
+  const B = BUILDINGS[type];
+  if (Math.abs(x) > EDGE - 12 || Math.abs(z) > EDGE - 12) return 'Too close to the map edge';
+  const R = buildRadius(team);
+  if (!G.buildings.some(b => b.alive && b.team === team && b.built >= 1 && !b.B.wall && Math.hypot(b.x - x, b.z - z) < R + b.r + B.r)) return 'Must be near your base';
+  for (const b of G.buildings) {
+    if (!b.alive) continue;
+    const d = Math.hypot(b.x - x, b.z - z);
+    if (b.B.wall) { if (type === 'gate' && b.team === team && b.type === 'wall') continue; if (d < (type === 'wall' && b.type === 'wall' ? WALL.seg * 0.8 : b.r + B.r)) return 'Overlaps a wall or gate'; }
+    else if (d < b.r + B.r + WALL.gap) return 'Overlaps a building';
+  }
+  for (const o of OBS) if (!o.ref && Math.hypot(o.x - x, o.z - z) < o.r + B.r) return 'Trees or rocks are in the way';
+  for (const f of ORE) if (Math.hypot(f.x - x, f.z - z) < f.r + B.r) return 'Blocks an ore field';
+  for (const p of POINTS) if (Math.hypot(p.x - x, p.z - z) < 11 + B.r) return 'Blocks a capture point';
+  for (const u of G.units) if (u.alive && Math.hypot(u.p.x - x, u.p.z - z) < B.r + u.radius) return 'Units are in the way';
+  return '';
 }
 export function canPlace(team, type, x, z) {
   const B = BUILDINGS[type];
+  if (B.wall) return canPlaceWall(team, type, x, z);
   if (Math.abs(x) > EDGE - 12 || Math.abs(z) > EDGE - 12) return 'Too close to the map edge';
   const R = buildRadius(team);
   const expansion = type === 'refinery' && ORE.some(f => Math.hypot(f.x - x, f.z - z) < f.r + B.r + 14);
@@ -165,6 +192,7 @@ export function destroyBuilding(b, src, sold) {
   // refund queued items
   for (const q of b.queue) if (q.paid) G.players[b.team].credits += q.cost;
   b.queue.length = 0;
+  if (!sold && b.B.wall) { explosion(V(b.x, b.y + 1, b.z), b.B.gate ? 1.2 : 0.6); checkDefeat(b.team); return; }   // walls fall quietly
   if (!sold) {
     for (let i = 0; i < 4; i++) setTimeout(() => explosion(V(b.x + rand(-b.r, b.r) * 0.6, b.y + rand(1, b.B.h), b.z + rand(-b.r, b.r) * 0.6), 1.2 + b.r * 0.12), i * 220);
     if (b.team === 1) G.stats.destroyed++;
@@ -179,6 +207,7 @@ export function consume(u) {
   const sq = u.sq;
   if (sq.leader === u) { const nx = sq.units.filter(x => x.alive).sort((a, b) => a.slot - b.slot)[0]; if (nx) setLeader(sq, nx); }
   if (!sq.units.some(x => x.alive)) { sq.dead = true; sq.sel = false; }
+  if (u === G.P) G.switchT = 0.6;   // control passes to the next squadmate, as when the soldier you control falls
 }
 // a structure changes sides (engineer capture, ADR 0029). The old owner gets its queued spending back.
 export function captureBuilding(b, team) {
@@ -192,6 +221,7 @@ export function captureBuilding(b, team) {
   syncBuilding(b);
   if (team === 0) { G.stats.captured = (G.stats.captured || 0) + 1; toast('Enemy ' + b.B.name.toLowerCase() + ' captured', 'good'); }
   else if (old === 0) toast('Our ' + b.B.name.toLowerCase() + ' was captured', 'bad');
+  if (G.aiDebug) (G.aiLog = G.aiLog || []).push(`${Math.round(G.time)} T${team} CAPTURED ${b.type}`);
   checkDefeat(old);
 }
 export function checkDefeat(team) {

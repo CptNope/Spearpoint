@@ -1,10 +1,10 @@
 // Enemy commander: economy, build order, production, upgrades, defence and attack waves.
 import { rand, dxz, clamp } from './engine.js';
-import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS } from './config.js';
+import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER } from './config.js';
 import { G, pop } from './state.js';
 import { canPlace, placeBuilding, upgradeCost } from './entities.js';
-import { enqueue, meets } from './sim.js';
-import { ORE, POINTS } from './world.js';
+import { enqueue, meets, capturable } from './sim.js';
+import { ORE, POINTS, reachable } from './world.js';
 
 let T = 1, S = null;
 const STATES = [0, 1].map(() => ({ think: 3, waveN: 0, nextWave: AI.firstWaveAt, extraTowers: 0, milT: 0, siege: null }));
@@ -112,7 +112,21 @@ export function aiTick(dt, team = 1) {
   const engQueued = mine.some(b => b.queue.some(q => q.key === 'eng'));
   if (!engs.length && !engQueued && br && br.queue.length === 0 && mine.some(b => b.type === 'armory' && b.built >= 1) && pl.credits > SQUADS.eng.cost + reserve) enqueue(br, 'squad', 'eng');
   for (const s of engs) {
-    if (s.order || !s.leader) continue;
+    if (!s.leader) continue;
+    // capture (ADR 0030): engineers follow a siege on a capturable objective to its rally, go in once the objective is
+    // below AI.captureSendAt, and while they're close the wave stops shooting it so it isn't destroyed first
+    const sg = S.siege, obj = sg && sg.obj;
+    if (obj && obj.alive && obj.team !== T && capturable(obj)) {
+      s.siegeEng = true;
+      if (sg.phase === 'gather' || obj.hp > obj.maxhp * AI.captureSendAt) { if (!s.order || s.order.type !== 'move') s.order = { type: 'move', x: sg.rallies[0].x + rand(-5, 5), z: sg.rallies[0].z + rand(-5, 5) }; }
+      else {
+        if (!s.order || s.order.type !== 'capture' || s.order.tgt !== obj) { s.order = { type: 'capture', tgt: obj }; note(`engineers sent to capture ${obj.type} at ${Math.round(obj.hp / obj.maxhp * 100)}%`); }
+        if (dxz(s.leader.p, obj) - obj.r < AI.spareWithin && obj.hp < obj.maxhp * (ENGINEER.captureBelow + 0.1)) obj.spare = { team: T, until: G.time + AI.thinkEvery * 2 };
+      }
+      continue;
+    }
+    if (s.siegeEng) { s.siegeEng = false; s.order = null; }   // the siege ended or its objective changed hands: head home
+    if (s.order) continue;
     const hurt = mine.filter(b => b.built >= 1 && b.hp < b.maxhp * AI.engineerFixBelow && !G.units.some(u => u.alive && u.team !== T && dxz(u.p, b) < AI.repairSafe)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
     if (hurt) s.order = { type: 'repair', tgt: hurt };
     else if (dxz(s.leader.p, anchor) > 30) s.order = { type: 'move', x: anchor.exit.x, z: anchor.exit.z };
@@ -191,9 +205,18 @@ function rallyFor(obj, from) {
 }
 // what the wave shoots next: towers guarding the objective (nearest the rally first), then the objective
 function siegeTarget(sg, rally = sg.rally) {
-  if (!sg.obj.alive) { const o = pickObjective(sg.rally); if (!o) return null; sg.obj = o; }
+  if (!sg.obj.alive || sg.obj.team === T) { const o = pickObjective(sg.rally); if (!o) return null; sg.obj = o; }   // destroyed or captured: next objective
   const guards = G.buildings.filter(t => t.alive && t.team === sg.obj.team && isTower(t) && knows(t) && dxz(t, sg.obj) < towerRange(t) + 20).sort((a, b) => dxz(a, rally) - dxz(b, rally));
-  return guards[0] || sg.obj;
+  const t = guards[0] || sg.obj;
+  return breachFor(t, rally) || t;
+}
+// walled in (ADR 0030): if a tank can't reach the target from the rally, break the wall or gate segment that lies most
+// nearly on the way. One 2 m segment lets infantry through but not tanks, so the wave keeps widening the gap until they fit
+function breachFor(t, rally) {
+  if (reachable(rally.x, rally.z, t.x, t.z, VEHICLES.tank.radius, T)) return null;
+  let best = null, bd = 1e9;
+  for (const w of G.buildings) { if (!w.alive || w.team === T || !w.B.wall) continue; const d = dxz(w, rally) + dxz(w, t); if (d < bd) { bd = d; best = w; } }
+  return best;
 }
 const note = msg => { if (G.aiDebug) (G.aiLog = G.aiLog || []).push(`${Math.round(G.time)} T${T} ${msg}`); };
 function leaveSiege(s, stage) { s.wave = false; s.retreat = true; s.order = { type: 'move', x: stage.x + rand(-12, 12), z: stage.z + rand(-12, 12) }; }

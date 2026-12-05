@@ -84,7 +84,7 @@ export const ENGINEER = {
   repairBld: 15,       // health per second each engineer restores to a structure
   repairVeh: 8,        // health per second each engineer restores to a vehicle
   autoRange: 18,       // an engineer team with no orders walks to damaged friendly things within this many metres
-  noCapture: ['hq'],   // structures that can't be captured
+  noCapture: ['hq', 'wall', 'gate'],   // structures that can't be captured
 };
 
 export const VEHICLES = {
@@ -105,15 +105,20 @@ export const BUILDINGS = {
   armory:   { name: 'Armory',       hp: 1500, r: 5.5, h: 6,  cost: 800,  time: 20, draw: 20, lvlHp: [1, 1.3, 1.6], research: true },
   gtower:   { name: 'Gun tower',    hp: 900,  r: 2.4, h: 6,  cost: 450,  time: 10, draw: 10, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerMg' },
   ctower:   { name: 'Cannon tower', hp: 1300, r: 2.8, h: 6.5, cost: 750, time: 14, draw: 20, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerGun' },
+  // walls and gates (ADR 0030): no levels or power. A wall is laid as 2 m segments; a gate opens for its own side only
+  wall:     { name: 'Wall',         hp: 600,  r: 1.15, h: 2.2, cost: 20,  time: 2,  wall: true, noUpgrade: true },
+  gate:     { name: 'Gate',         hp: 1500, r: 3.6, h: 3.2, cost: 200, time: 8,  wall: true, gate: true, noUpgrade: true },
 };
 // power shortfall: everything a short team's structures do runs at this speed
 export const POWER = { short: 0.5, damagedBelow: 0.5, damagedOutput: 0.5 };   // a plant below half health gives half its supply
-export const BUILD_MENU = ['power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower'];
+export const BUILD_MENU = ['power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower', 'wall', 'gate'];
+// walls: segment spacing and the longest wall one drag can lay; a gate replaces the wall segments it's dropped on
+export const WALL = { seg: 2, maxLen: 80, gap: 0.6 };
 // upgrade cost/time as a fraction of the building's cost (HQ uses a flat price)
 export const UPGRADE = { costFrac: [0.5, 1.0], timeFrac: [0.8, 1.1], hqCost: [1200, 2000], hqTime: [25, 35], maxLvl: 3, repair: 0.25 };   // repair: share of health restored by an upgrade
 // cost and time to go from `lvl` to lvl + 1 (null at max level). Shared by the game and tools/gen-docs.mjs.
 export function upgradeCostFor(type, lvl) {
-  if (lvl >= UPGRADE.maxLvl) return null;
+  if (lvl >= UPGRADE.maxLvl || BUILDINGS[type].noUpgrade) return null;
   const i = lvl - 1;
   if (type === 'hq') return { cost: UPGRADE.hqCost[i], time: UPGRADE.hqTime[i] };
   const B = BUILDINGS[type];
@@ -156,6 +161,8 @@ export const AI = {
   repairSafe: 70,         // …with no enemy within this many metres…
   repairSpare: 600,       // …when it has this much beyond its build-order savings
   engineerFixBelow: 0.9,  // its engineer team walks to structures below this health (no enemy near)
+  captureSendAt: 0.75,    // engineers with a siege go in once its objective (barracks or factory) drops below this health…
+  spareWithin: 40,        // …and within this many metres of it, the wave stops shooting it so it can be captured
   flankChance: 0.4,       // waves of 4+ squads split into two prongs this often
   flankAngle: 0.7,        // radians: how far round the objective the second prong's approach swings (about 40 degrees)
   vehicleReady: 0.75,     // repaired vehicles rejoin waves above this health

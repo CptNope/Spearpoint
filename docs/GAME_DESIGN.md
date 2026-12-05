@@ -146,6 +146,7 @@ flowchart TD
     HQ --> ARM[Armory]
     HQ --> GT[Gun tower]
     HQ --> CT[Cannon tower]
+    HQ --> WL[Walls and gates]
     BAR --> RS[Rifle squad]
     BAR -->|level 2| AT[AT team]
     BAR --> EN[Engineer team]
@@ -189,6 +190,8 @@ flowchart TD
 | Armory | 800 | 20 s | 1,500 | −20 | 5.5 | 6 | researches upgrades |
 | Gun tower | 450 | 10 s | 900 | −10 | 2.4 | 6 | weapon: towerMg |
 | Cannon tower | 750 | 14 s | 1,300 | −20 | 2.8 | 6.5 | weapon: towerGun |
+| Wall | 20 | 2 s | 600 | — | 1.15 | 2.2 | per 2 m segment; no levels |
+| Gate | 200 | 8 s | 1,500 | — | 3.6 | 3.2 | opens for your side only; no levels |
 <!-- /gen:structures -->
 
 ### Upgrades (levels 1 → 3)
@@ -251,9 +254,28 @@ A structure can be placed when all of these hold. The ghost turns red and the co
 1. At least 12 m inside the playable area (the map's outer 24 m is raised border).
 2. Within the build radius of a **finished** friendly structure. Refineries can instead go beside any ore field.
 3. At least 6 m from any other structure, so a tank fits between them. Not on trees, rocks or sandbags, an ore field, a capture point or any unit.
-4. It doesn't cut off any of your building exits, refinery docks or the ore fields near your refineries from your HQ for your widest vehicle ("Would block a route your vehicles need").
+4. It doesn't newly cut off any of your building exits, refinery docks or the ore fields near your refineries from your HQ for your widest vehicle ("Would block a route your vehicles need"). Routes your own walls already block don't count against it.
 5. The ground varies by less than 3.2 m across the footprint.
 6. You can afford it. Credits are charged at placement, and construction then takes the listed build time.
+
+Walls and gates follow their own, lighter rules (below).
+
+### Walls and gates
+
+Walls are laid as a line of 2 m segments: click where the wall starts and where it ends, or drag from one to the other. A gate dropped on one of your walls replaces the segments under it. Your units walk and drive through your gates, whose doors slide open as they approach; to the enemy, a gate is wall ([ADR 0030](adr/0030-walls-gates-and-ai-capture.md)).
+
+<!-- gen:walls -->
+| Rule | Value |
+|---|---|
+| Wall | 20 credits and 600 health per 2 m segment, 2 s to build each; up to 80 m per wall |
+| Gate | 200 credits, 1,500 health, about 7.2 m wide: wide enough for a tank. Dropped on your own wall it replaces the segments under it (refunded) |
+| Who passes | walls block everyone; a gate opens for its own side and blocks the other, on the nav grid and physically |
+| Sight and fire | walls and gates don't block line of sight, so towers fire over them; shots fired by hand still hit them |
+| Placement | near your base, off trees, rocks, ore and capture points, and not on other structures. No vehicle gap or route rule: walls that seal in your production or docks are allowed with a warning, so you can add the gate after |
+| Power, levels, capture | none: walls use no power, have no upgrades and can't be captured |
+<!-- /gen:walls -->
+
+A wall that seals your barracks, factory or refinery docks off from your HQ is allowed, with a warning, because you may be about to add the gate. Walls slow an attack rather than stop it: the AI breaks the segment most nearly on its way and widens the gap until its tanks fit.
 
 ## Units
 
@@ -290,7 +312,7 @@ Engineers carry a yellow tool pack and a short SMG that barely scratches structu
 |---|---|
 | Team | 2 engineers, 500 credits, 12 s at the barracks |
 | Capture | right-click an enemy structure below 50% health: one engineer goes inside and the structure changes sides. Above that, the team waits beside it |
-| Can't capture | Headquarters |
+| Can't capture | Headquarters, Wall, Gate |
 | Repair | 15 health per second per engineer on structures, 8 on vehicles; free |
 | Reach | 5 m from a structure's edge or a vehicle |
 | On their own | with no orders, a team repairs anything damaged within 18 m |
@@ -299,6 +321,7 @@ Engineers carry a yellow tool pack and a short SMG that barely scratches structu
 - **Capture.** Right-click an enemy structure with engineers selected. Above the threshold they walk over and wait beside it, so you can send them in with the assault that wears it down. A captured structure keeps its level, and anything its old owner had queued is refunded to them. Capturing the last barracks or vehicle factory of a side with no HQ defeats it, just like destroying it.
 - **Repair.** Right-click one of your damaged structures or vehicles. Engineers repair for free, unlike the Repair button, which costs credits; the trade is a squad you have to keep alive and in place. With no orders they repair anything damaged nearby by themselves.
 - Each engineer captures once: the team of two can take two structures.
+- **Engineer you control:** stand beside an enemy structure and press **F** (controller **A**, touch **Capture**). The HUD says when you're close enough, and how much more damage the structure needs.
 
 ### Vehicles (Factory)
 
@@ -438,7 +461,8 @@ stateDiagram-v2
 | Scouting | targets only enemy structures it has spotted; until it finds an HQ, barracks or factory, a scout car (or a rifle squad) checks the mirror of its own base, then the capture points |
 | Flanking | 40% of waves of 4+ squads split into two prongs, the second approaching about 40° round the objective; each clears its own side's towers |
 | Power | builds a power plant (behind its HQ when there is room) before any structure that would leave it short, and first of all when it is already short |
-| Engineers | one team once it has an armory; it repairs structures below 90% with no enemy within 70 m and otherwise waits by the HQ. It doesn't capture yet |
+| Engineers | one team once it has an armory. It repairs structures below 90% with no enemy within 70 m. When a siege targets a barracks or factory, the team follows the wave to its rally and goes in once the objective is below 75%; within 40 m of it, the wave stops shooting the objective so it can be captured |
+| Walls | it doesn't build walls. If a tank can't reach its siege target, the wave breaks the wall or gate segment that lies most nearly on its way, and keeps widening the gap until tanks fit |
 | Repair | repairs structures below 75% with no enemy within 70 m, when it has 600 credits beyond its savings |
 <!-- /gen:ai -->
 
@@ -452,7 +476,7 @@ The commander **saves up** for the next build-order item (structures, upgrades a
 3. **Assault.** The towers guarding the objective fall first, nearest the rally first, then the objective itself. Tanks and AT teams attack the structure; rifle squads attack-move to it a few seconds later, screening against defenders. When the objective falls, the wave moves on to the next one.
 4. **Break off.** A squad under 30% strength leaves. A wave worn below 35% of its starting power, or one that goes 60 s without hurting the target or getting closer, pulls back. Survivors of the same type merge into full squads at home, and damaged vehicles repair at the factory before rejoining.
 
-Squads trained during an assault wait for the next wave rather than walking into the fight alone. Between waves the AI puts damaged structures with no enemy nearby on repair, when it has money to spare ([ADR 0028](adr/0028-ai-scouting-and-flanking.md)). It keeps its power ahead of its needs, putting plants behind its HQ, and keeps one engineer team at home for repairs. It doesn't use engineers to capture yet ([ADR 0029](adr/0029-power-grid-and-engineers.md)).
+Squads trained during an assault wait for the next wave rather than walking into the fight alone. Between waves the AI puts damaged structures with no enemy nearby on repair, when it has money to spare ([ADR 0028](adr/0028-ai-scouting-and-flanking.md)). It keeps its power ahead of its needs, putting plants behind its HQ, and keeps one engineer team at home for repairs ([ADR 0029](adr/0029-power-grid-and-engineers.md)). When a siege targets your barracks or factory, its engineers follow the wave and go in once the objective is weak, and the wave holds its fire on it so it can be taken. It doesn't build walls, but it breaks through yours ([ADR 0030](adr/0030-walls-gates-and-ai-capture.md)).
 
 ## Design questions still open
 

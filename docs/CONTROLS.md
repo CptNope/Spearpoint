@@ -79,10 +79,12 @@ The post is wherever the squad last finished an order. Your own orders always co
 
 **Power.** The meter under your credits shows power used / supplied, red when you're short; short power runs every structure at half speed. Each build-menu button shows the power a structure adds (+) or uses (−), in red if building it would leave you short, and the card says how much you'd have to spare while you place it.
 
+**Walls.** Choose **Wall**, click where it starts, then where it ends, or press at the start and drag to the end. The ghost shows every 2 m segment, red where one can't go, and the card counts segments and cost. **Shift** keeps building from the end. **Gate:** drop it on one of your walls and it replaces the segments under it; it opens for your units only.
+
 When the ghost is red, the command card names the rule that fails. Besides cost, build radius, slope and overlaps, there are three rules:
 - **"Too close: leave room for vehicles"**: structures need a 6 m gap so tanks can drive between them.
 - **"Trees or rocks are in the way"**: you can't build on trees, rocks or sandbags.
-- **"Would block a route your vehicles need"**: the spot would cut a building exit, a refinery dock or a nearby ore field off from your HQ.
+- **"Would block a route your vehicles need"**: the spot would cut a building exit, a refinery dock or a nearby ore field off from your HQ. Walls skip this rule and warn you instead when they seal something in.
 
 ### Reading the battlefield
 
@@ -105,6 +107,7 @@ When the ghost is red, the command card names the rule that fails. Besides cost,
 | **T** | Send your squad to the crosshair (they hold there) |
 | **G** | Squad follows you or holds where you stand |
 | **Q / E** | Jump to the previous or next soldier in the squad |
+| **F** | Interact. An engineer captures the enemy structure it stands beside, once it's below 50% health (the HUD tells you when you're close enough). The APC will use the same key |
 | **1–9** | Jump to the leader of that group |
 | **Tab** | Back to the command view |
 
@@ -163,6 +166,7 @@ Standard mapping (Xbox names; PlayStation: A = ✕, B = ○, X = □, Y = △). 
 | **LB / RB** | Previous / next squadmate |
 | D-pad up | Send your squad to the crosshair |
 | D-pad down | Squad follows you or holds |
+| **A** | Interact: an engineer captures the enemy structure beside it |
 | **B** | Back to the command view |
 
 ## Touch
@@ -194,6 +198,7 @@ Panels fold on small screens; tap a panel title (**Army**, **Build**) to open or
 | **Fire** | Fire (hold for automatic weapons) |
 | **Aim** | Toggle aiming down sights |
 | **Reload**, **View**, **‹ ›** (switch soldier), **Send squad**, **Follow / hold** | As named |
+| **Capture** | Appears when an engineer you control stands beside an enemy structure below 50% health: takes it |
 | **Command** | Back to the command view |
 
 ![Touch command view on a phone-sized screen](img/touch-command.jpg)

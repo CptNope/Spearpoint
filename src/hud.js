@@ -79,7 +79,7 @@ export function hudSlow() {
   if (card !== lastCard) { $('#card').innerHTML = card; lastCard = card; }
   // points
   $('#pts').innerHTML = POINTS.map(p => { const c = p.prog >= 0 ? TEAM[0].css : TEAM[1].css, pc = Math.round(Math.abs(p.prog) * 100), o = p.own < 0 ? '#f2e6cc' : TEAM[p.own].css; return `<div class="pt" title="Point ${p.n}" style="background:conic-gradient(${c} ${pc}%,rgba(255,255,255,.12) 0)"><span style="color:${o}">${p.n}</span></div>`; }).join('');
-  const foe = G.buildings.filter(b => b.alive && b.team === 1 && b.known).length;
+  const foe = G.buildings.filter(b => b.alive && b.team === 1 && b.known && !b.B.wall).length;
   $('#foe').textContent = foe ? foe + ' enemy structures spotted' : 'Enemy base not yet scouted';
   const mins = Math.floor(G.time / 60), secs = String(Math.floor(G.time % 60)).padStart(2, '0');
   $('#clock').textContent = mins + ':' + secs;
@@ -97,7 +97,10 @@ function stanceRow(sqs) {
 }
 function cardHTML() {
   const pl = G.players[0], b = G.selB;
-  if (G.placing) { const B = BUILDINGS[G.placing.type]; const pt = placePowerText(G.placing.type, pl.power); return `<div class="ch"><h3>Placing ${B.name}</h3><span class="tag">${fmt(B.cost)} credits</span></div><p class="tip">${esc(G.placing.reason || 'Pick a spot near your base.')}</p>${pt ? `<p class="tip${/short/.test(pt) ? ' warn' : ''}">${esc(pt)}</p>` : ''}`; }
+  if (G.placing) { const B = BUILDINGS[G.placing.type]; const pt = placePowerText(G.placing.type, pl.power), P = G.placing;
+    const tip = P.type === 'wall' ? (P.a ? P.reason : 'Click where the wall starts, then where it ends, or drag from one to the other. Hold Shift to carry on from the end.' + (P.reason ? ' Here: ' + P.reason.toLowerCase() + '.' : ''))
+      : P.type === 'gate' && !P.reason ? 'Drop it on one of your walls: it replaces the segments under it. Your units pass; the enemy has to break it.' : P.reason || 'Pick a spot near your base.';
+    return `<div class="ch"><h3>Placing ${B.name}</h3><span class="tag">${fmt(B.cost)} credits${P.type === 'wall' ? ' per 2 m' : ''}</span></div><p class="tip">${esc(tip)}</p>${pt ? `<p class="tip${/short/.test(pt) ? ' warn' : ''}">${esc(pt)}</p>` : ''}`; }
   if (b && b.alive) {
     const mine = b.team === 0, B = b.B, hp = Math.round(b.hp / b.maxhp * 100);
     const full = B.supply ? B.supply * (B.lvlPower ? B.lvlPower[b.lvl - 1] : 1) : 0, sup = supplyOf(b);
@@ -111,7 +114,8 @@ function cardHTML() {
     if (B.research) for (const k in RESEARCH) { const R = RESEARCH[k], done = pl.research[k], going = pl.researching[k]; acts.push(btn(`data-q="research:${k}" data-wide="1"`, R.name, done ? 'Done' : going ? 'In progress' : `${fmt(R.cost)} · ${R.time} s`, canEnqueue(b, 'research', k), fxHTML(researchEffects(k, pl.research)))); }
     const up = upCost(b);
     if (up) acts.push(btn('data-q="upgrade:" data-wide="1"', 'Upgrade to level ' + (b.lvl + 1), `${fmt(up.cost)} · ${up.time} s`, canEnqueue(b, 'upgrade'), fxHTML(upgradeEffects(b.type, b.lvl, pl.research))));
-    else if (b.type !== 'hq' || b.lvl >= 3) acts.push(`<p class="tip maxed">Level ${b.lvl}: fully upgraded</p>`);
+    else if (!B.noUpgrade && (b.type !== 'hq' || b.lvl >= 3)) acts.push(`<p class="tip maxed">Level ${b.lvl}: fully upgraded</p>`);
+    if (B.gate) acts.push('<p class="tip">Opens for your units only. The enemy has to break it down or go round.</p>');
     if (b.hp < b.maxhp - 0.5 || b.repairing) {
       const on = !!b.repairing, why = on && b.repairStalled ? 'Paused: not enough credits' : '';
       acts.push(`<button class="ab rep${on ? ' on' : ''}" data-repair="1" data-wide="1"><span class="nm">${on ? 'Repairing · click to stop' : 'Repair'}</span><span class="cost">${why || (on ? Math.floor(b.hp / b.maxhp * 100) + '%' : '')}</span>${fxHTML(repairEffects(b.type, b.maxhp, b.hp))}</button>`);
@@ -139,6 +143,7 @@ function cardHTML() {
 }
 import { canEnqueue, pinned } from './sim.js';
 import { upgradeCost as upCost } from './entities.js';
+import { interactTarget } from './player.js';
 import { upgradeEffects, researchEffects, repairEffects, placePowerText } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own
 function fxHTML(lines) {
@@ -158,12 +163,13 @@ export function hudFast() {
   $('#pw').classList.toggle('short', pw.f < 1);
   $('#pwb').style.width = (pw.supply ? Math.min(100, pw.draw / pw.supply * 100) : 100) + '%';
   $('#pwn').textContent = `${pw.draw} / ${pw.supply}`;
-  const P = G.P;
+  const P = G.P, it = P && G.mode !== 'cmd' ? interactTarget() : null;
+  document.body.classList.toggle('can-use', !!(it && it.ok));   // shows the touch Capture button
   if (P && G.mode !== 'cmd') {
     $('#meName').textContent = P.name + (P.kind === 'inf' ? ' · ' + P.I.name : '');
     $('#meAmmo').innerHTML = !P.W ? Math.round(P.carry || 0) + ' <small>/ ' + ECON.harvesterLoad + ' ore</small>' : P.W.mag === 1 ? (P.cool > 0 ? 'Loading <small>' + P.cool.toFixed(1) + 's</small>' : 'Ready') : (P.rl > 0 ? 'Reloading' : P.mag) + ' <small>/ ' + P.W.mag + '</small>';
     $('#meHp').style.width = Math.max(0, P.hp / P.maxhp * 100) + '%';
-    $('#meSub').textContent = !P.alive ? 'Switching…' : P.kind === 'veh' ? (P.type === 'harvester' ? 'Drive into ore to mine, then to a refinery dock to unload' : 'W/S drive · A/D steer · mouse aims the turret') : (P.sq.follow ? P.sq.call + ' is following you' : P.sq.call + ' is holding your mark') + (P === P.sq.leader ? ' · you lead' : '');
+    $('#meSub').textContent = it ? (G.input.device === 'pad' ? it.text.replace('F:', 'A:') : G.input.device === 'touch' ? it.text.replace('F: c', 'C') : it.text) : !P.alive ? 'Switching…' : P.kind === 'veh' ? (P.type === 'harvester' ? 'Drive into ore to mine, then to a refinery dock to unload' : 'W/S drive · A/D steer · mouse aims the turret') : (P.sq.follow ? P.sq.call + ' is following you' : P.sq.call + ' is holding your mark') + (P === P.sq.leader ? ' · you lead' : '');
   }
   const cr = $('#cross'); cr.className = G.hitT > 0 ? (G.hitKill ? 'hud kill' : 'hud hit') : 'hud';
   const sp = 4 + G.kick * 10 + (G.aiming ? -3 : 0);

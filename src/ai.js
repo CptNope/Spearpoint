@@ -8,7 +8,8 @@ import { ORE, POINTS } from './world.js';
 
 let T = 1, S = null;
 const STATES = [0, 1].map(() => ({ think: 3, waveN: 0, nextWave: AI.firstWaveAt, extraTowers: 0, milT: 0, siege: null }));
-const isArmy = s => s.team === T && !s.dead && !(s.type === 'veh' && s.units[0].type === 'harvester');
+// engineers aren't army: they stay home and repair (ADR 0029)
+const isArmy = s => s.team === T && !s.dead && s.type !== 'eng' && !(s.type === 'veh' && s.units[0].type === 'harvester');
 
 function findSpot(type, anchor) {
   const B = BUILDINGS[type], toC = Math.atan2(-anchor.x, -anchor.z);
@@ -19,6 +20,12 @@ function findSpot(type, anchor) {
       const x = f.x + Math.sin(a) * d, z = f.z + Math.cos(a) * d; if (!canPlace(T, type, x, z)) return { x, z };
     }
     return null;
+  }
+  // power plants go behind the HQ, away from the front, when there's room
+  if (type === 'power') for (let k = 0; k < 40; k++) {
+    const a = toC + Math.PI + rand(-1.3, 1.3), d = rand(16, 36);
+    const x = anchor.x + Math.sin(a) * d, z = anchor.z + Math.cos(a) * d;
+    if (!canPlace(T, type, x, z)) return { x, z };
   }
   const tower = type === 'gtower' || type === 'ctower';
   for (let k = 0; k < 80; k++) {
@@ -42,6 +49,10 @@ function tryBuild(pl, mine, anchor) {
     if (pl.credits > 2400 && have('refinery') < 3) next = 'refinery';
     else if (pl.credits > 2000 && S.extraTowers < 6 && !dominant(T)) { next = Math.random() < 0.5 ? 'gtower' : 'ctower'; S.extraTowers++; }
   }
+  // power (ADR 0029): a plant comes first when we're short (a plant was lost or damaged), or when the next
+  // structure would leave us short. Only finished structures count, and only one is built at a time
+  const pw = pl.power, nb = next && !next.includes(':') ? BUILDINGS[next] : null;
+  if (pw.f < 1 || (nb && nb.draw && pw.draw + nb.draw > pw.supply)) next = 'power';
   if (!next) return 0;
   if (next.startsWith('res:')) {
     const k = next.slice(4), ar = mine.find(b => b.type === 'armory' && b.built >= 1 && b.queue.length === 0);
@@ -85,7 +96,7 @@ export function aiTick(dt, team = 1) {
 
   const saving = tryBuild(pl, mine, anchor);
   const reserve = saving;
-  const infSquads = G.squads.filter(s => s.team === T && !s.dead && s.type !== 'veh' && strength(s) >= AI.retreatAt).length;   // broken squads don't block training
+  const infSquads = G.squads.filter(s => s.team === T && !s.dead && s.type !== 'veh' && s.type !== 'eng' && strength(s) >= AI.retreatAt).length;   // broken squads don't block training
 
   // production (saving for the build order comes first, unless we're under attack)
   const tanks = G.units.filter(u => u.alive && u.team === T && u.type === 'tank').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'tank').length, 0);
@@ -96,6 +107,16 @@ export function aiTick(dt, team = 1) {
   // the first two tanks jump the build-order queue, otherwise saving and tank priority deadlock each other
   if (fa && pl.credits > (wantTank ? VEHICLES.tank.cost + (tanks < 2 ? 0 : reserve) : 1100 + reserve)) { if (meets(T, VEHICLES.tank.req)) enqueue(fa, 'veh', Math.random() < 0.75 ? 'tank' : 'scout'); else if (Math.random() < 0.35) enqueue(fa, 'veh', 'scout'); }
 
+  // engineers (ADR 0029): one team once there's an armory; it repairs damaged structures with no enemy near, and waits by the HQ
+  const engs = G.squads.filter(s => s.team === T && !s.dead && s.type === 'eng');
+  const engQueued = mine.some(b => b.queue.some(q => q.key === 'eng'));
+  if (!engs.length && !engQueued && br && br.queue.length === 0 && mine.some(b => b.type === 'armory' && b.built >= 1) && pl.credits > SQUADS.eng.cost + reserve) enqueue(br, 'squad', 'eng');
+  for (const s of engs) {
+    if (s.order || !s.leader) continue;
+    const hurt = mine.filter(b => b.built >= 1 && b.hp < b.maxhp * AI.engineerFixBelow && !G.units.some(u => u.alive && u.team !== T && dxz(u.p, b) < AI.repairSafe)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
+    if (hurt) s.order = { type: 'repair', tgt: hurt };
+    else if (dxz(s.leader.p, anchor) > 30) s.order = { type: 'move', x: anchor.exit.x, z: anchor.exit.z };
+  }
   // repair: damaged structures with no enemy near them go on repair when there's money beyond the build-order reserve;
   // under attack, repair stops, so the AI rebuilds between waves rather than outlasting a siege
   for (const b of mine) {

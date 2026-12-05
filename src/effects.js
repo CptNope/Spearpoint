@@ -1,6 +1,6 @@
 // Exact descriptions of what an upgrade or a research changes, worked out from config.js, so the text on the
 // command card and in the docs can never drift from the rules. Used by hud.js and tools/gen-docs.mjs (no DOM here).
-import { BUILDINGS, WEAPONS, SQUADS, VEHICLES, INFANTRY, RESEARCH, ECON, UPGRADE } from './config.js';
+import { BUILDINGS, WEAPONS, SQUADS, VEHICLES, INFANTRY, RESEARCH, ECON, UPGRADE, POWER } from './config.js';
 
 const num = v => (Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en-US');
 const pct = m => `${m >= 1 ? '+' : ''}${Math.round((m - 1) * 100)}%`;
@@ -29,6 +29,7 @@ export function upgradeEffects(type, lvl, research = {}) {
     const ore = research.oreProc ? RESEARCH.oreProc.mult : 1;
     out.push({ label: 'Credits per full harvester load', from: num(ECON.harvesterLoad * ore * B.lvlIncome[i]), to: num(ECON.harvesterLoad * ore * B.lvlIncome[j]) });
   }
+  if (B.lvlPower) out.push({ label: 'Power supplied', from: num(B.supply * B.lvlPower[i]), to: num(B.supply * B.lvlPower[j]) });
   if (B.lvlRadius) out.push({ label: 'Build radius around each structure', from: `${num(ECON.buildRadius + B.lvlRadius[i])} m`, to: `${num(ECON.buildRadius + B.lvlRadius[j])} m` });
   for (const t of [...Object.values(SQUADS), ...Object.values(VEHICLES)]) if (t.req && t.req.b === type && t.req.lvl === lvl + 1) out.push({ text: `Unlocks the ${lcName(t.name)}` });
   out.push({ text: `Also repairs ${Math.round(UPGRADE.repair * 100)}% of its health` });
@@ -64,4 +65,13 @@ export function repairEffects(type, maxhp, hp) {
     { text: `Restores ${num(perSec)} health per second (${Math.round(ECON.structRepairRate * 100)}%) for ${num(perSec * ECON.repairCost)} credits per second, ${ECON.repairCost} per health point` },
     { text: `Full repair: ${num((maxhp - hp) * ECON.repairCost)} credits in ${sec((maxhp - hp) / perSec)}. Stops when full; pauses if you run out of credits` },
   ];
+}
+
+// one line on what building this structure does to your power, given the team's current supply and draw
+export function placePowerText(type, power) {
+  const B = BUILDINGS[type];
+  if (B.supply) return `Supplies ${B.supply} power: you'd have ${power.supply + B.supply - power.draw} spare.`;
+  if (!B.draw) return '';
+  const left = power.supply - power.draw - B.draw;
+  return left >= 0 ? `Uses ${B.draw} power: ${left} spare after it.` : `Uses ${B.draw} power: you'd be ${-left} short, and every structure would run at ${Math.round(POWER.short * 100)}% speed. Build a power plant first.`;
 }

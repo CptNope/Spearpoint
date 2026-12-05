@@ -62,7 +62,7 @@ The design target is a **10–25 minute** match. With the v0.4 siege AI, working
 
 ## Win and loss
 
-A side is **defeated when it has no headquarters, barracks or vehicle factory left** (counting ones still under construction). Refineries, armories and towers don't keep you alive. There are no tickets ([ADR 0007](adr/0007-capture-points-as-income.md)).
+A side is **defeated when it has no headquarters, barracks or vehicle factory left** (counting ones still under construction), whether they were destroyed or captured by engineers. Refineries, armories and towers don't keep you alive. There are no tickets ([ADR 0007](adr/0007-capture-points-as-income.md)).
 
 ## The map
 
@@ -119,11 +119,28 @@ stateDiagram-v2
 
 Right-clicking an ore field with a harvester selected makes that field its preferred one. A player driving a harvester mines by stopping inside a field and unloads by stopping on a refinery dock.
 
+### Power
+
+Every structure but the HQ and power plants uses power once it's finished, and the HQ supplies enough for the starting base. Your first vehicle factory tips you over, so the first real choice of a match is a power plant before or after it ([ADR 0029](adr/0029-power-grid-and-engineers.md)).
+
+<!-- gen:power -->
+| Rule | Value |
+|---|---|
+| Supply | Headquarters +50; Power plant +60 (80 and 100 at levels 2 and 3) |
+| Draw | refinery 20, barracks 15, vehicle factory 25, armory 20, gun tower 10, cannon tower 20 |
+| Counted | finished structures only: a structure under construction neither uses nor supplies power |
+| Short power | when draw exceeds supply, every structure of that side runs at 50% speed: construction, training, building vehicles, upgrades, research and tower fire |
+| Damaged plants | a power plant below 50% health gives 50% of its supply |
+<!-- /gen:power -->
+
+The meter under your credits shows power used against power supplied, and turns red when you're short. Each build-menu button shows the power a structure adds (+) or uses (−), in red when building it would leave you short. Placing one tells you how much you'd have to spare. Power plants are worth raiding: half health halves their output, and a base that goes short trains, builds and shoots at half speed.
+
 ## Tech tree
 
 ```mermaid
 flowchart TD
-    HQ[Headquarters] --> REF[Refinery]
+    HQ[Headquarters] --> PWR[Power plant]
+    HQ --> REF[Refinery]
     HQ --> BAR[Barracks]
     HQ --> FAC[Vehicle factory]
     HQ --> ARM[Armory]
@@ -131,6 +148,7 @@ flowchart TD
     HQ --> CT[Cannon tower]
     BAR --> RS[Rifle squad]
     BAR -->|level 2| AT[AT team]
+    BAR --> EN[Engineer team]
     FAC --> HV[Harvester]
     FAC --> SC[Scout car]
     FAC -->|level 2| TK[Battle tank]
@@ -146,6 +164,7 @@ flowchart TD
 |---|---|
 | Rifle squad | — |
 | AT team | Barracks L2 |
+| Engineer team | — |
 | Harvester | — |
 | Scout car | — |
 | Battle tank | Vehicle factory L2 |
@@ -160,15 +179,16 @@ flowchart TD
 ![Vehicle factory selected, with its command card](img/build.jpg)
 
 <!-- gen:structures -->
-| Structure | Cost | Build | Health | Radius | Height | Notes |
-|---|---:|---:|---:|---:|---:|---|
-| Headquarters | start only | — | 4,000 | 8 | 9 | base anchor |
-| Refinery | 1,400 | 20 s | 2,000 | 7 | 7 | comes with a free harvester |
-| Barracks | 500 | 15 s | 1,800 | 6.5 | 5 | trains Rifle squad, AT team |
-| Vehicle factory | 1,200 | 25 s | 2,600 | 8 | 7 | builds Harvester, Scout car, Battle tank |
-| Armory | 800 | 20 s | 1,500 | 5.5 | 6 | researches upgrades |
-| Gun tower | 450 | 10 s | 900 | 2.4 | 6 | weapon: towerMg |
-| Cannon tower | 750 | 14 s | 1,300 | 2.8 | 6.5 | weapon: towerGun |
+| Structure | Cost | Build | Health | Power | Radius | Height | Notes |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Headquarters | start only | — | 4,000 | +50 | 8 | 9 | base anchor |
+| Power plant | 500 | 12 s | 1,100 | +60 | 5 | 7 | supplies power |
+| Refinery | 1,400 | 20 s | 2,000 | −20 | 7 | 7 | comes with a free harvester |
+| Barracks | 500 | 15 s | 1,800 | −15 | 6.5 | 5 | trains Rifle squad, AT team, Engineer team |
+| Vehicle factory | 1,200 | 25 s | 2,600 | −25 | 8 | 7 | builds Harvester, Scout car, Battle tank |
+| Armory | 800 | 20 s | 1,500 | −20 | 5.5 | 6 | researches upgrades |
+| Gun tower | 450 | 10 s | 900 | −10 | 2.4 | 6 | weapon: towerMg |
+| Cannon tower | 750 | 14 s | 1,300 | −20 | 2.8 | 6.5 | weapon: towerGun |
 <!-- /gen:structures -->
 
 ### Upgrades (levels 1 → 3)
@@ -179,6 +199,7 @@ Every structure can be upgraded twice. An upgrade uses the structure's queue, so
 | Structure | L2 cost | L2 time | L3 cost | L3 time | Health L1/L2/L3 | Other per level |
 |---|---:|---:|---:|---:|---:|---|
 | Headquarters | 1,200 | 25 s | 2,000 | 35 s | 4,000 / 5,400 / 6,800 | build radius +0/+10/+20 m |
+| Power plant | 250 | 16 s | 500 | 19 s | 1,100 / 1,430 / 1,760 | power 60/80/100 |
 | Refinery | 700 | 22 s | 1,400 | 28 s | 2,000 / 2,600 / 3,200 | ore value ×1/×1.15/×1.3 |
 | Barracks | 250 | 18 s | 500 | 23 s | 1,800 / 2,340 / 2,880 | production ×1/×1.25/×1.5 |
 | Vehicle factory | 600 | 26 s | 1,200 | 34 s | 2,600 / 3,380 / 4,160 | production ×1/×1.25/×1.5 |
@@ -194,10 +215,12 @@ Every structure can be upgraded twice. An upgrade uses the structure's queue, so
 |---|---|---:|---:|---|
 | Headquarters | 1 → 2 | 1,200 | 25 s | Health: 4,000 → 5,400<br>Build radius around each structure: 42 m → 52 m<br>Also repairs 25% of its health |
 | Headquarters | 2 → 3 | 2,000 | 35 s | Health: 5,400 → 6,800<br>Build radius around each structure: 52 m → 62 m<br>Also repairs 25% of its health |
+| Power plant | 1 → 2 | 250 | 16 s | Health: 1,100 → 1,430<br>Power supplied: 60 → 80<br>Also repairs 25% of its health |
+| Power plant | 2 → 3 | 500 | 19 s | Health: 1,430 → 1,760<br>Power supplied: 80 → 100<br>Also repairs 25% of its health |
 | Refinery | 1 → 2 | 700 | 22 s | Health: 2,000 → 2,600<br>Credits per full harvester load: 300 → 345<br>Also repairs 25% of its health |
 | Refinery | 2 → 3 | 1,400 | 28 s | Health: 2,600 → 3,200<br>Credits per full harvester load: 345 → 390<br>Also repairs 25% of its health |
-| Barracks | 1 → 2 | 250 | 18 s | Health: 1,800 → 2,340<br>Rifle squad build time: 14 s → 11.2 s<br>AT team build time: 16 s → 12.8 s<br>Unlocks the AT team<br>Also repairs 25% of its health |
-| Barracks | 2 → 3 | 500 | 23 s | Health: 2,340 → 2,880<br>Rifle squad build time: 11.2 s → 9.3 s<br>AT team build time: 12.8 s → 10.7 s<br>Also repairs 25% of its health |
+| Barracks | 1 → 2 | 250 | 18 s | Health: 1,800 → 2,340<br>Rifle squad build time: 14 s → 11.2 s<br>AT team build time: 16 s → 12.8 s<br>Engineer team build time: 12 s → 9.6 s<br>Unlocks the AT team<br>Also repairs 25% of its health |
+| Barracks | 2 → 3 | 500 | 23 s | Health: 2,340 → 2,880<br>Rifle squad build time: 11.2 s → 9.3 s<br>AT team build time: 12.8 s → 10.7 s<br>Engineer team build time: 9.6 s → 8 s<br>Also repairs 25% of its health |
 | Vehicle factory | 1 → 2 | 600 | 26 s | Health: 2,600 → 3,380<br>Harvester build time: 18 s → 14.4 s<br>Scout car build time: 12 s → 9.6 s<br>Battle tank build time: 24 s → 19.2 s<br>Unlocks the battle tank<br>Also repairs 25% of its health |
 | Vehicle factory | 2 → 3 | 1,200 | 34 s | Health: 3,380 → 4,160<br>Harvester build time: 14.4 s → 12 s<br>Scout car build time: 9.6 s → 8 s<br>Battle tank build time: 19.2 s → 16 s<br>Also repairs 25% of its health |
 | Armory | 1 → 2 | 400 | 22 s | Health: 1,500 → 1,950<br>Also repairs 25% of its health |
@@ -215,8 +238,8 @@ Research is global and permanent for the match. Health research also raises the 
 <!-- gen:research -->
 | Research | Cost | Time | Effect | Exactly |
 |---|---:|---:|---|---|
-| Infantry weapons | 700 | 30 s | +20% infantry damage | +20% damage for all your infantry, including the soldier you control<br>Rifleman per round: 14 → 16.8<br>Gunner per round: 8 → 9.6<br>Marksman per shot: 48 → 57.6<br>AT soldier per rocket: 110 → 132 |
-| Body armour | 700 | 30 s | +20% infantry health | +20% health for all your infantry, including those already in the field<br>Rifleman health: 100 → 120<br>Gunner health: 125 → 150<br>Marksman health: 90 → 108<br>AT soldier health: 105 → 126 |
+| Infantry weapons | 700 | 30 s | +20% infantry damage | +20% damage for all your infantry, including the soldier you control<br>Rifleman per round: 14 → 16.8<br>Gunner per round: 8 → 9.6<br>Marksman per shot: 48 → 57.6<br>AT soldier per rocket: 110 → 132<br>Engineer per round: 9 → 10.8 |
+| Body armour | 700 | 30 s | +20% infantry health | +20% health for all your infantry, including those already in the field<br>Rifleman health: 100 → 120<br>Gunner health: 125 → 150<br>Marksman health: 90 → 108<br>AT soldier health: 105 → 126<br>Engineer health: 80 → 96 |
 | Vehicle plating | 900 | 35 s | +25% vehicle health | +25% health for all your vehicles, including those already in the field<br>Harvester health: 900 → 1,125<br>Scout car health: 380 → 475<br>Battle tank health: 1,400 → 1,750 |
 | Ore processing | 900 | 35 s | +25% credits per load | +25% credits from every load of ore<br>Credits per full load at a level 1 refinery: 300 → 375 |
 <!-- /gen:research -->
@@ -243,6 +266,7 @@ A structure can be placed when all of these hold. The ghost turns red and the co
 |---|---:|---:|---|---:|---|
 | Rifle squad | 350 | 14 s | Leader rifleman, rifleman, rifleman, gunner, marksman, rifleman | 630 | — |
 | AT team | 550 | 16 s | Leader rifleman, AT soldier, AT soldier, AT soldier | 430 | Barracks L2 |
+| Engineer team | 500 | 12 s | Leader engineer, engineer | 172 | — |
 <!-- /gen:squads -->
 
 <!-- gen:infantry -->
@@ -252,9 +276,29 @@ A structure can be placed when all of these hold. The ghost turns red and the co
 | Gunner | 125 | 3.3 | gunner |
 | Marksman | 90 | 3.6 | marksman |
 | AT soldier | 105 | 3.4 | rocket |
+| Engineer | 80 | 3.8 | smg |
 <!-- /gen:infantry -->
 
 Squads move in a wedge around their leader. If the leader dies, the soldier with the lowest slot number takes over.
+
+### Engineers
+
+Engineers carry a yellow tool pack and a short SMG that barely scratches structures.
+
+<!-- gen:engineers -->
+| Rule | Value |
+|---|---|
+| Team | 2 engineers, 500 credits, 12 s at the barracks |
+| Capture | right-click an enemy structure below 50% health: one engineer goes inside and the structure changes sides. Above that, the team waits beside it |
+| Can't capture | Headquarters |
+| Repair | 15 health per second per engineer on structures, 8 on vehicles; free |
+| Reach | 5 m from a structure's edge or a vehicle |
+| On their own | with no orders, a team repairs anything damaged within 18 m |
+<!-- /gen:engineers -->
+
+- **Capture.** Right-click an enemy structure with engineers selected. Above the threshold they walk over and wait beside it, so you can send them in with the assault that wears it down. A captured structure keeps its level, and anything its old owner had queued is refunded to them. Capturing the last barracks or vehicle factory of a side with no HQ defeats it, just like destroying it.
+- **Repair.** Right-click one of your damaged structures or vehicles. Engineers repair for free, unlike the Repair button, which costs credits; the trade is a squad you have to keep alive and in place. With no orders they repair anything damaged nearby by themselves.
+- Each engineer captures once: the team of two can take two structures.
 
 ### Vehicles (Factory)
 
@@ -283,6 +327,7 @@ Damage is multiplied by the target class (infantry, vehicle or building). AI hit
 | rocket | AT soldier | semi | 52 m | 110 | 5 s | 62% | 1 / — | 0.45 | 1.6 | 0.6 | rocket, 42 m/s, 2.5 m splash | 35% per blast |
 | mg | Scout car | automatic | 44 m | 14 | 0.11 s | 42% | 120 / 3 s | 0.7 | 0.45 | 0.15 | hitscan | 7% per round |
 | cannon | Battle tank | semi | 58 m | 230 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash | 40% per blast |
+| smg | Engineer | automatic | 30 m | 9 | 0.12 s | 40% | 30 / 1.8 s | 1 | 0.08 | 0.05 | hitscan | 4% per round |
 | towerMg | Gun tower | automatic | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan | 6% per round |
 | towerGun | Cannon tower | automatic | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 1.1 | 0.9 | shell, 90 m/s, 3 m splash | 35% per blast |
 <!-- /gen:weapons -->
@@ -384,7 +429,7 @@ stateDiagram-v2
 | Tank priority | once tanks unlock, the barracks waits while tanks < 0.5 × infantry squads (it always keeps 3 squads, or 2 while saving for a tank) |
 | Defends against units within | 55 m of a structure |
 | Between sieges | 90 s after a siege ends; sooner when dominant (after 10:00, with army power 1.6× the enemy's and 60% of its army home) |
-| Rally point | 12 m outside every enemy tower's range (the AI doesn't scout), on the line back from the objective |
+| Rally point | 12 m outside the range of every enemy tower it has spotted, on the line back from the objective |
 | Gathering | the assault starts when 75% of the wave is at the rally, or after 45 s + travel time |
 | Tanks lead | when the wave has vehicles, rifle squads wait 5 s after the tanks and AT teams move off |
 | Retreat | squads under 30% strength fall back and regroup; the wave pulls back below 35% of its starting power |
@@ -392,6 +437,8 @@ stateDiagram-v2
 | Vehicles rejoin at | 75% health, after repairing at the factory |
 | Scouting | targets only enemy structures it has spotted; until it finds an HQ, barracks or factory, a scout car (or a rifle squad) checks the mirror of its own base, then the capture points |
 | Flanking | 40% of waves of 4+ squads split into two prongs, the second approaching about 40° round the objective; each clears its own side's towers |
+| Power | builds a power plant (behind its HQ when there is room) before any structure that would leave it short, and first of all when it is already short |
+| Engineers | one team once it has an armory; it repairs structures below 90% with no enemy within 70 m and otherwise waits by the HQ. It doesn't capture yet |
 | Repair | repairs structures below 75% with no enemy within 70 m, when it has 600 credits beyond its savings |
 <!-- /gen:ai -->
 
@@ -405,7 +452,7 @@ The commander **saves up** for the next build-order item (structures, upgrades a
 3. **Assault.** The towers guarding the objective fall first, nearest the rally first, then the objective itself. Tanks and AT teams attack the structure; rifle squads attack-move to it a few seconds later, screening against defenders. When the objective falls, the wave moves on to the next one.
 4. **Break off.** A squad under 30% strength leaves. A wave worn below 35% of its starting power, or one that goes 60 s without hurting the target or getting closer, pulls back. Survivors of the same type merge into full squads at home, and damaged vehicles repair at the factory before rejoining.
 
-Squads trained during an assault wait for the next wave rather than walking into the fight alone. Between waves the AI puts damaged structures with no enemy nearby on repair, when it has money to spare ([ADR 0028](adr/0028-ai-scouting-and-flanking.md)).
+Squads trained during an assault wait for the next wave rather than walking into the fight alone. Between waves the AI puts damaged structures with no enemy nearby on repair, when it has money to spare ([ADR 0028](adr/0028-ai-scouting-and-flanking.md)). It keeps its power ahead of its needs, putting plants behind its HQ, and keeps one engineer team at home for repairs. It doesn't use engineers to capture yet ([ADR 0029](adr/0029-power-grid-and-engineers.md)).
 
 ## Design questions still open
 

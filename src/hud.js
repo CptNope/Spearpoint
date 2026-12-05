@@ -1,7 +1,7 @@
 // DOM HUD, overlay canvas (health bars, order lines) and minimap.
 import { THREE, camera, TAU, clamp } from './engine.js';
-import { G, mineSquads, selectedSquads, pop, listOrder, groupSquads } from './state.js';
-import { BUILDINGS, BUILD_MENU, SQUADS, VEHICLES, RESEARCH, ECON, TEAM, UPGRADE } from './config.js';
+import { G, mineSquads, selectedSquads, pop, listOrder, groupSquads, supplyOf } from './state.js';
+import { BUILDINGS, BUILD_MENU, SQUADS, VEHICLES, RESEARCH, ECON, TEAM, UPGRADE, ENGINEER } from './config.js';
 import { hgt, groundColor, groundY, SIZE, HALF, ORE, POINTS, trees } from './world.js';
 
 const $ = s => document.querySelector(s);
@@ -26,6 +26,8 @@ export function status(s) {
   if (o && o.auto === 'return') return 'Returning to post';
   if (o && o.type === 'move') return 'Moving' + more;
   if (o && o.type === 'amove') return 'Attack-moving' + more;
+  if (o && o.type === 'capture') { const b = o.tgt, pc = Math.round(b.hp / b.maxhp * 100); return pc < ENGINEER.captureBelow * 100 ? 'Capturing ' + b.B.name.toLowerCase() : `Waiting to capture (${pc}%)`; }
+  if (o && o.type === 'repair' || s.units.some(u => u.alive && u.fixing)) { const t = o && o.type === 'repair' ? o.tgt : s.units.find(u => u.alive && u.fixing).fixing; return 'Repairing ' + (t.isBuilding ? t.B.name.toLowerCase() : t.sq.call) + more; }
   if (o && o.type === 'attack') return 'Attacking ' + (o.tgt.isBuilding ? o.tgt.B.name.toLowerCase() : o.tgt.sq.call) + more;
   if (s.stance === 'hold') return 'Holding fire';
   if (s.units.some(x => x.alive && x.tgt)) return 'Engaging';
@@ -64,7 +66,13 @@ export function hudSlow() {
   if (army !== lastArmy) { $('#armylist').innerHTML = army; lastArmy = army; }
   // build menu
   const hasHQ = G.buildings.some(b => b.alive && b.team === 0);
-  const build = BUILD_MENU.map(t => { const B = BUILDINGS[t], dis = !hasHQ || pl.credits < B.cost; return `<button class="bt${G.placing && G.placing.type === t ? ' on' : ''}" data-build="${t}" ${dis ? 'aria-disabled="true"' : ''}><span class="nm">${B.name}</span><span class="cost">${fmt(B.cost)}</span></button>`; }).join('');
+  // each button shows the power it adds (+60) or uses (−20); red when building it would leave you short
+  const pw = pl.power;
+  const build = BUILD_MENU.map(t => {
+    const B = BUILDINGS[t], dis = !hasHQ || pl.credits < B.cost, over = B.draw && pw.draw + B.draw > pw.supply;
+    const tag = B.supply ? `<span class="pwr" title="Supplies ${B.supply} power">+${B.supply}</span>` : B.draw ? `<span class="pwr use${over ? ' over' : ''}" title="Uses ${B.draw} power${over ? ': this would leave you short' : ''}">−${B.draw}</span>` : '';
+    return `<button class="bt${G.placing && G.placing.type === t ? ' on' : ''}" data-build="${t}" ${dis ? 'aria-disabled="true"' : ''}><span class="nm">${B.name}</span>${tag}<span class="cost">${fmt(B.cost)}</span></button>`;
+  }).join('');
   if (build !== lastBuild) { $('#buildlist').innerHTML = build; lastBuild = build; }
   // command card
   const card = cardHTML();
@@ -89,10 +97,12 @@ function stanceRow(sqs) {
 }
 function cardHTML() {
   const pl = G.players[0], b = G.selB;
-  if (G.placing) { const B = BUILDINGS[G.placing.type]; return `<div class="ch"><h3>Placing ${B.name}</h3><span class="tag">${fmt(B.cost)} credits</span></div><p class="tip">${esc(G.placing.reason || 'Pick a spot near your base.')}</p>`; }
+  if (G.placing) { const B = BUILDINGS[G.placing.type]; const pt = placePowerText(G.placing.type, pl.power); return `<div class="ch"><h3>Placing ${B.name}</h3><span class="tag">${fmt(B.cost)} credits</span></div><p class="tip">${esc(G.placing.reason || 'Pick a spot near your base.')}</p>${pt ? `<p class="tip${/short/.test(pt) ? ' warn' : ''}">${esc(pt)}</p>` : ''}`; }
   if (b && b.alive) {
     const mine = b.team === 0, B = b.B, hp = Math.round(b.hp / b.maxhp * 100);
-    let h = `<div class="ch"><h3>${mine ? '' : 'Enemy '}${B.name}</h3><span class="tag">Level ${b.lvl}</span><span class="tag">${fmt(b.hp)} / ${fmt(b.maxhp)}</span></div><div class="hp big"><b style="width:${hp}%"></b></div>`;
+    const full = B.supply ? B.supply * (B.lvlPower ? B.lvlPower[b.lvl - 1] : 1) : 0, sup = supplyOf(b);
+    const ptag = B.supply ? `<span class="tag pw">+${Math.round(b.built < 1 ? full : sup)} power${b.built < 1 ? ' when built' : sup < full ? ' (damaged: half output)' : ''}</span>` : B.draw ? `<span class="tag">−${B.draw} power</span>` : '';
+    let h = `<div class="ch"><h3>${mine ? '' : 'Enemy '}${B.name}</h3><span class="tag">Level ${b.lvl}</span><span class="tag">${fmt(b.hp)} / ${fmt(b.maxhp)}</span>${ptag}</div><div class="hp big"><b style="width:${hp}%"></b></div>`;
     if (!mine) return h + '<p class="tip">Select squads, then right-click this structure to attack it.</p>';
     if (b.built < 1) return h + `<p class="tip">Under construction · ${Math.floor(b.built * 100)}%</p>`;
     const acts = [];
@@ -120,6 +130,7 @@ function cardHTML() {
     h += `<div class="units">${al.map(u => `<button class="un" data-u="${u.id}"><span class="nm">${esc(u.kind === 'inf' ? u.I.name : u.V.name)}${u === s.leader && al.length > 1 ? '<em>Lead</em>' : ''}</span><span class="hp"><b style="width:${Math.round(u.hp / u.maxhp * 100)}%"></b></span></button>`).join('')}</div>`;
     const u0 = al[0];
     if (u0 && u0.type === 'harvester') h += `<p class="tip">Carrying ${Math.round(u0.carry)} / ${ECON.harvesterLoad} ore. Right-click an ore field to send it there.</p>`;
+    else if (s.type === 'eng') h += stanceRow([s]) + `<p class="tip">Right-click an enemy structure below ${ENGINEER.captureBelow * 100}% health to capture it: one engineer goes inside. Right-click a damaged structure or vehicle of yours to repair it, free (${ENGINEER.repairBld} health per second per engineer on structures, ${ENGINEER.repairVeh} on vehicles). With no orders, engineers repair anything damaged within ${ENGINEER.autoRange} m.</p>`;
     else h += stanceRow([s]) + '<p class="tip">' + ({ touch: 'Double-tap a soldier to take control · Tap to move · Long-press to attack-move', pad: '<kbd>Y</kbd> take control · <kbd>X</kbd> move or attack · <kbd>LT</kbd> halt' }[G.input.device] || 'Click a soldier to take control · Right-click to move or attack · <kbd>H</kbd> halt') + '</p>';
     return h;
   }
@@ -128,7 +139,7 @@ function cardHTML() {
 }
 import { canEnqueue, pinned } from './sim.js';
 import { upgradeCost as upCost } from './entities.js';
-import { upgradeEffects, researchEffects, repairEffects } from './effects.js';
+import { upgradeEffects, researchEffects, repairEffects, placePowerText } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own
 function fxHTML(lines) {
   const out = []; let vals = [];
@@ -143,6 +154,10 @@ export function hudFast() {
   const pl = G.players[0];
   $('#supfx').style.opacity = G.P && G.P.kind === 'inf' && G.mode !== 'cmd' ? Math.min(1, (G.P.sup || 0) * 1.1) : 0;
   $('#cr').textContent = fmt(pl.credits);
+  const pw = pl.power;
+  $('#pw').classList.toggle('short', pw.f < 1);
+  $('#pwb').style.width = (pw.supply ? Math.min(100, pw.draw / pw.supply * 100) : 100) + '%';
+  $('#pwn').textContent = `${pw.draw} / ${pw.supply}`;
   const P = G.P;
   if (P && G.mode !== 'cmd') {
     $('#meName').textContent = P.name + (P.kind === 'inf' ? ' · ' + P.I.name : '');

@@ -46,7 +46,8 @@ stateDiagram-v2
 | Right-click ground | Move the selection there (replaces any queued orders) |
 | **Shift** + right-click | Queue the order after the ones already given: move, attack-move (with Ctrl) or attack. Selected squads show the chain on the map, numbered, and the army list shows how many are queued |
 | **Ctrl** + right-click | Attack-move: stop to fight enemy units met on the way. Rockets and cannons also stop for structures; rifles shoot structures in passing and keep moving |
-| Right-click an enemy unit or structure | Attack it |
+| Right-click an enemy unit or structure | Attack it. Engineers capture the structure instead: below 50% health one engineer goes inside and it's yours; above that they wait beside it. They can't capture an HQ |
+| Right-click a damaged structure or vehicle of yours (engineers selected) | Repair it, free |
 | Right-click an ore field (harvesters selected) | Harvest from that field |
 | Right-click ground (production structure selected) | Set the rally point |
 | Minimap left-click | Move the camera there |
@@ -75,6 +76,8 @@ The post is wherever the squad last finished an order. Your own orders always co
 | Command card buttons | Train, build, research, upgrade, sell (Sell asks for a second click within 3 s) |
 | Click a queued item | Cancel it for a full refund |
 | **Repair** (damaged structures) | Toggle repair: 2% of health per second for 0.25 credits per health point. It stops when full and pauses if you run out of credits. The button states the rate and the cost of a full repair; a green **+** marks structures being repaired (amber when paused) |
+
+**Power.** The meter under your credits shows power used / supplied, red when you're short; short power runs every structure at half speed. Each build-menu button shows the power a structure adds (+) or uses (−), in red if building it would leave you short, and the card says how much you'd have to spare while you place it.
 
 When the ghost is red, the command card names the rule that fails. Besides cost, build radius, slope and overlaps, there are three rules:
 - **"Too close: leave room for vehicles"**: structures need a 6 m gap so tanks can drive between them.

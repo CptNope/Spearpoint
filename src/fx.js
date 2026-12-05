@@ -67,6 +67,7 @@ export function dust(pos) { puff('dust', pos, 0.5, 0.5, new THREE.Vector3(0, 0.5
 // bullet impacts, by what was hit: inf (cloth puff), veh / bld (sparks), ground (dirt kick)
 export function impact(pos, kind) {
   if (pos.distanceToSquared(camera.position) > 160 * 160) return;
+  if (kind === 'spark') { spark(pos, 3); return; }   // an engineer's welding
   if (kind === 'veh' || kind === 'bld' || kind === 'obs') { spark(pos, 5); puff('grit', pos, 0.22, 0.35, new THREE.Vector3(0, 0.6, 0)); }
   else if (kind === 'inf') puff('grit', pos, 0.18, 0.3, new THREE.Vector3(0, 0.4, 0));
   else { puff('dust', pos, 0.3, 0.45, new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.4, (Math.random() - 0.5) * 0.4)); if (Math.random() < 0.4) spark(pos, 2, 3); }

@@ -58,6 +58,7 @@ export const WEAPONS = {
   rocket:   { range: 52, dmg: 110, rof: 5.0,  acc: 0.62, spread: 0.010, mag: 1,  reload: 0,   vs: { inf: 0.45, veh: 1.6, bld: 0.6 }, proj: 'rocket', speed: 42, splash: 2.5, pref: { inf: 1.6, veh: 0.5, bld: 0.8 }, semi: true, sup: 0.35 },
   mg:       { range: 44, dmg: 14,  rof: 0.11, acc: 0.42, spread: 0.035, mag: 120, reload: 3, vs: { inf: 0.7, veh: 0.45, bld: 0.15 }, sup: 0.07 },
   cannon:   { range: 58, dmg: 230, rof: 3.0,  acc: 0.66, spread: 0.006, mag: 1,  reload: 0,   vs: { inf: 0.7, veh: 1, bld: 1 }, proj: 'shell', speed: 90, splash: 3.2, pref: { inf: 1.3, veh: 0.6, bld: 0.8 }, zoom: 30, semi: true, sup: 0.4 },
+  smg:      { range: 30, dmg: 9,   rof: 0.12, acc: 0.40, spread: 0.040, mag: 30, reload: 1.8, vs: { inf: 1, veh: 0.08, bld: 0.05 }, sup: 0.04 },
   towerMg:  { range: 50, dmg: 12,  rof: 0.14, acc: 0.55, spread: 0, mag: 999, reload: 0, vs: { inf: 1, veh: 0.25, bld: 0.1 }, sup: 0.06 },
   towerGun: { range: 62, dmg: 150, rof: 3.2,  acc: 0.62, spread: 0, mag: 999, reload: 0, vs: { inf: 0.6, veh: 1.1, bld: 0.9 }, proj: 'shell', speed: 90, splash: 3, pref: { inf: 1.4, veh: 0.5, bld: 1 }, sup: 0.35 },
 };
@@ -67,11 +68,23 @@ export const INFANTRY = {
   gunner:   { name: 'Gunner',   hp: 125, speed: 3.3, weapon: 'gunner' },
   marksman: { name: 'Marksman', hp: 90,  speed: 3.6, weapon: 'marksman' },
   rocket:   { name: 'AT soldier', hp: 105, speed: 3.4, weapon: 'rocket' },
+  engineer: { name: 'Engineer',   hp: 80,  speed: 3.8, weapon: 'smg' },
 };
 
 export const SQUADS = {
   rifle: { name: 'Rifle squad', roster: ['rifle', 'rifle', 'rifle', 'gunner', 'marksman', 'rifle'], cost: 350, time: 14 },
   at:    { name: 'AT team', roster: ['rifle', 'rocket', 'rocket', 'rocket'], cost: 550, time: 16, req: { b: 'barracks', lvl: 2 } },
+  eng:   { name: 'Engineer team', roster: ['engineer', 'engineer'], cost: 500, time: 12 },
+};
+// engineers (ADR 0029): each one can capture one weakened enemy structure (it goes inside and is used up),
+// and every engineer repairs friendly structures and vehicles it stands next to, free
+export const ENGINEER = {
+  captureBelow: 0.5,   // an enemy structure can be captured below this share of its health
+  reach: 5,            // metres from a structure's edge, or from a vehicle's edge
+  repairBld: 15,       // health per second each engineer restores to a structure
+  repairVeh: 8,        // health per second each engineer restores to a vehicle
+  autoRange: 18,       // an engineer team with no orders walks to damaged friendly things within this many metres
+  noCapture: ['hq'],   // structures that can't be captured
 };
 
 export const VEHICLES = {
@@ -81,16 +94,21 @@ export const VEHICLES = {
 };
 
 // lvl: per-level multipliers applied on upgrade (index 0 = level 1)
+// power (ADR 0029): `supply` is what a structure generates, `draw` what it uses once finished.
+// lvlPower scales a power plant's supply per level.
 export const BUILDINGS = {
-  hq:       { name: 'Headquarters', hp: 4000, r: 8,   h: 9,  cost: 0,    time: 1,  buildable: false, lvlHp: [1, 1.35, 1.7], lvlRadius: [0, 10, 20] },
-  refinery: { name: 'Refinery',     hp: 2000, r: 7,   h: 7,  cost: 1400, time: 20, lvlHp: [1, 1.3, 1.6], lvlIncome: [1, 1.15, 1.3], freeUnit: 'harvester' },
-  barracks: { name: 'Barracks',     hp: 1800, r: 6.5, h: 5,  cost: 500,  time: 15, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], trains: ['rifle', 'at'] },
-  factory:  { name: 'Vehicle factory', hp: 2600, r: 8, h: 7, cost: 1200, time: 25, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], builds: ['harvester', 'scout', 'tank'] },
-  armory:   { name: 'Armory',       hp: 1500, r: 5.5, h: 6,  cost: 800,  time: 20, lvlHp: [1, 1.3, 1.6], research: true },
-  gtower:   { name: 'Gun tower',    hp: 900,  r: 2.4, h: 6,  cost: 450,  time: 10, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerMg' },
-  ctower:   { name: 'Cannon tower', hp: 1300, r: 2.8, h: 6.5, cost: 750, time: 14, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerGun' },
+  hq:       { name: 'Headquarters', hp: 4000, r: 8,   h: 9,  cost: 0,    time: 1,  buildable: false, supply: 50, lvlHp: [1, 1.35, 1.7], lvlRadius: [0, 10, 20] },
+  power:    { name: 'Power plant',  hp: 1100, r: 5,   h: 7,  cost: 500,  time: 12, supply: 60, lvlHp: [1, 1.3, 1.6], lvlPower: [1, 4 / 3, 5 / 3] },
+  refinery: { name: 'Refinery',     hp: 2000, r: 7,   h: 7,  cost: 1400, time: 20, draw: 20, lvlHp: [1, 1.3, 1.6], lvlIncome: [1, 1.15, 1.3], freeUnit: 'harvester' },
+  barracks: { name: 'Barracks',     hp: 1800, r: 6.5, h: 5,  cost: 500,  time: 15, draw: 15, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], trains: ['rifle', 'at', 'eng'] },
+  factory:  { name: 'Vehicle factory', hp: 2600, r: 8, h: 7, cost: 1200, time: 25, draw: 25, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], builds: ['harvester', 'scout', 'tank'] },
+  armory:   { name: 'Armory',       hp: 1500, r: 5.5, h: 6,  cost: 800,  time: 20, draw: 20, lvlHp: [1, 1.3, 1.6], research: true },
+  gtower:   { name: 'Gun tower',    hp: 900,  r: 2.4, h: 6,  cost: 450,  time: 10, draw: 10, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerMg' },
+  ctower:   { name: 'Cannon tower', hp: 1300, r: 2.8, h: 6.5, cost: 750, time: 14, draw: 20, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerGun' },
 };
-export const BUILD_MENU = ['refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower'];
+// power shortfall: everything a short team's structures do runs at this speed
+export const POWER = { short: 0.5, damagedBelow: 0.5, damagedOutput: 0.5 };   // a plant below half health gives half its supply
+export const BUILD_MENU = ['power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower'];
 // upgrade cost/time as a fraction of the building's cost (HQ uses a flat price)
 export const UPGRADE = { costFrac: [0.5, 1.0], timeFrac: [0.8, 1.1], hqCost: [1200, 2000], hqTime: [25, 35], maxLvl: 3, repair: 0.25 };   // repair: share of health restored by an upgrade
 // cost and time to go from `lvl` to lvl + 1 (null at max level). Shared by the game and tools/gen-docs.mjs.
@@ -137,6 +155,7 @@ export const AI = {
   repairBelow: 0.75,      // the AI repairs structures below this health…
   repairSafe: 70,         // …with no enemy within this many metres…
   repairSpare: 600,       // …when it has this much beyond its build-order savings
+  engineerFixBelow: 0.9,  // its engineer team walks to structures below this health (no enemy near)
   flankChance: 0.4,       // waves of 4+ squads split into two prongs this often
   flankAngle: 0.7,        // radians: how far round the objective the second prong's approach swings (about 40 degrees)
   vehicleReady: 0.75,     // repaired vehicles rejoin waves above this health

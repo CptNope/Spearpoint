@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, upgradeCostFor } from '../src/config.js';
+import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, POWER, ENGINEER, upgradeCostFor } from '../src/config.js';
 import { upgradeEffects, researchEffects, researchSummary, lineText } from '../src/effects.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -79,14 +79,14 @@ B.economy = table(['Setting', 'Value'], [
   ['Vehicle repair', `${Math.round(ECON.repairRate * 1000) / 10}% of health per second within ${n(ECON.repairRange)} m of your own vehicle factory, free`],
   ['Structure repair', `toggle on the command card: ${Math.round(ECON.structRepairRate * 100)}% of health per second, ${ECON.repairCost} credits per health point; stops when full, pauses without credits`],
 ]);
-B.structures = table(['Structure', 'Cost', 'Build', 'Health', 'Radius', 'Height', 'Notes'],
-  Object.entries(BUILDINGS).map(([k, b]) => [b.name, b.buildable === false ? 'start only' : n(b.cost), b.buildable === false ? '—' : s(b.time), n(b.hp), n(b.r), n(b.h),
-    [b.freeUnit && `comes with a free ${b.freeUnit}`, b.trains && `trains ${b.trains.map(t => SQUADS[t].name).join(', ')}`, b.builds && `builds ${b.builds.map(t => VEHICLES[t].name).join(', ')}`, b.research && 'researches upgrades', b.weapon && `weapon: ${b.weapon}`].filter(Boolean).join('; ') || 'base anchor']),
-  ['---', 'r', 'r', 'r', 'r', 'r', '---']);
+B.structures = table(['Structure', 'Cost', 'Build', 'Health', 'Power', 'Radius', 'Height', 'Notes'],
+  Object.entries(BUILDINGS).map(([k, b]) => [b.name, b.buildable === false ? 'start only' : n(b.cost), b.buildable === false ? '—' : s(b.time), n(b.hp), b.supply ? `+${n(b.supply)}` : b.draw ? `−${n(b.draw)}` : '—', n(b.r), n(b.h),
+    [b.freeUnit && `comes with a free ${b.freeUnit}`, b.trains && `trains ${b.trains.map(t => SQUADS[t].name).join(', ')}`, b.builds && `builds ${b.builds.map(t => VEHICLES[t].name).join(', ')}`, b.research && 'researches upgrades', b.weapon && `weapon: ${b.weapon}`, k === 'power' && 'supplies power'].filter(Boolean).join('; ') || 'base anchor']),
+  ['---', 'r', 'r', 'r', 'r', 'r', 'r', '---']);
 B.upgrades = table(['Structure', 'L2 cost', 'L2 time', 'L3 cost', 'L3 time', 'Health L1/L2/L3', 'Other per level'],
   Object.entries(BUILDINGS).map(([k, b]) => {
     const a = upgradeCostFor(k, 1), c = upgradeCostFor(k, 2);
-    const other = [b.lvlRadius && `build radius +${b.lvlRadius.join('/+')} m`, b.lvlSpeed && `production ×${b.lvlSpeed.join('/×')}`, b.lvlIncome && `ore value ×${b.lvlIncome.join('/×')}`, b.lvlDmg && `damage ×${b.lvlDmg.join('/×')}`, b.lvlRange && `range ×${b.lvlRange.join('/×')}`].filter(Boolean).join('; ') || '—';
+    const other = [b.lvlRadius && `build radius +${b.lvlRadius.join('/+')} m`, b.lvlSpeed && `production ×${b.lvlSpeed.join('/×')}`, b.lvlIncome && `ore value ×${b.lvlIncome.join('/×')}`, b.lvlDmg && `damage ×${b.lvlDmg.join('/×')}`, b.lvlRange && `range ×${b.lvlRange.join('/×')}`, b.lvlPower && `power ${b.lvlPower.map(x => n(b.supply * x)).join('/')}`].filter(Boolean).join('; ') || '—';
     return [b.name, n(a.cost), s(a.time), n(c.cost), s(c.time), b.lvlHp.map(x => n(b.hp * x)).join(' / '), other];
   }), ['---', 'r', 'r', 'r', 'r', 'r', '---']);
 B.unlocks = table(['Unlock', 'Requires'], [
@@ -108,6 +108,21 @@ B.vehicles = table(['Vehicle', 'Cost', 'Time', 'Health', 'Speed (m/s)', 'Turn (r
 B.weapons = table(['Weapon', 'Used by', 'Trigger', 'Range', 'Damage', 'Interval', 'Accuracy', 'Mag / reload', 'vs inf', 'vs veh', 'vs bld', 'Projectile', 'Suppression'],
   Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), w.semi ? 'semi' : 'automatic', `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan', w.proj ? `${Math.round(w.sup * 100)}% per blast` : `${Math.round(w.sup * 100)}% per round`]),
   ['---', '---', '---', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', '---', 'r']);
+B.power = table(['Rule', 'Value'], [
+  ['Supply', Object.values(BUILDINGS).filter(b => b.supply).map(b => `${b.name} +${n(b.supply)}${b.lvlPower ? ` (${b.lvlPower.slice(1).map(x => n(b.supply * x)).join(' and ')} at levels 2 and 3)` : ''}`).join('; ')],
+  ['Draw', Object.values(BUILDINGS).filter(b => b.draw).map(b => `${b.name.toLowerCase()} ${n(b.draw)}`).join(', ')],
+  ['Counted', 'finished structures only: a structure under construction neither uses nor supplies power'],
+  ['Short power', `when draw exceeds supply, every structure of that side runs at ${Math.round(POWER.short * 100)}% speed: construction, training, building vehicles, upgrades, research and tower fire`],
+  ['Damaged plants', `a power plant below ${Math.round(POWER.damagedBelow * 100)}% health gives ${Math.round(POWER.damagedOutput * 100)}% of its supply`],
+]);
+B.engineers = table(['Rule', 'Value'], [
+  ['Team', `${SQUADS.eng.roster.length} engineers, ${n(SQUADS.eng.cost)} credits, ${s(SQUADS.eng.time)} at the barracks`],
+  ['Capture', `right-click an enemy structure below ${Math.round(ENGINEER.captureBelow * 100)}% health: one engineer goes inside and the structure changes sides. Above that, the team waits beside it`],
+  ['Can\'t capture', ENGINEER.noCapture.map(k => BUILDINGS[k].name).join(', ')],
+  ['Repair', `${n(ENGINEER.repairBld)} health per second per engineer on structures, ${n(ENGINEER.repairVeh)} on vehicles; free`],
+  ['Reach', `${n(ENGINEER.reach)} m from a structure's edge or a vehicle`],
+  ['On their own', `with no orders, a team repairs anything damaged within ${n(ENGINEER.autoRange)} m`],
+]);
 B.combat = table(['Rule', 'Value'], [
   ['Suppression reach', `${n(COMBAT.supRadius)} m around where a round lands; blasts reach twice their splash radius`],
   ['Fades', `from ${s(COMBAT.supDelay)} after the last round, ${Math.round(COMBAT.supDecay * 100)}% per second`],
@@ -136,7 +151,7 @@ B.ai = table(['Setting', 'Value'], [
   ['Tank priority', `once tanks unlock, the barracks waits while tanks < ${AI.tanksPerInfantry} × infantry squads (it always keeps 3 squads, or 2 while saving for a tank)`],
   ['Defends against units within', `${AI.defendRadius} m of a structure`],
   ['Between sieges', `${s(AI.waveInterval)} after a siege ends; sooner when dominant (after ${Math.floor(AI.dominanceAfter / 60)}:${String(AI.dominanceAfter % 60).padStart(2, '0')}, with army power ${AI.dominance}× the enemy's and 60% of its army home)`],
-  ['Rally point', `${n(AI.rallyClear)} m outside every enemy tower's range (the AI doesn't scout), on the line back from the objective`],
+  ['Rally point', `${n(AI.rallyClear)} m outside the range of every enemy tower it has spotted, on the line back from the objective`],
   ['Gathering', `the assault starts when 75% of the wave is at the rally, or after ${s(AI.gatherTime)} + travel time`],
   ['Tanks lead', `when the wave has vehicles, rifle squads wait ${s(AI.infantryLead)} after the tanks and AT teams move off`],
   ['Retreat', `squads under ${Math.round(AI.retreatAt * 100)}% strength fall back and regroup; the wave pulls back below ${Math.round(AI.breakAt * 100)}% of its starting power`],
@@ -144,6 +159,8 @@ B.ai = table(['Setting', 'Value'], [
   ['Vehicles rejoin at', `${Math.round(AI.vehicleReady * 100)}% health, after repairing at the factory`],
   ['Scouting', 'targets only enemy structures it has spotted; until it finds an HQ, barracks or factory, a scout car (or a rifle squad) checks the mirror of its own base, then the capture points'],
   ['Flanking', `${Math.round(AI.flankChance * 100)}% of waves of 4+ squads split into two prongs, the second approaching about ${Math.round(AI.flankAngle * 180 / Math.PI)}° round the objective; each clears its own side's towers`],
+  ['Power', 'builds a power plant (behind its HQ when there is room) before any structure that would leave it short, and first of all when it is already short'],
+  ['Engineers', `one team once it has an armory; it repairs structures below ${Math.round(AI.engineerFixBelow * 100)}% with no enemy within ${n(AI.repairSafe)} m and otherwise waits by the HQ. It doesn't capture yet`],
   ['Repair', `repairs structures below ${Math.round(AI.repairBelow * 100)}% with no enemy within ${n(AI.repairSafe)} m, when it has ${n(AI.repairSpare)} credits beyond its savings`],
 ]);
 

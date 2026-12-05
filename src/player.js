@@ -157,8 +157,8 @@ function camDesired() {
 // first-person viewmodel: the possessed soldier's own arms-and-weapon rig, with ADS, bob, sway, recoil and reload dip
 // camera-space offsets of the rig's shoulder point (the rig is drawn at 80% scale); ADS lines the sights up with the eye
 const VM_SCALE = 0.8;
-const HIP = { rifle: [0.07, -0.17, -0.12], gunner: [0.07, -0.18, -0.12], marksman: [0.07, -0.17, -0.12], rocket: [0.06, -0.2, -0.06] };
-const ADS = { rifle: [-0.112, -0.046, -0.19], gunner: [-0.112, -0.07, -0.22], marksman: [-0.112, -0.056, -0.06], rocket: [0, -0.19, -0.12] };
+const HIP = { rifle: [0.07, -0.17, -0.12], gunner: [0.07, -0.18, -0.12], marksman: [0.07, -0.17, -0.12], rocket: [0.06, -0.2, -0.06], engineer: [0.07, -0.17, -0.1] };
+const ADS = { rifle: [-0.112, -0.046, -0.19], gunner: [-0.112, -0.07, -0.22], marksman: [-0.112, -0.056, -0.06], rocket: [0, -0.19, -0.12], engineer: [-0.112, -0.05, -0.16] };
 export const VM_OFFSETS = { HIP, ADS };   // live tables: tune from the browser console through __spearpointDebug.vm
 let vm = null, vmRole = '', lastYaw = 0, lastPitch = 0, swayX = 0, swayY = 0, bobT = 0;
 function ensureVm(role) {

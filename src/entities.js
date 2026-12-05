@@ -172,6 +172,28 @@ export function destroyBuilding(b, src, sold) {
   }
   checkDefeat(b.team);
 }
+// an engineer goes inside a structure: it leaves the field without dying (no kill, no loss counted)
+export function consume(u) {
+  u.alive = false; u.hp = 0; u.tgt = null; u.path = null; u.gone = true; u.entered = true;
+  if (u.m.g.parent) u.m.g.parent.remove(u.m.g);
+  const sq = u.sq;
+  if (sq.leader === u) { const nx = sq.units.filter(x => x.alive).sort((a, b) => a.slot - b.slot)[0]; if (nx) setLeader(sq, nx); }
+  if (!sq.units.some(x => x.alive)) { sq.dead = true; sq.sel = false; }
+}
+// a structure changes sides (engineer capture, ADR 0029). The old owner gets its queued spending back.
+export function captureBuilding(b, team) {
+  const old = b.team, pl = G.players[old];
+  for (const q of b.queue) { if (q.paid) pl.credits += q.cost; if (q.kind === 'research') delete pl.researching[q.key]; }
+  b.queue.length = 0; b.repairing = false; b.repairStalled = false; b.tgt = null;
+  b.team = team; b.spotted = [true, true]; b.seen = true; b.known = true;
+  const [fx, fz] = fwd(b.rot); b.rally = { x: b.x + fx * (b.r + 14), z: b.z + fz * (b.r + 14) };
+  if (b.m.g.parent) b.m.g.parent.remove(b.m.g);
+  b.m = makeBuilding(team, b.type, b.B); b.m.g.position.set(b.x, b.y, b.z); b.m.g.rotation.y = b.rot;
+  syncBuilding(b);
+  if (team === 0) { G.stats.captured = (G.stats.captured || 0) + 1; toast('Enemy ' + b.B.name.toLowerCase() + ' captured', 'good'); }
+  else if (old === 0) toast('Our ' + b.B.name.toLowerCase() + ' was captured', 'bad');
+  checkDefeat(old);
+}
 export function checkDefeat(team) {
   const alive = G.buildings.some(b => b.alive && b.team === team && ['hq', 'barracks', 'factory'].includes(b.type));
   if (!alive) G.players[team].defeated = true;

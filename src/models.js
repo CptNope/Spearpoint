@@ -46,6 +46,7 @@ const MESH = (geo, shadow = true) => { const m = new THREE.Mesh(geo, VCM); m.cas
 
 /* ---------- infantry ---------- */
 const C = { skin: 0xd6a57a, boot: 0x2a2420, glove: 0x2b2b2b, pack: 0x6b6248, pouch: 0x3b3a30, belt: 0x2b2620, metal: 0x24272a, poly: 0x34302c, scope: 0x111315, tube: 0x4a5a3a, goggle: 0x1a1d22, lens: 0x6fb6d8 };
+const TOOLKIT = flat(0xe0a526);
 export const HIP_Y = 0.95, SHOULDER_Y = 1.49, EYE_Y = 1.7;   // heights used by sim, camera and hitboxes
 // per role: weapon parts in rig space (rig origin = shoulder centre, +z forward, -x = soldier's right) and the muzzle point
 const WEAPON = {
@@ -64,6 +65,9 @@ const WEAPON = {
   rocket: { muzzle: [-0.16, 0.09, 0.8], hands: [[-0.15, -0.03, 0.18], [-0.13, -0.01, 0.42]], parts: () => [
     P(CYZ(0.07, 0.07, 1.2, 10), C.tube, -0.16, 0.09, 0.18), P(CYZ(0.085, 0.07, 0.12, 10), C.metal, -0.16, 0.09, 0.76), P(CYZ(0.08, 0.09, 0.14, 10), C.metal, -0.16, 0.09, -0.4),
     P(B(0.04, 0.1, 0.05), C.poly, -0.16, -0.02, 0.18, -0.2), P(B(0.04, 0.09, 0.05), C.poly, -0.16, -0.01, 0.42), P(B(0.05, 0.06, 0.1), C.scope, -0.07, 0.12, 0.25)] },
+  engineer: { muzzle: [-0.14, -0.02, 0.67], hands: [[-0.14, -0.11, 0.2], [-0.11, -0.08, 0.42]], parts: () => [
+    P(B(0.05, 0.08, 0.16), C.poly, -0.14, -0.05, 0.07), P(B(0.06, 0.1, 0.26), C.metal, -0.14, -0.03, 0.29), P(B(0.04, 0.15, 0.05), C.metal, -0.14, -0.14, 0.34, 0.1),
+    P(B(0.04, 0.09, 0.045), C.poly, -0.14, -0.1, 0.2, -0.3), P(CYZ(0.016, 0.016, 0.22), C.metal, -0.14, -0.02, 0.55), P(B(0.02, 0.03, 0.05), C.metal, -0.14, 0.03, 0.28)] },
 };
 export const MUZZLE = Object.fromEntries(Object.entries(WEAPON).map(([k, w]) => [k, w.muzzle]));
 function armParts(w, sleeve) {
@@ -101,6 +105,7 @@ export function makeInfantry(team, role) {
   const rig = MESH(rigGeo(team, role)); rig.position.y = SHOULDER_Y - HIP_Y; rig.rotation.order = 'YXZ'; body.add(rig);
   const fl = flashMesh(rig, MUZZLE[role], role === 'rocket' ? 1.8 : role === 'gunner' ? 1.2 : 1);
   const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 4), flat(0x26292c)); ant.position.set(0.1, 0.95, -0.24); body.add(ant);
+  if (role === 'engineer') { const kit = new THREE.Mesh(B(0.36, 0.22, 0.2), TOOLKIT); kit.position.set(0, 0.22, -0.24); body.add(kit); }   // yellow tool pack: engineers read at a glance
   const ring = selRing(g, 1);
   scene.add(g);
   return { g, body, rig, thL: legs[1][0], shL: legs[1][1], thR: legs[0][0], shR: legs[0][1], ant, ring, fl };
@@ -175,6 +180,12 @@ export function makeBuilding(team, type, B) {
     add(body, box(10, 3, 10), CONCRETE2, 0, 4.5, -0.5); add(body, new THREE.CylinderGeometry(1.4, 1.8, 5, 8), CONCRETE, 3, 8, -3);
     add(body, new THREE.ConeGeometry(1.6, 0.8, 10).rotateX(Math.PI), STEEL, 3, 11, -3); add(body, box(4, 2.4, 0.3), DOOR, 0, 1.2, 7.55, false);
     add(body, box(3, 1.2, 3), M.body, -2.5, 6.6, 0);
+  } else if (type === 'power') {
+    add(body, box(8, 3.5, 7), CONCRETE, 0, 1.75, 0); add(body, box(8.2, 0.4, 7.2), M.color, 0, 3.2, 0, false);
+    for (const x of [-2.2, 2.2]) add(body, new THREE.CylinderGeometry(1.3, 1.8, 6, 12), CONCRETE2, x, 5.5, -1.2);
+    add(body, box(3, 1.6, 2), STEEL, 0, 4.3, 1.8); add(body, box(2, 2.2, 0.3), DOOR, 0, 1.1, 3.55, false);
+    // the coil glows at full output and dims when the plant is damaged or under construction
+    r.glow = add(body, box(2.6, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, toneMapped: false }), 0, 5.3, 1.8, false);
   } else if (type === 'refinery') {
     add(body, box(10, 5, 7), CONCRETE, 0, 2.5, -1); add(body, box(10.2, 0.5, 7.2), M.color, 0, 4.4, -1, false);
     for (const x of [-3, 0.2, 3.4]) add(body, new THREE.CylinderGeometry(1.5, 1.5, 7.5, 10), STEEL, x, 3.75, -4.5);

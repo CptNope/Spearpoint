@@ -2,7 +2,7 @@
 import { THREE, V, fwd, rgt, rand, dxz } from './engine.js';
 import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, upgradeCostFor } from './config.js';
 import { G } from './state.js';
-import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable } from './world.js';
+import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, navVersion } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
 import { explosion, sound } from './fx.js';
 import { toast } from './hud.js';
@@ -121,6 +121,20 @@ export function buildRadius(team) {
   return ECON.buildRadius + (hq ? BUILDINGS.hq.lvlRadius[hq.lvl - 1] : 0);
 }
 // returns '' if ok, otherwise a reason
+// would this structure seal off the team's exits, docks or ore from its HQ? Cached per spot and map state.
+const cutCache = new Map();
+function cutsOff(team, x, z, r) {
+  const hq = G.buildings.find(b => b.alive && b.team === team && b.type === 'hq'); if (!hq) return false;
+  const key = `${team}|${x.toFixed(0)}|${z.toFixed(0)}|${r}|${navVersion()}`;
+  if (cutCache.has(key)) return cutCache.get(key);
+  if (cutCache.size > 400) cutCache.clear();
+  // building exits, refinery docks and the ore fields near those refineries must stay reachable for the widest vehicle
+  const mine = G.buildings.filter(b => b.alive && b.team === team), refs = mine.filter(b => b.type === 'refinery');
+  const fields = ORE.filter(f => refs.some(b => Math.hypot(b.x - f.x, b.z - f.z) < 80)).map(f => ({ x: f.x, z: f.z }));
+  const pts = [...mine.filter(b => b.exit).map(b => b.exit), ...refs.map(b => b.dock), ...fields, { x: 0, z: 0 }];
+  const v = wouldCutOff(x, z, r, hq.exit, pts, Math.max(VEHICLES.tank.radius, VEHICLES.harvester.radius));
+  cutCache.set(key, v); return v;
+}
 export function canPlace(team, type, x, z) {
   const B = BUILDINGS[type];
   if (Math.abs(x) > EDGE - 12 || Math.abs(z) > EDGE - 12) return 'Too close to the map edge';
@@ -128,6 +142,9 @@ export function canPlace(team, type, x, z) {
   const expansion = type === 'refinery' && ORE.some(f => Math.hypot(f.x - x, f.z - z) < f.r + B.r + 14);
   if (!expansion && !G.buildings.some(b => b.alive && b.team === team && b.built >= 1 && Math.hypot(b.x - x, b.z - z) < R + b.r + B.r)) return 'Must be near your base';
   for (const b of G.buildings) if (b.alive && Math.hypot(b.x - x, b.z - z) < b.r + B.r + 2.5) return 'Overlaps a building';
+  // leave a lane a tank fits through, so bases don't turn into mazes (ADR 0024)
+  for (const b of G.buildings) if (b.alive && Math.hypot(b.x - x, b.z - z) < b.r + B.r + ECON.buildingGap) return 'Too close: leave room for vehicles';
+  for (const o of OBS) if (!o.ref && Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.5) return 'Trees or rocks are in the way';
   for (const f of ORE) if (Math.hypot(f.x - x, f.z - z) < f.r + B.r + 2) return 'Blocks an ore field';
   for (const p of POINTS) if (Math.hypot(p.x - x, p.z - z) < 11 + B.r) return 'Blocks a capture point';
   for (const u of G.units) if (u.alive && Math.hypot(u.p.x - x, u.p.z - z) < B.r + 0.5) return 'Units are in the way';
@@ -135,6 +152,7 @@ export function canPlace(team, type, x, z) {
   for (let a = 0; a < 8; a++) { const yy = groundY(x + Math.cos(a / 8 * 6.283) * B.r, z + Math.sin(a / 8 * 6.283) * B.r); lo = Math.min(lo, yy); hi = Math.max(hi, yy); }
   if (hi - lo > 3.2) return 'Ground is too steep';
   if (!walkable(x, z) && !G.buildings.length) return 'Blocked';
+  if (cutsOff(team, x, z, B.r)) return 'Would block a route your vehicles need';
   return '';
 }
 export function destroyBuilding(b, src, sold) {

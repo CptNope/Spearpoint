@@ -2,7 +2,7 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.4.0-alpha · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.4.0-alpha.2 · keyboard and mouse, controller, or touch · no build step
 
 ![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
 
@@ -30,10 +30,15 @@ A base-building real-time strategy game in the browser, built with Three.js. Har
 </tr>
 <tr><td align="center">Four infantry roles…</td><td align="center">…and three vehicles</td></tr>
 <tr>
+<td><img src="docs/img/cover.jpg" alt="A blue rifle squad behind sandbags at point B, pinned by a red gun tower"></td>
 <td><img src="docs/img/touch-command.jpg" alt="Touch command view on a phone-sized screen"></td>
-<td><img src="docs/img/touch-field.jpg" alt="Touch controls in the field: virtual stick, fire, aim and reload buttons"></td>
 </tr>
-<tr><td align="center">Plays on phones and tablets…</td><td align="center">…with a virtual stick in the field</td></tr>
+<tr><td align="center">Pin them down, take cover…</td><td align="center">…on a desktop or a phone</td></tr>
+<tr>
+<td><img src="docs/img/touch-field.jpg" alt="Touch controls in the field: virtual stick, fire, aim and reload buttons"></td>
+<td><img src="docs/img/map.jpg" alt="The whole map from above mid-game, with both bases, ore fields and capture points"></td>
+</tr>
+<tr><td align="center">A virtual stick in the field</td><td align="center">One mirrored map, three capture points</td></tr>
 </table>
 
 ## What's in the game
@@ -47,6 +52,8 @@ A base-building real-time strategy game in the browser, built with Three.js. Har
 | **Take control** | Double-click anything you own. Soldiers: WASD, aim down sights, recoil, semi- and fully-automatic weapons. Vehicles: drive and aim the turret. Your squad follows you, T sends it to your crosshair, and G makes it hold. |
 | **Looks and feels** | Detailed low-poly soldiers with a weapon per role, knee-bending walk cycles, raised weapons and aim tracking; glowing tracers, muzzle flashes that light the scene, impact sparks, layered synthesised gunfire |
 | **Any device** | Keyboard and mouse, a controller (cursor-driven command view, twin-stick combat, light aim assist), or touch (tap, pinch, twist, virtual stick); the HUD adapts to whatever you used last |
+| **Tactics** | Machine guns, towers and blasts suppress infantry: pinned soldiers fire at half rate, slow down and dive behind rocks and sandbags, where they're 35% harder to hit. Flank them or bring a cannon. |
+| **Pathfinding** | Size-aware routes on a 2 m clearance grid: tanks only take gaps they fit, and placement rules keep bases drivable. |
 | **Enemy commander** | Follows a build order, expands, upgrades, raids capture points and defends its base. It attacks in sieges: the wave masses out of tower range, tanks lead the push on the towers guarding your HQ, barracks or factory, and broken squads fall back to regroup. |
 | **Win** | Destroy the enemy's HQ, barracks and vehicle factory. |
 
@@ -90,7 +97,7 @@ flowchart LR
 | [Balance](docs/BALANCE.md) | Generated DPS, time-to-kill and harvester income tables, known balance problems with options, and the balance log |
 | [Controls](docs/CONTROLS.md) | Every input in every mode, for keyboard and mouse, controller and touch |
 | [Architecture](docs/ARCHITECTURE.md) | Module map, entity model, frame loop, unit decision flow, navigation, rendering budget, a "where to change what" cookbook |
-| [Decision records](docs/adr/README.md) | 23 ADRs with a relationship diagram and a template |
+| [Decision records](docs/adr/README.md) | 26 ADRs with a relationship diagram and a template |
 | [Roadmap](docs/ROADMAP.md) | Now/next/later, milestones with acceptance criteria, dependencies, **known issues**, risks, targets |
 | [Testing](docs/TESTING.md) | Smoke test, AI-vs-AI soak test, release checklist |
 | [Contributing](CONTRIBUTING.md) | Workflow and definition of done |
@@ -123,7 +130,7 @@ src/                     game code as native ES modules (no bundler)
   gamepad.js touch.js    controller · touch
   hud.js fx.js models.js HUD and minimap · effects and audio · low-poly meshes
 tools/gen-docs.mjs       regenerates stat tables in docs from config.js
-tests/                   Playwright smoke, touch/controller, AI-vs-AI soak tests, screenshot and GIF capture
+tests/                   Playwright smoke, touch/controller, AI-vs-AI soak, navigation benchmark, screenshot and GIF capture
 docs/                    design, balance, controls, architecture, ADRs, roadmap, testing
 ```
 

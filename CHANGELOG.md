@@ -5,7 +5,44 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- The rest of v0.4 Tactics: suppression, cover, waypoints, control groups, stances, structure repair, AI flanking and scouting.
+- The rest of v0.4 Tactics: waypoints, control groups, stances, structure repair, AI flanking and scouting.
+
+## [0.4.0-alpha.2] — 2026-12-04
+
+Pathfinding rebuilt, suppression and cover, and a fair map.
+
+### Fixed
+- **A\* pathfinding never worked.** The priority queue's arguments were swapped (since v0.2), so every path search failed and units walked straight at their goal into buildings and trees. Rebuilt; see Changed.
+- A harvester could loop a few metres short of its dock when a building stood beside it, freezing that side's income. Paths now end with a final approach to targets that are open but tight, and unloading times out.
+- **The map wasn't mirrored, despite the docs:** red's base sat 10 m higher, and red won 68% of AI-vs-AI matches. Terrain, trees, rocks and sandbags are now point-symmetric (ADR 0026).
+- A unit that got stuck dropped its order. It now pauses and replans.
+
+### Changed
+- **Navigation** (ADR 0024):
+  - 2 m grid where obstacles mark every cell they overlap, with a clearance map.
+  - Paths sized to each unit, so tanks only take gaps they fit.
+  - Unreachable targets become the nearest reachable point.
+  - Typed-array A\* that keeps off walls; stuck vehicles reverse and turn before replanning.
+- **Placement:**
+  - Structures need a 6 m gap and can't go on trees, rocks or sandbags.
+  - No spot may cut a building exit, refinery dock or nearby ore field off from your HQ.
+- **AI opening:**
+  - The first wave goes at 5:00 (was 3:20), and the cannon tower comes right after the factory upgrade.
+  - Dominance launches wait until 10:00.
+  - The barracks keeps 2 squads while saving for a tank.
+- Red's 10% fire-rate handicap now applies only against a human, not in AI-vs-AI matches.
+
+### Added
+- **Suppression** (ADR 0025): rounds and blasts landing near enemy infantry suppress them. Pinned soldiers (at 50%) fire at half rate, move at 60% speed and dive for cover, shown by amber chevrons and "Pinned down". Your own soldier gets darkened screen edges instead.
+- **Cover:** within 2 m of a rock or sandbag that lies toward the shooter, AI hit chance drops 35%. Sandbag arcs sit at every capture point and in the field.
+- `tests/nav_bench.py`: sends rifle squads, tanks and scout cars across a built-up mid-game map and reports arrivals, give-ups and search cost. `G.nav` counters back it.
+- New screenshot `cover.jpg`; all images regenerated for the new map.
+
+### Measured
+- **Navigation benchmark:**
+  - Before: rifle squads 100% arrived, tanks 75%, scout cars 72%, with 64% of searches failing.
+  - After: 100% for all three over 6 matches, no failed searches, about 0.05 ms per search.
+- **Pacing:** 36 of 36 AI-vs-AI matches in 10–25 min (median 14.3), wins 17–19.
 
 ## [0.4.0-alpha] — 2026-12-04
 

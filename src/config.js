@@ -28,6 +28,7 @@ export const ECON = {
   pointIncome: 2,         // credits per second per held capture point
   captureRate: 0.045,
   popCap: 100,
+  buildingGap: 6,         // metres of clear ground required between structures (a tank needs about 5)
   repairRange: 25,        // vehicles within this many metres of their own factory repair
   repairRate: 0.025,      // share of a vehicle's health restored per second while repairing
   sellRefund: 0.5,
@@ -35,15 +36,28 @@ export const ECON = {
 };
 
 // vs = damage multiplier against target class: inf / veh / bld
+// suppression and cover (ADR 0025)
+export const COMBAT = {
+  supRadius: 2.5,      // a hitscan round suppresses enemy infantry within this many metres of where it lands; blasts use 2x splash
+  supDelay: 1.2,       // suppression starts to fade this many seconds after the last round
+  supDecay: 0.35,      // per second
+  pinnedAt: 0.5,       // at this suppression an AI-controlled soldier is pinned
+  pinnedFire: 2,       // pinned: time between shots x this (half the fire rate)
+  pinnedSpeed: 0.6,    // pinned: move speed x this
+  coverDist: 2,        // within this many metres of a rock or sandbag that lies toward the shooter
+  coverReduce: 0.35,   // hit chance against a soldier in cover drops by this share
+  coverSeek: 7,        // pinned soldiers look for cover this far away
+};
+// sup: suppression added per round (or per blast) to enemy infantry near where it lands
 export const WEAPONS = {
-  rifle:    { range: 44, dmg: 14,  rof: 0.32, acc: 0.50, spread: 0.020, mag: 30, reload: 1.9, vs: { inf: 1, veh: 0.12, bld: 0.08 } },
-  gunner:   { range: 40, dmg: 8,   rof: 0.10, acc: 0.30, spread: 0.045, mag: 90, reload: 3.4, vs: { inf: 1, veh: 0.15, bld: 0.1 } },
-  marksman: { range: 72, dmg: 48,  rof: 1.35, acc: 0.72, spread: 0.003, mag: 8,  reload: 2.6, vs: { inf: 1, veh: 0.08, bld: 0.05 }, zoom: 20, semi: true },
-  rocket:   { range: 52, dmg: 110, rof: 5.0,  acc: 0.62, spread: 0.010, mag: 1,  reload: 0,   vs: { inf: 0.45, veh: 1.6, bld: 0.6 }, proj: 'rocket', speed: 42, splash: 2.5, pref: { inf: 1.6, veh: 0.5, bld: 0.8 }, semi: true },
-  mg:       { range: 44, dmg: 14,  rof: 0.11, acc: 0.42, spread: 0.035, mag: 120, reload: 3, vs: { inf: 0.7, veh: 0.45, bld: 0.15 } },
-  cannon:   { range: 58, dmg: 230, rof: 3.0,  acc: 0.66, spread: 0.006, mag: 1,  reload: 0,   vs: { inf: 0.7, veh: 1, bld: 1 }, proj: 'shell', speed: 90, splash: 3.2, pref: { inf: 1.3, veh: 0.6, bld: 0.8 }, zoom: 30, semi: true },
-  towerMg:  { range: 50, dmg: 12,  rof: 0.14, acc: 0.55, spread: 0, mag: 999, reload: 0, vs: { inf: 1, veh: 0.25, bld: 0.1 } },
-  towerGun: { range: 62, dmg: 150, rof: 3.2,  acc: 0.62, spread: 0, mag: 999, reload: 0, vs: { inf: 0.6, veh: 1.1, bld: 0.9 }, proj: 'shell', speed: 90, splash: 3, pref: { inf: 1.4, veh: 0.5, bld: 1 } },
+  rifle:    { range: 44, dmg: 14,  rof: 0.32, acc: 0.50, spread: 0.020, mag: 30, reload: 1.9, vs: { inf: 1, veh: 0.12, bld: 0.08 }, sup: 0.05 },
+  gunner:   { range: 40, dmg: 8,   rof: 0.10, acc: 0.30, spread: 0.045, mag: 90, reload: 3.4, vs: { inf: 1, veh: 0.15, bld: 0.1 }, sup: 0.08 },
+  marksman: { range: 72, dmg: 48,  rof: 1.35, acc: 0.72, spread: 0.003, mag: 8,  reload: 2.6, vs: { inf: 1, veh: 0.08, bld: 0.05 }, zoom: 20, semi: true, sup: 0.1 },
+  rocket:   { range: 52, dmg: 110, rof: 5.0,  acc: 0.62, spread: 0.010, mag: 1,  reload: 0,   vs: { inf: 0.45, veh: 1.6, bld: 0.6 }, proj: 'rocket', speed: 42, splash: 2.5, pref: { inf: 1.6, veh: 0.5, bld: 0.8 }, semi: true, sup: 0.35 },
+  mg:       { range: 44, dmg: 14,  rof: 0.11, acc: 0.42, spread: 0.035, mag: 120, reload: 3, vs: { inf: 0.7, veh: 0.45, bld: 0.15 }, sup: 0.07 },
+  cannon:   { range: 58, dmg: 230, rof: 3.0,  acc: 0.66, spread: 0.006, mag: 1,  reload: 0,   vs: { inf: 0.7, veh: 1, bld: 1 }, proj: 'shell', speed: 90, splash: 3.2, pref: { inf: 1.3, veh: 0.6, bld: 0.8 }, zoom: 30, semi: true, sup: 0.4 },
+  towerMg:  { range: 50, dmg: 12,  rof: 0.14, acc: 0.55, spread: 0, mag: 999, reload: 0, vs: { inf: 1, veh: 0.25, bld: 0.1 }, sup: 0.06 },
+  towerGun: { range: 62, dmg: 150, rof: 3.2,  acc: 0.62, spread: 0, mag: 999, reload: 0, vs: { inf: 0.6, veh: 1.1, bld: 0.9 }, proj: 'shell', speed: 90, splash: 3, pref: { inf: 1.4, veh: 0.5, bld: 1 }, sup: 0.35 },
 };
 
 export const INFANTRY = {
@@ -95,13 +109,14 @@ export const RESEARCH = {
 
 export const AI = {
   thinkEvery: 2,
+  fireHandicap: 1.1,      // the enemy AI waits this much longer between shots when a human is playing (not in ?auto=1 matches)
   // 'up:x' = upgrade one more building of type x, 'res:x' = research x at the armory
-  buildOrder: ['factory', 'gtower', 'up:factory', 'refinery', 'armory', 'res:infWeapons', 'up:barracks', 'ctower', 'res:vehArmor', 'gtower', 'up:refinery', 'res:oreProc', 'barracks', 'ctower', 'res:infArmor', 'up:hq', 'gtower', 'up:gtower', 'up:ctower'],
+  buildOrder: ['factory', 'gtower', 'up:factory', 'ctower', 'refinery', 'armory', 'res:infWeapons', 'up:barracks', 'res:vehArmor', 'gtower', 'up:refinery', 'res:oreProc', 'barracks', 'ctower', 'res:infArmor', 'up:hq', 'gtower', 'up:gtower', 'up:ctower'],
   maxInfantrySquads: 7,
   infantryCapGrowth: 3,   // the cap rises by one per wave sent, up to this many
   tanksPerInfantry: 0.5,  // once tanks unlock, the barracks waits while tanks < infantry squads × this
   harvestersPerRefinery: 2,
-  firstWaveAt: 200,       // seconds
+  firstWaveAt: 300,       // seconds
   waveBase: 3,            // squads in first wave
   waveGrowth: 1,
   waveMax: 8,
@@ -112,6 +127,7 @@ export const AI = {
   gatherTime: 45,         // the assault starts when 75% of the wave has arrived, or after this many seconds
   retreatAt: 0.3,         // squads under this strength leave the wave and fall back to defend
   dominance: 1.6,         // army power this many times the enemy's: launch early and stop building extra towers
+  dominanceAfter: 600,    // seconds: no early launches before this, so the opening isn't decided by one lost skirmish
   infantryLead: 5,        // seconds infantry waits after the tanks move off, so tanks lead the assault
   stallTime: 60,          // a siege that damages nothing and gets no closer for this long is called off
   breakAt: 0.35,          // a wave worn down below this share of its starting power pulls back

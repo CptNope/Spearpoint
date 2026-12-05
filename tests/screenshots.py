@@ -1,12 +1,12 @@
 """Regenerates the screenshots in docs/img/.
 
 Run:  python3 tests/screenshots.py            (all images, about 3-5 minutes)
-      python3 tests/screenshots.py staged     (only the staged scenes, about 2 minutes; also lineups, fight, touch, live)
+      python3 tests/screenshots.py staged     (only the staged scenes, about 2 minutes; also lineups, fight, cover, touch, live)
 
 Two kinds of image:
 - Staged scenes: a fresh match is frozen, units are placed by hand through window.__spearpointDebug,
   and the world is advanced in fixed frames with step(), so the same shot comes out every run:
-  hero, soldiers, vehicles, firefight, third-person, first-person, tank and gameplay.gif.
+  hero, soldiers, vehicles, firefight, third-person, first-person, tank, cover and gameplay.gif.
 - Live match: an AI-vs-AI match at 16x speed for the command-view shots: base, map, build.
 Plus touch-command and touch-field on a phone-sized 900x420 touch screen.
 G.frozen stops the world without showing the pause label; G.photo places a free camera.
@@ -166,6 +166,23 @@ def make_gif(frames, out):
     print('wrote gameplay.gif', round(os.path.getsize(out) / 1e6, 1), 'MB')
 
 
+async def cover(p):
+    """cover.jpg: a blue rifle squad pinned behind the sandbags at point B by a red machine-gun position."""
+    browser, page, errors = await fresh(p)
+    await page.evaluate(f"""() => {{ {JS}
+      const b = D.spawnSquad(0, 'rifle', 0, 3, 0), r1 = D.spawnSquad(1, 'rifle', -8, 32, Math.PI), r2 = D.spawnSquad(1, 'rifle', 9, 34, Math.PI);
+      D.placeBuilding(1, 'gtower', 1, 40, true);
+      for (const s of [b, r1, r2]) for (const u of s.units) {{ u.p.y = D.groundY(u.p.x, u.p.z); u.seen = true; }}
+      for (const u of b.units) u.maxhp = u.hp = 1e6;   // the squad must survive the shoot
+      for (const s of [r1, r2]) s.hold = {{ x: s.leader.p.x, z: s.leader.p.z }};
+      G.squads.forEach(s => s.sel = s === b);
+      Object.assign(G.cmd, {{ x: 0, z: -2, yaw: 0.35, dist: 40 }}); G.trans = 1; }}""")
+    await step(page, 160)
+    await shot(page, 'cover')
+    await browser.close()
+    return errors
+
+
 async def live(p):
     """Command-view shots from an AI-vs-AI match at 16x speed, frozen at about 6:00."""
     browser, page, errors = await open_game(p, '?auto=1&speed=16')
@@ -210,6 +227,8 @@ async def main():
             errors += await lineups(p)
         if only in ('all', 'staged', 'fight'):
             errors += await firefight(p)
+        if only in ('all', 'staged', 'cover'):
+            errors += await cover(p)
         if only in ('all', 'touch'):
             errors += await touch(p)
         if only in ('all', 'live'):

@@ -8,7 +8,10 @@ let seed = 20261203;
 export const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 /* ---------- heightfield ---------- */
-const raw = (x, z) => Math.sin(x * 0.029) * 3.2 + Math.cos(z * 0.025) * 3 + Math.sin((x + z) * 0.05) * 1.6 + Math.cos((x - z * 0.7) * 0.11) * 0.7 + Math.sin(x * 0.012 + 1.7) * Math.cos(z * 0.01 - 0.6) * 7;
+const raw0 = (x, z) => Math.sin(x * 0.029) * 3.2 + Math.cos(z * 0.025) * 3 + Math.sin((x + z) * 0.05) * 1.6 + Math.cos((x - z * 0.7) * 0.11) * 0.7 + Math.sin(x * 0.012 + 1.7) * Math.cos(z * 0.01 - 0.6) * 7;
+// point-symmetric through the centre, so neither side gets better ground: each half uses its own terrain and the
+// two halves blend across a 60 m band through the middle (h(x, z) === h(-x, -z) everywhere)
+const raw = (x, z) => { const w = smooth(clamp((z + 30) / 60, 0, 1)); return raw0(x, z) * (1 - w) + raw0(-x, -z) * w; };
 const FLAT = [
   ...MAP.bases.map(b => ({ x: b.x, z: b.z, r: 72 })),
   ...MAP.points.map(p => ({ x: p.x, z: p.z, r: 24 })),
@@ -44,100 +47,182 @@ export function groundColor(x, z, h, out) {
 export const OBS = [];
 const OG = new Map(), OC = 12;
 const okey = (i, j) => i + ',' + j;
-export function addObs(x, z, r, top, ref) {
-  const o = { x, z, r, top, ref, tall: top - groundY(x, z) > 1.6 };
+export function addObs(x, z, r, top, ref, kind = ref ? 'building' : 'rock') {
+  const o = { x, z, r, top, ref, kind, tall: top - groundY(x, z) > 1.6 };
   OBS.push(o);
   const k = okey(Math.floor(x / OC), Math.floor(z / OC));
   if (!OG.has(k)) OG.set(k, []);
   OG.get(k).push(o);
-  navMark(o, 1);
+  navMark(o, 1); navVer++;
   return o;
 }
 export function removeObs(o) {
   const i = OBS.indexOf(o); if (i >= 0) OBS.splice(i, 1);
   const l = OG.get(okey(Math.floor(o.x / OC), Math.floor(o.z / OC)));
   if (l) { const j = l.indexOf(o); if (j >= 0) l.splice(j, 1); }
-  navMark(o, -1);
+  navMark(o, -1); navVer++;
 }
+let navVer = 0;
+export const navVersion = () => navVer;   // changes whenever a real obstacle is added or removed
 export function eachObs(x, z, fn) {
   const i0 = Math.floor(x / OC), j0 = Math.floor(z / OC);
   for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const l = OG.get(okey(i, j)); if (l) for (const o of l) fn(o); }
 }
 
-/* ---------- navigation grid + A* ---------- */
-export const NC = 4, NN = Math.round(SIZE / NC);
-const NAV = new Int16Array(NN * NN);
+/* ---------- navigation: 2 m grid, clearance map, size-aware A* (ADR 0024) ---------- */
+// BLOCK counts the obstacles overlapping each cell (the map edge counts as one). CLR is each cell's clearance:
+// metres from its centre to the nearest blocked cell, so a path for a unit of radius r keeps to cells with CLR >= r.
+// Both rebuild lazily after obstacles change. REG labels connected regions per size class, so an unreachable
+// target is found without searching the whole map.
+export const NC = 2, NN = Math.round(SIZE / NC);
+const NCELL = NN * NN, BLOCK = new Int16Array(NCELL), CLR = new Float32Array(NCELL);
 const nIdx = (x, z) => { const i = Math.floor((x + HALF) / NC), j = Math.floor((z + HALF) / NC); return i < 0 || j < 0 || i >= NN || j >= NN ? -1 : j * NN + i; };
 const cellX = i => (i % NN) * NC - HALF + NC / 2, cellZ = i => Math.floor(i / NN) * NC - HALF + NC / 2;
-for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const x = i * NC - HALF + 2, z = j * NC - HALF + 2; if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) NAV[j * NN + i] = 1000; }
+for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const x = cellX(j * NN + i), z = cellZ(j * NN + i); if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) BLOCK[j * NN + i] = 1; }
+let dirty = true;
 function navMark(o, d) {
-  const rr = o.r + 1.2, i0 = Math.floor((o.x - rr + HALF) / NC), i1 = Math.floor((o.x + rr + HALF) / NC), j0 = Math.floor((o.z - rr + HALF) / NC), j1 = Math.floor((o.z + rr + HALF) / NC);
+  // every cell whose square the obstacle's circle overlaps
+  const i0 = Math.floor((o.x - o.r + HALF) / NC), i1 = Math.floor((o.x + o.r + HALF) / NC), j0 = Math.floor((o.z - o.r + HALF) / NC), j1 = Math.floor((o.z + o.r + HALF) / NC);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     if (i < 0 || j < 0 || i >= NN || j >= NN) continue;
-    const cx = i * NC - HALF + 2, cz = j * NC - HALF + 2;
-    if (Math.hypot(cx - o.x, cz - o.z) < rr) NAV[j * NN + i] += d;
+    const k = j * NN + i, dx = Math.max(0, Math.abs(cellX(k) - o.x) - NC / 2), dz = Math.max(0, Math.abs(cellZ(k) - o.z) - NC / 2);
+    if (dx * dx + dz * dz < o.r * o.r) BLOCK[k] += d;
   }
+  dirty = true;
 }
-const free = i => i >= 0 && NAV[i] <= 0;
-function nearestFree(i) {
-  if (free(i)) return i;
-  const ci = i % NN, cj = Math.floor(i / NN);
-  for (let r = 1; r < 12; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-    if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
-    const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= NN || jj >= NN) continue;
-    const k = jj * NN + ii; if (free(k)) return k;
+// two-pass chamfer distance transform (1, √2): metres from each cell centre to the nearest blocked cell's edge
+function rebuild() {
+  const INF = 1e6, D = 1.4142;
+  for (let k = 0; k < NCELL; k++) CLR[k] = BLOCK[k] > 0 ? 0 : INF;
+  for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) {
+    const k = j * NN + i; let v = CLR[k]; if (!v) continue;
+    if (i > 0) v = Math.min(v, CLR[k - 1] + 1); if (j > 0) { v = Math.min(v, CLR[k - NN] + 1); if (i > 0) v = Math.min(v, CLR[k - NN - 1] + D); if (i < NN - 1) v = Math.min(v, CLR[k - NN + 1] + D); }
+    CLR[k] = v;
+  }
+  for (let j = NN - 1; j >= 0; j--) for (let i = NN - 1; i >= 0; i--) {
+    const k = j * NN + i; let v = CLR[k]; if (!v) continue;
+    if (i < NN - 1) v = Math.min(v, CLR[k + 1] + 1); if (j < NN - 1) { v = Math.min(v, CLR[k + NN] + 1); if (i < NN - 1) v = Math.min(v, CLR[k + NN + 1] + D); if (i > 0) v = Math.min(v, CLR[k + NN - 1] + D); }
+    CLR[k] = v;
+  }
+  for (let k = 0; k < NCELL; k++) if (CLR[k]) CLR[k] = CLR[k] * NC - NC / 2;
+  REG.clear(); dirty = false;
+}
+const ready = () => { if (dirty) rebuild(); };
+// size classes: infantry share one; vehicles get their radius plus a little margin, rounded to 0.25 m
+export const sizeClass = r => (r <= 0.6 ? 0.6 : Math.ceil((r + 0.3) * 4) / 4);
+const REG = new Map(), QUEUE = new Int32Array(NCELL);
+function regions(rad) {
+  let L = REG.get(rad); if (L) return L;
+  L = new Int32Array(NCELL); let id = 0;
+  for (let k0 = 0; k0 < NCELL; k0++) {
+    if (L[k0] || CLR[k0] < rad) continue;
+    id++; L[k0] = id; let h = 0, t = 0; QUEUE[t++] = k0;
+    while (h < t) {
+      const k = QUEUE[h++], i = k % NN;
+      if (i > 0 && !L[k - 1] && CLR[k - 1] >= rad) { L[k - 1] = id; QUEUE[t++] = k - 1; }
+      if (i < NN - 1 && !L[k + 1] && CLR[k + 1] >= rad) { L[k + 1] = id; QUEUE[t++] = k + 1; }
+      if (k >= NN && !L[k - NN] && CLR[k - NN] >= rad) { L[k - NN] = id; QUEUE[t++] = k - NN; }
+      if (k < NCELL - NN && !L[k + NN] && CLR[k + NN] >= rad) { L[k + NN] = id; QUEUE[t++] = k + NN; }
+    }
+  }
+  REG.set(rad, L); return L;
+}
+const fits = (k, rad) => k >= 0 && CLR[k] >= rad;
+// nearest cell (by rings) that fits, optionally restricted to one region
+function nearestFit(k, rad, region, L) {
+  if (k < 0) return -1;
+  const ok = c => fits(c, rad) && (!region || L[c] === region);
+  if (ok(k)) return k;
+  const ci = k % NN, cj = Math.floor(k / NN);
+  for (let r = 1; r < 40; r++) {
+    let best = -1, bd = 1e9;
+    for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+      const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= NN || jj >= NN) continue;
+      const c = jj * NN + ii, d = di * di + dj * dj; if (d < bd && ok(c)) { bd = d; best = c; }
+    }
+    if (best >= 0) return best;
   }
   return -1;
 }
-export function walkable(x, z) { return free(nIdx(x, z)); }
-function lineFree(ax, az, bx, bz) {
-  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 1.5);
-  for (let k = 1; k < n; k++) { const t = k / n; if (!free(nIdx(ax + (bx - ax) * t, az + (bz - az) * t))) return false; }
+export function walkable(x, z, r = 0.45) { ready(); return fits(nIdx(x, z), sizeClass(r)); }
+export function clearance(x, z) { ready(); const k = nIdx(x, z); return k < 0 ? 0 : CLR[k]; }
+// true if a disc of radius rad can slide from a to b (samples every half cell)
+function lineClear(ax, az, bx, bz, rad) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / (NC * 0.5));
+  for (let k = 1; k <= n; k++) { const t = k / n; if (!fits(nIdx(ax + (bx - ax) * t, az + (bz - az) * t), rad)) return false; }
   return true;
 }
-const gS = new Float32Array(NN * NN), from = new Int32Array(NN * NN), stamp = new Int32Array(NN * NN), closed = new Int32Array(NN * NN);
-let run = 0;
-// returns array of {x,z} waypoints (excluding start), or null
-export function findPath(sx, sz, tx, tz) {
-  let s = nearestFree(nIdx(sx, sz)), t = nearestFree(nIdx(tx, tz));
-  if (s < 0 || t < 0) return null;
-  const targetFree = free(nIdx(tx, tz));
-  if (lineFree(sx, sz, tx, tz) && targetFree) return [{ x: tx, z: tz }];
-  run++;
-  const heap = [], tcx = t % NN, tcz = Math.floor(t / NN);
-  const H = i => { const dx = Math.abs(i % NN - tcx), dz = Math.abs(Math.floor(i / NN) - tcz); return (dx + dz + (1.414 - 2) * Math.min(dx, dz)); };
-  const push = (i, f) => { heap.push([f, i]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
-  stamp[s] = run; gS[s] = 0; from[s] = -1; push(H(s), s);
-  let found = false, iter = 0;
-  while (heap.length && iter++ < 14000) {
-    const [, cur] = pop();
-    if (closed[cur] === run) continue;
-    closed[cur] = run;
+// A* on typed arrays: binary heap of (f, cell) with lazy deletion; octile heuristic; a soft cost keeps paths off walls
+const gS = new Float32Array(NCELL), from = new Int32Array(NCELL), stamp = new Int32Array(NCELL), shut = new Int32Array(NCELL);
+const HK = new Float32Array(NCELL * 8), HV = new Int32Array(NCELL * 8);   // room for every cell queued from all 8 neighbours
+let run = 0, hn = 0;
+function hpush(f, v) { let c = hn++; while (c > 0) { const p = (c - 1) >> 1; if (HK[p] <= f) break; HK[c] = HK[p]; HV[c] = HV[p]; c = p; } HK[c] = f; HV[c] = v; }
+function hpop() {
+  const top = HV[0], f = HK[--hn], v = HV[hn]; let c = 0;
+  for (;;) { const l = 2 * c + 1; if (l >= hn) break; const m = l + 1 < hn && HK[l + 1] < HK[l] ? l + 1 : l; if (HK[m] >= f) break; HK[c] = HK[m]; HV[c] = HV[m]; c = m; }
+  HK[c] = f; HV[c] = v; return top;
+}
+export const navStats = { searches: 0, expanded: 0, retargeted: 0 };
+// waypoints (excluding the start) for a unit of radius `radius`, or null if it can't move at all.
+// An unreachable target is replaced by the nearest reachable cell, so callers always get somewhere useful to go.
+export function findPath(sx, sz, tx, tz, radius = 0.45) {
+  ready();
+  const rad = sizeClass(radius), L = regions(rad);
+  const s = nearestFit(nIdx(sx, sz), rad); if (s < 0) return null;
+  const region = L[s];
+  let t = nIdx(clamp(tx, -EDGE, EDGE), clamp(tz, -EDGE, EDGE));
+  let exact = fits(t, rad) && L[t] === region;
+  if (!exact) { t = nearestFit(t, rad, region, L); navStats.retargeted++; if (t < 0) return null; }
+  const gx = exact ? tx : cellX(t), gz = exact ? tz : cellZ(t);
+  // final approach: a target that is open but too tight for this size (a refinery dock, a spot beside a building)
+  // gets one last straight leg, and collision stops the unit wherever it touches
+  const approach = !exact && Math.hypot(tx - gx, tz - gz) < 12 && lineClear(gx, gz, tx, tz, 0.01) ? { x: tx, z: tz } : null;
+  if (lineClear(sx, sz, gx, gz, rad)) return approach ? [{ x: gx, z: gz }, approach] : [{ x: gx, z: gz }];
+  navStats.searches++; run++; hn = 0;
+  const tcx = t % NN, tcz = Math.floor(t / NN);
+  const H = k => { const dx = Math.abs(k % NN - tcx), dz = Math.abs(Math.floor(k / NN) - tcz); return dx + dz - 0.586 * Math.min(dx, dz); };
+  stamp[s] = run; gS[s] = 0; from[s] = -1; hpush(H(s), s);
+  let found = false;
+  while (hn) {
+    const cur = hpop();
+    if (shut[cur] === run) continue;
+    shut[cur] = run; navStats.expanded++;
     if (cur === t) { found = true; break; }
-    const ci = cur % NN, cj = Math.floor(cur / NN);
+    const ci = cur % NN, cj = (cur - ci) / NN;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue;
       const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= NN || jj >= NN) continue;
-      const n = jj * NN + ii; if (!free(n) || closed[n] === run) continue;
-      if (di && dj && (!free(cj * NN + ii) || !free(jj * NN + ci))) continue;
-      const g = gS[cur] + (di && dj ? 1.414 : 1);
-      if (stamp[n] !== run || g < gS[n]) { stamp[n] = run; gS[n] = g; from[n] = cur; push(g + H(n), n); }
+      const n = jj * NN + ii; if (CLR[n] < rad || shut[n] === run) continue;
+      if (di && dj && (CLR[cj * NN + ii] < rad || CLR[jj * NN + ci] < rad)) continue;   // no corner cutting
+      const wall = Math.max(0, rad + 2.5 - CLR[n]) * 0.6;   // prefer cells with room to spare
+      const g = gS[cur] + (di && dj ? 1.4142 : 1) * (1 + wall);
+      if (stamp[n] !== run || g < gS[n]) { stamp[n] = run; gS[n] = g; from[n] = cur; hpush(g + H(n), n); }
     }
   }
-  if (!found) return null;
+  if (!found) return null;   // can't happen inside one region, kept for safety
   const cells = []; for (let c = t; c !== -1 && c !== s; c = from[c]) cells.push(c);
   cells.reverse();
   const pts = cells.map(c => ({ x: cellX(c), z: cellZ(c) }));
-  if (targetFree) pts[pts.length - 1] = { x: tx, z: tz }; else if (!pts.length) pts.push({ x: cellX(t), z: cellZ(t) });
-  // string-pull
+  if (pts.length) pts[pts.length - 1] = { x: gx, z: gz }; else pts.push({ x: gx, z: gz });
+  // string-pull: from each point, jump to the furthest later point a disc of this size can reach in a straight line
   const out = []; let ax = sx, az = sz, k = 0;
   while (k < pts.length) {
     let far = k;
-    for (let m = pts.length - 1; m > k; m--) if (lineFree(ax, az, pts[m].x, pts[m].z)) { far = m; break; }
+    for (let m = Math.min(pts.length - 1, k + 60); m > k; m--) if (lineClear(ax, az, pts[m].x, pts[m].z, rad)) { far = m; break; }
     out.push(pts[far]); ax = pts[far].x; az = pts[far].z; k = far + 1;
   }
+  if (approach) out.push(approach);
   return out;
+}
+// would an obstacle of radius r at (x, z) cut any of `points` off from `from` for a unit of radius `unitR`?
+export function wouldCutOff(x, z, r, from, points, unitR) {
+  const o = { x, z, r }; navMark(o, 1); ready();
+  const rad = sizeClass(unitR), L = regions(rad), s = nearestFit(nIdx(from.x, from.z), rad), home = s < 0 ? -1 : L[s];
+  let cut = home < 0;
+  for (const p of points) { if (cut) break; const k = nearestFit(nIdx(p.x, p.z), rad); if (k < 0 || L[k] !== home) cut = true; }
+  navMark(o, -1);
+  return cut;
 }
 
 /* ---------- ray queries ---------- */
@@ -215,12 +300,29 @@ export function buildWorld() {
 
   // trees & rocks (seeded, so every match has the same map)
   const rocks = [];
-  for (let k = 0; k < 34; k++) {
+  // every tree and rock comes as a pair mirrored through the centre, like the terrain
+  const tree = (x, z, s, r) => { trees.push({ x, z, s, r }); addObs(x, z, 0.9 * s, groundY(x, z) + 6.6 * s, null, 'tree'); };
+  const rock = (x, z, s, r) => { rocks.push({ x, z, s, r }); addObs(x, z, s * 0.95, groundY(x, z) + s * 1.05); };
+  for (let k = 0; k < 17; k++) {
     const cx = rnd() * SIZE * 0.86 - SIZE * 0.43, cz = rnd() * SIZE * 0.86 - SIZE * 0.43, n = 3 + rnd() * 9 | 0;
-    for (let m = 0; m < n; m++) { const a = rnd() * TAU, d = rnd() * 16, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (clearSpot(x, z, 4)) { const s = 0.8 + rnd() * 0.7; trees.push({ x, z, s, r: rnd() * TAU }); addObs(x, z, 0.9 * s, groundY(x, z) + 6.6 * s); } }
+    for (let m = 0; m < n; m++) { const a = rnd() * TAU, d = rnd() * 16, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, s = 0.8 + rnd() * 0.7, r = rnd() * TAU; if (clearSpot(x, z, 4) && clearSpot(-x, -z, 4)) { tree(x, z, s, r); tree(-x, -z, s, r + Math.PI); } }
   }
-  for (let k = 0; k < 70; k++) { const x = rnd() * SIZE * 0.88 - SIZE * 0.44, z = rnd() * SIZE * 0.88 - SIZE * 0.44; if (clearSpot(x, z, 2)) { const s = 0.7 + rnd() * 1.5; rocks.push({ x, z, s, r: rnd() * TAU }); addObs(x, z, s * 0.95, groundY(x, z) + s * 1.05); } }
-  POINTS.forEach((p, i) => { for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4 + i, d = 13.5 + rnd() * 2, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, s = 1.5 + rnd() * 0.6; rocks.push({ x, z, s, r: rnd() * TAU }); addObs(x, z, s * 0.95, groundY(x, z) + s * 1.05); } });
+  for (let k = 0; k < 35; k++) { const x = rnd() * SIZE * 0.88 - SIZE * 0.44, z = rnd() * SIZE * 0.88 - SIZE * 0.44, s = 0.7 + rnd() * 1.5, r = rnd() * TAU; if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { rock(x, z, s, r); rock(-x, -z, s, r + Math.PI); } }
+  // rocks around the capture points: A's mirror onto C, and B's onto itself
+  const ringRocks = (p, n, a0) => { for (let k = 0; k < n; k++) { const a = a0 + k / 4 * TAU, d = 13.5 + rnd() * 2, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, s = 1.5 + rnd() * 0.6, r = rnd() * TAU; rock(x, z, s, r); rock(-x, -z, s, r + Math.PI); } };
+  ringRocks(POINTS[0], 4, 0.4); ringRocks(POINTS[1], 2, 1.4);
+  // sandbag emplacements: low cover that doesn't block sight. Two arcs at each capture point facing the bases,
+  // plus mirrored pairs in the field, so the map stays fair (ADR 0025)
+  const bags = [], arc = (cx, cz, face) => {
+    for (let k = -2; k <= 2; k++) {
+      const a = face + k * 0.32, x = cx + Math.sin(a) * 4.5 - Math.sin(face) * 4.5, z = cz + Math.cos(a) * 4.5 - Math.cos(face) * 4.5;
+      for (let h = 0; h < 2; h++) bags.push({ x, z, y: h * 0.34, r: a + (h ? 0.25 : 0) });
+      if (k % 2 === 0) addObs(x, z, 0.75, groundY(x, z) + 0.75, null, 'sandbag');
+    }
+  };
+  POINTS.forEach(p => { arc(p.x, p.z - 7, Math.PI); arc(p.x, p.z + 7, 0); });
+  for (const [x, z] of [[40, -70], [-70, -50], [130, -80], [-20, -110]]) if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { arc(x, z, Math.PI); arc(-x, -z, 0); }
+  inst(new THREE.BoxGeometry(0.95, 0.36, 0.5).translate(0, 0.18, 0), flat(0x9c8a62), bags, t => { dummy.position.set(t.x, groundY(t.x, t.z) + t.y, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(1); });
   const placeTree = t => { dummy.position.set(t.x, groundY(t.x, t.z) - 0.1, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(t.s); };
   inst(new THREE.CylinderGeometry(0.22, 0.32, 1.8, 5).translate(0, 0.9, 0), flat(0x5b4330), trees, placeTree);
   inst(new THREE.ConeGeometry(1.9, 4.2, 7).translate(0, 3.5, 0), flat(0x4b5f35), trees, placeTree);

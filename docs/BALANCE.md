@@ -10,6 +10,7 @@ How strong each unit is, what it costs, and how the economy pays for it. Every t
 - **Sustained DPS** = damage × class multiplier × hit chance ÷ average seconds per shot, where the average includes the AI's ~10% fire-interval jitter and the reload spread across the magazine.
 - **Squad DPS** adds up every soldier in the roster. Squad health includes the leader's +15%.
 - **Time-to-kill** = target health ÷ attacker DPS. Everyone is assumed alive, in range and in line of sight the whole time, so real fights take longer.
+- **No cover or suppression** is assumed. Against a soldier in cover, AI hit chance drops 35%. A pinned soldier fires half as often.
 - **No research or levels** are included. Infantry weapons research adds 20% to infantry rows, and tower levels multiply tower rows by 1.4 / 1.9.
 
 ## Damage per second
@@ -90,6 +91,7 @@ xychart-beta
 | 0.2.2, rendered (old soak) | 4 | — | 36:15 to 45:21+ | 0 |
 | 0.3.1, fast mode (baseline) | 12 | 21.4 min | 7:46 to 37:53 | 7 |
 | v0.4 sieges (final) | 36 | 16.6 min | 11:52 to 39:00 | 34 |
+| + working pathfinding, suppression, cover, symmetric map | 36 | 14.3 min | 10:09 to 21:45 | 36 |
 
 **What the baseline showed:**
 - Fast mode ([ADR 0023](adr/0023-fast-soak-runs.md)) made it possible to run dozens of matches. The 0.3.1 AI wasn't uniformly slow; it was erratic. Most matches ended around 20 minutes, but some were rushes and some dragged on for 35+.
@@ -105,6 +107,19 @@ xychart-beta
 - Weapons, towers and the economy weren't changed.
 
 The two remaining outliers (32:28 and 39:00) were an evenly matched game and a base with five upgraded towers. Neither was a deadlock.
+
+### Re-measured after the navigation rebuild
+
+**A caveat on everything above:** A* pathfinding had never worked since v0.2. The priority queue took its arguments in the wrong order, so every search failed and units walked straight at their goal ([ADR 0024](adr/0024-navigation-rebuild.md)). The siege pacing figures above were measured with that bug.
+
+Fixing it changed the game more than any tuning had:
+- **Tanks now reach their targets.** Early two-tank sieges started ending matches in 7–10 minutes. The first wave now waits until 5:00, the cannon tower comes earlier in the AI build order, and dominance launches wait until 10:00.
+- **Suppression and cover** made towers stronger against infantry-only waves. An AI that never saved for a tank could fail for over an hour (one match ran 128 minutes). While it wants a tank, its barracks now keeps only 2 squads topped up.
+- **A hidden economy stall:** a harvester could reach a spot a few metres short of its dock, fail the unload check, and loop forever. The planner now ends a path with a final approach to targets that are open but too tight.
+- **The map was not mirrored**, despite the docs. Red's base sat 10 m higher. With working paths, red won 68% of matches. The map is now point-symmetric ([ADR 0026](adr/0026-fair-map.md)).
+- **A 10% fire-rate handicap on red** is meant to go easier on a human. On a fair map it made blue win 71% of AI-vs-AI matches, so it now applies only when a human is playing.
+
+Final result: 36 of 36 matches in 10–25 minutes (median 14.3, 10:09 to 21:45), blue 17 and red 19.
 
 **Note:** a human player attacks far more decisively than the scripted AI, so player-vs-AI matches are probably shorter. That's unmeasured; the [release checklist](TESTING.md#manual-checklist-before-a-release) asks for the time of a real match.
 
@@ -158,3 +173,11 @@ Credits per minute for one harvester as a function of how far the field is from 
 | 2026-12-04 | Attack orders replan 3 s after a failed path | Tanks froze with orders they couldn't path to | 12 matches: 7 on target, max 74:10. Reinforcements were walking into the defence one squad at a time |
 | 2026-12-04 | Reinforcements join only while gathering; waves pull back below 35% power; progress = target damaged or wave closer | The trickle above | 12 matches: 9 on target, median 17.0, one 107:55 (40 small tankless waves from a dominant side) |
 | 2026-12-04 | Vehicle repair at the factory; vehicles rejoin at 75%; gather time scales with distance; dominant launches wait for 60% of the army | Damaged tanks never came back; assaults started before the wave arrived | 36 matches: 34 on target, median 16.6, 11:52 to 39:00; blue won 17, red 19 |
+| 2026-12-04 | A* fixed and navigation rebuilt (clearance grid, size classes) | Units got stuck: no path search had ever succeeded | 36 matches: 28 on target, 6 under 10 min (tank rushes now arrive) |
+| 2026-12-04 | First wave 3:20 → 5:00; cannon tower right after the factory upgrade; dominance launches from 7:00 | Early two-tank sieges | 36 matches: 35 on target, median 16.6 |
+| 2026-12-04 | Suppression and cover | v0.4 roadmap | 36 matches: 30 on target, one at 128 min (tankless infantry waves pinned by towers) |
+| 2026-12-04 | The barracks keeps 2 squads (not 3) while saving for a tank; dominance launches from 10:00 | The 128-minute match | 36 matches: 31 on target (moving dominance from 7:00 to 10:00 traded early finishes for late ones) |
+| 2026-12-04 | Final approach to tight targets; unload timeout | A harvester could loop a few metres short of its dock | 36 matches: 36 on target, but blue won only 11, and 19 of 60 overall |
+| 2026-12-04 | Point-symmetric terrain and scenery | Red's base sat 10 m higher | 48 matches: 45 on target, but blue now won 34 (red's fire-rate handicap) |
+| 2026-12-04 | Red's 10% fire handicap applies only against a human | AI-vs-AI comparisons should be between equals | 48 matches: 44 on target, blue 25 |
+| 2026-12-04 | Stuck units pause and replan instead of dropping their order | Rare give-ups in the navigation benchmark | 36 matches: 36 on target, median 14.3, blue 17 |

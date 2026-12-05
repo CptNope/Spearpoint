@@ -19,6 +19,8 @@ export function status(s) {
   const u = s.units.find(x => x.alive);
   if (G.P && G.P.sq === s) return s.type === 'veh' ? 'You are driving' : s.follow ? 'Following you' : 'Holding your mark';
   if (u && u.type === 'harvester') return { toField: 'Heading to ore', mine: 'Mining', toRef: 'Returning ' + Math.round(u.carry), unload: 'Unloading' }[u.hs] || 'Idle';
+  const alive = s.units.filter(x => x.alive);
+  if (alive.length && alive.filter(pinned).length * 2 >= alive.length) return 'Pinned down';
   const o = s.order;
   if (o && o.type === 'move') return 'Moving';
   if (o && o.type === 'amove') return 'Attack-moving';
@@ -107,7 +109,7 @@ function cardHTML() {
   if (sel.length > 1) return `<div class="ch"><h3>${sel.length} groups selected</h3></div><p class="tip">${sel.map(s => esc(s.call)).join(' · ')}</p><p class="tip">Right-click to move, Ctrl+right-click to attack-move.</p>`;
   return `<div class="ch"><h3>Command</h3></div><p class="tip">Select units with a click or a drag. Click a structure to train units, research or upgrade. Build from the menu on the right.</p>`;
 }
-import { meets as reqMet, reqText } from './sim.js';
+import { meets as reqMet, reqText, pinned } from './sim.js';
 import { upgradeCost as upCost } from './entities.js';
 function upText(b) {
   const B = b.B, i = b.lvl;
@@ -122,6 +124,7 @@ function qName(q) { return q.kind === 'squad' ? SQUADS[q.key].name : q.kind === 
 /* ---------- fast HUD ---------- */
 export function hudFast() {
   const pl = G.players[0];
+  $('#supfx').style.opacity = G.P && G.P.kind === 'inf' && G.mode !== 'cmd' ? Math.min(1, (G.P.sup || 0) * 1.1) : 0;
   $('#cr').textContent = fmt(pl.credits);
   const P = G.P;
   if (P && G.mode !== 'cmd') {
@@ -142,6 +145,12 @@ const ov = $('#ov'), oc = ov.getContext('2d'), TP = new THREE.Vector3();
 export function resizeOverlay() { const r = Math.min(devicePixelRatio, 2); ov.width = innerWidth * r; ov.height = innerHeight * r; oc.setTransform(r, 0, 0, r, 0, 0); }
 export function project(x, y, z) { TP.set(x, y, z).project(camera); if (TP.z > 1) return null; return [(TP.x + 1) / 2 * innerWidth, (1 - TP.y) / 2 * innerHeight]; }
 function bar(x, y, w, frac, col) { oc.fillStyle = 'rgba(0,0,0,.55)'; oc.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); oc.fillStyle = col; oc.fillRect(x - w / 2, y, w * clamp(frac, 0, 1), 3); }
+// pinned: two amber chevrons pointing down, beside the health bar
+function pinIcon(x, y) {
+  oc.strokeStyle = '#ffcf5a'; oc.lineWidth = 2; oc.beginPath();
+  for (const k of [0, 4]) { oc.moveTo(x - 3.5, y - 5 + k); oc.lineTo(x, y - 2 + k); oc.lineTo(x + 3.5, y - 5 + k); }
+  oc.stroke();
+}
 export function drawOverlay() {
   oc.clearRect(0, 0, innerWidth, innerHeight); if (!G.started) return;
   oc.font = '600 12px "Chakra Petch",sans-serif'; oc.textAlign = 'center';
@@ -169,11 +178,13 @@ export function drawOverlay() {
   for (const u of G.units) {
     if (!u.alive || !u.m.g.visible || u === G.P) continue;
     const near = G.P ? Math.hypot(u.p.x - G.P.p.x, u.p.z - G.P.p.z) : 0;
-    const show = cmd ? (u.sq.sel || u.hp < u.maxhp || (u === u.sq.leader && u.team === 0)) : (near < 80 && (u.team === 0 || u.hp < u.maxhp));
+    const pin = pinned(u);
+    const show = cmd ? (u.sq.sel || u.hp < u.maxhp || pin || (u === u.sq.leader && u.team === 0)) : (near < 80 && (u.team === 0 || u.hp < u.maxhp || pin));
     if (!show) continue;
     const top = u.kind === 'veh' ? 4 : 2.4, s = project(u.p.x, u.p.y + top, u.p.z); if (!s) continue;
-    if (!cmd && u.team === 0) { oc.fillStyle = G.P && u.sq === G.P.sq ? '#ffcf5a' : TEAM[0].css; oc.beginPath(); oc.moveTo(s[0], s[1] - 2); oc.lineTo(s[0] - 5, s[1] - 9); oc.lineTo(s[0] + 5, s[1] - 9); oc.fill(); if (u.hp >= u.maxhp) continue; }
+    if (!cmd && u.team === 0) { oc.fillStyle = G.P && u.sq === G.P.sq ? '#ffcf5a' : TEAM[0].css; oc.beginPath(); oc.moveTo(s[0], s[1] - 2); oc.lineTo(s[0] - 5, s[1] - 9); oc.lineTo(s[0] + 5, s[1] - 9); oc.fill(); if (u.hp >= u.maxhp && !pin) continue; }
     bar(s[0], s[1], u.kind === 'veh' ? 34 : 22, u.hp / u.maxhp, u.team ? TEAM[1].css : u.sq.sel ? '#8dffb0' : TEAM[0].css);
+    if (pin) pinIcon(s[0] + 16, s[1] + 1);
     if (u.type === 'harvester' && u.team === 0 && cmd) bar(s[0], s[1] + 5, 34, u.carry / ECON.harvesterLoad, '#f2c14e');
     if (cmd && u.team === 0 && u === u.sq.leader && u.sq.type !== 'veh') { oc.fillStyle = '#fff'; oc.shadowColor = '#000'; oc.shadowBlur = 3; oc.fillText(u.sq.call, s[0], s[1] - 5); oc.shadowBlur = 0; }
   }

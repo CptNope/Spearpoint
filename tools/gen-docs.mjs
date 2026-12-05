@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, upgradeCostFor } from '../src/config.js';
+import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, upgradeCostFor } from '../src/config.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const n = v => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -99,9 +99,17 @@ B.infantry = table(['Soldier', 'Health', 'Speed (m/s)', 'Weapon'], Object.values
 B.vehicles = table(['Vehicle', 'Cost', 'Time', 'Health', 'Speed (m/s)', 'Turn (rad/s)', 'Weapon', 'Pop', 'Requires'],
   Object.values(VEHICLES).map(v => [v.name, n(v.cost), s(v.time), n(v.hp), n(v.speed), n(v.turn), v.weapon || '—', n(v.pop), reqTxt(v.req)]),
   ['---', 'r', 'r', 'r', 'r', 'r', '---', 'r', '---']);
-B.weapons = table(['Weapon', 'Used by', 'Trigger', 'Range', 'Damage', 'Interval', 'Accuracy', 'Mag / reload', 'vs inf', 'vs veh', 'vs bld', 'Projectile'],
-  Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), w.semi ? 'semi' : 'automatic', `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan']),
-  ['---', '---', '---', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', '---']);
+B.weapons = table(['Weapon', 'Used by', 'Trigger', 'Range', 'Damage', 'Interval', 'Accuracy', 'Mag / reload', 'vs inf', 'vs veh', 'vs bld', 'Projectile', 'Suppression'],
+  Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), w.semi ? 'semi' : 'automatic', `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan', w.proj ? `${Math.round(w.sup * 100)}% per blast` : `${Math.round(w.sup * 100)}% per round`]),
+  ['---', '---', '---', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', '---', 'r']);
+B.combat = table(['Rule', 'Value'], [
+  ['Suppression reach', `${n(COMBAT.supRadius)} m around where a round lands; blasts reach twice their splash radius`],
+  ['Fades', `from ${s(COMBAT.supDelay)} after the last round, ${Math.round(COMBAT.supDecay * 100)}% per second`],
+  ['Pinned at', `${Math.round(COMBAT.pinnedAt * 100)}% (AI-controlled infantry only)`],
+  ['Pinned effects', `${COMBAT.pinnedFire}× time between shots, ${Math.round(COMBAT.pinnedSpeed * 100)}% speed, looks for cover within ${n(COMBAT.coverSeek)} m`],
+  ['Cover', `a rock or sandbag within ${n(COMBAT.coverDist)} m, on the shooter's side`],
+  ['Cover effect', `${Math.round(COMBAT.coverReduce * 100)}% lower hit chance for AI shots`],
+]);
 B.dps = table(['Attacker', 'Cost', 'DPS vs infantry', 'DPS vs vehicles', 'DPS vs buildings', 'Vehicle DPS per 1,000 credits'],
   attackers.map(([name, cost, f]) => [name, n(cost), n(f('inf').toFixed(1)), n(f('veh').toFixed(1)), n(f('bld').toFixed(1)), n((f('veh') / cost * 1000).toFixed(1))]),
   ['---', 'r', 'r', 'r', 'r', 'r']);
@@ -113,14 +121,15 @@ B.harvest = table(['One-way distance to the field', 'Credits per minute per harv
   ['---', 'r', 'r']);
 B.ai = table(['Setting', 'Value'], [
   ['Thinks every', s(AI.thinkEvery)],
+  ['Handicap against a human', `waits ${Math.round((AI.fireHandicap - 1) * 100)}% longer between shots (not in AI-vs-AI matches)`],
   ['Build order', AI.buildOrder.map(x => (x.startsWith('up:') ? `upgrade ${BUILDINGS[x.slice(3)].name.toLowerCase()}` : x.startsWith('res:') ? `research ${RESEARCH[x.slice(4)].name.toLowerCase()}` : BUILDINGS[x].name.toLowerCase())).join(' → ')],
   ['Harvesters per refinery', n(AI.harvestersPerRefinery)],
   ['First wave no earlier than', `${Math.floor(AI.firstWaveAt / 60)}:${String(AI.firstWaveAt % 60).padStart(2, '0')}`],
   ['Wave size', `${AI.waveBase} groups, +${AI.waveGrowth} per wave, max ${AI.waveMax}`],
   ['Infantry squad cap', `${AI.maxInfantrySquads} + 1 per wave sent (up to +${AI.infantryCapGrowth})`],
-  ['Tank priority', `once tanks unlock, the barracks waits while tanks < ${AI.tanksPerInfantry} × infantry squads (it always keeps 3 squads)`],
+  ['Tank priority', `once tanks unlock, the barracks waits while tanks < ${AI.tanksPerInfantry} × infantry squads (it always keeps 3 squads, or 2 while saving for a tank)`],
   ['Defends against units within', `${AI.defendRadius} m of a structure`],
-  ['Between sieges', `${s(AI.waveInterval)} after a siege ends; sooner when dominant (army power ${AI.dominance}× the enemy's and 60% of its army home)`],
+  ['Between sieges', `${s(AI.waveInterval)} after a siege ends; sooner when dominant (after ${Math.floor(AI.dominanceAfter / 60)}:${String(AI.dominanceAfter % 60).padStart(2, '0')}, with army power ${AI.dominance}× the enemy's and 60% of its army home)`],
   ['Rally point', `${n(AI.rallyClear)} m outside every enemy tower's range (the AI doesn't scout), on the line back from the objective`],
   ['Gathering', `the assault starts when 75% of the wave is at the rally, or after ${s(AI.gatherTime)} + travel time`],
   ['Tanks lead', `when the wave has vehicles, rifle squads wait ${s(AI.infantryLead)} after the tanks and AT teams move off`],

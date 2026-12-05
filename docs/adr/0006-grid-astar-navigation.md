@@ -1,6 +1,6 @@
 # ADR 0006: A* on a 4 m grid with string pulling
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by ADR 0024 (2 m clearance grid, size classes; the original heap never worked)
 - **Date:** 2026-12-03
 - **Area:** Simulation
 

@@ -50,7 +50,7 @@ flowchart LR
     E --> W{Victory}
 ```
 
-The design target is a **10–25 minute** match. Since the v0.4 siege AI, 34 of 36 AI-vs-AI matches end in that window, with a median of 16.6 minutes ([BALANCE.md](BALANCE.md#resolved-in-v04-ai-vs-ai-matches-ran-long)). Player-vs-AI length hasn't been measured yet. The phases below are the intended shape.
+The design target is a **10–25 minute** match. With the v0.4 siege AI, working pathfinding, suppression and the symmetric map, 36 of 36 AI-vs-AI matches end in that window, with a median of 14.3 minutes ([BALANCE.md](BALANCE.md#re-measured-after-the-navigation-rebuild)). Player-vs-AI length hasn't been measured yet. The phases below are the intended shape.
 
 | Phase | Time | Player goals |
 |---|---|---|
@@ -68,7 +68,7 @@ A side is **defeated when it has no headquarters, barracks or vehicle factory le
 
 ![Overview of the map from above](img/map.jpg)
 
-One 440 m map, mirrored through the centre so both sides get the same terrain. Blue starts at the bottom (south) and red at the top.
+One 440 m map, point-symmetric through the centre: terrain, trees, rocks and sandbags at (x, z) are matched at (−x, −z), so neither side has better ground ([ADR 0026](adr/0026-fair-map.md)). Blue starts at the bottom (south) and red at the top.
 
 | Feature | Blue side | Centre | Red side |
 |---|---|---|---|
@@ -78,7 +78,7 @@ One 440 m map, mirrored through the centre so both sides get the same terrain. B
 | Flank ore field (exposed) | (160, −70) | — | (−160, 70) |
 | Capture points | A (−112, −12) | B (0, 0) | C (112, 12) |
 
-The terrain is a seeded procedural heightfield, so it's the same every match. Rock clusters ring each capture point, and tree clusters break up lines of sight in the mid-field.
+The terrain is a seeded procedural heightfield, so it's the same every match. Rock clusters ring each capture point, and tree clusters break up lines of sight in the mid-field. Each capture point has two sandbag arcs, one facing each base, and three more pairs of arcs sit in the field.
 
 ## Economy
 
@@ -205,9 +205,10 @@ A structure can be placed when all of these hold. The ghost turns red and the co
 
 1. At least 12 m inside the playable area (the map's outer 24 m is raised border).
 2. Within the build radius of a **finished** friendly structure. Refineries can instead go beside any ore field.
-3. Not overlapping another structure (2.5 m gap), an ore field, a capture point or any unit.
-4. The ground varies by less than 3.2 m across the footprint.
-5. You can afford it. Credits are charged at placement, and construction then takes the listed build time.
+3. At least 6 m from any other structure, so a tank fits between them. Not on trees, rocks or sandbags, an ore field, a capture point or any unit.
+4. It doesn't cut off any of your building exits, refinery docks or the ore fields near your refineries from your HQ for your widest vehicle ("Would block a route your vehicles need").
+5. The ground varies by less than 3.2 m across the footprint.
+6. You can afford it. Credits are charged at placement, and construction then takes the listed build time.
 
 ## Units
 
@@ -252,17 +253,40 @@ Vehicles are squads of one ([ADR 0004](adr/0004-squads-as-universal-control-grou
 Damage is multiplied by the target class (infantry, vehicle or building). AI hit chance is accuracy × (1 − 0.45 × distance/range), × 0.7 while moving, × 1.25 against vehicles and × 1.8 against buildings, capped at 95% ([ADR 0016](adr/0016-asymmetric-combat.md)).
 
 <!-- gen:weapons -->
-| Weapon | Used by | Trigger | Range | Damage | Interval | Accuracy | Mag / reload | vs inf | vs veh | vs bld | Projectile |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| rifle | Rifleman | automatic | 44 m | 14 | 0.32 s | 50% | 30 / 1.9 s | 1 | 0.12 | 0.08 | hitscan |
-| gunner | Gunner | automatic | 40 m | 8 | 0.1 s | 30% | 90 / 3.4 s | 1 | 0.15 | 0.1 | hitscan |
-| marksman | Marksman | semi | 72 m | 48 | 1.35 s | 72% | 8 / 2.6 s | 1 | 0.08 | 0.05 | hitscan |
-| rocket | AT soldier | semi | 52 m | 110 | 5 s | 62% | 1 / — | 0.45 | 1.6 | 0.6 | rocket, 42 m/s, 2.5 m splash |
-| mg | Scout car | automatic | 44 m | 14 | 0.11 s | 42% | 120 / 3 s | 0.7 | 0.45 | 0.15 | hitscan |
-| cannon | Battle tank | semi | 58 m | 230 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash |
-| towerMg | Gun tower | automatic | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan |
-| towerGun | Cannon tower | automatic | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 1.1 | 0.9 | shell, 90 m/s, 3 m splash |
+| Weapon | Used by | Trigger | Range | Damage | Interval | Accuracy | Mag / reload | vs inf | vs veh | vs bld | Projectile | Suppression |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
+| rifle | Rifleman | automatic | 44 m | 14 | 0.32 s | 50% | 30 / 1.9 s | 1 | 0.12 | 0.08 | hitscan | 5% per round |
+| gunner | Gunner | automatic | 40 m | 8 | 0.1 s | 30% | 90 / 3.4 s | 1 | 0.15 | 0.1 | hitscan | 8% per round |
+| marksman | Marksman | semi | 72 m | 48 | 1.35 s | 72% | 8 / 2.6 s | 1 | 0.08 | 0.05 | hitscan | 10% per round |
+| rocket | AT soldier | semi | 52 m | 110 | 5 s | 62% | 1 / — | 0.45 | 1.6 | 0.6 | rocket, 42 m/s, 2.5 m splash | 35% per blast |
+| mg | Scout car | automatic | 44 m | 14 | 0.11 s | 42% | 120 / 3 s | 0.7 | 0.45 | 0.15 | hitscan | 7% per round |
+| cannon | Battle tank | semi | 58 m | 230 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash | 40% per blast |
+| towerMg | Gun tower | automatic | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan | 6% per round |
+| towerGun | Cannon tower | automatic | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 1.1 | 0.9 | shell, 90 m/s, 3 m splash | 35% per blast |
 <!-- /gen:weapons -->
+
+### Suppression and cover
+
+![A blue rifle squad behind the sandbags at point B, trading fire with a red gun tower and two squads; pinned soldiers show amber chevrons](img/cover.jpg)
+
+Every round that lands near enemy infantry, hit or miss, adds **suppression**: machine guns, cannons and rockets most of all (the Suppression column above). It fades from 1.2 s after the fire stops.
+
+- **Pinned** (50% suppression): an AI-controlled soldier fires at half rate, moves at 60% speed and heads for the nearest rock or sandbag on the far side from the shooter. It shows amber chevrons beside its health bar, and its squad reads "Pinned down" once half the squad is pinned.
+- **Your soldier** is never slowed. The screen edges close in instead, so you know you're under fire.
+- **Cover:** a soldier within 2 m of a rock or sandbag that lies between them and the shooter is 35% harder to hit. Trees and buildings don't count. Sandbags are low: they block movement but not sight.
+
+So a machine gun or tower pins a squad in the open, and a flank or a cannon is how you dig one out of cover ([ADR 0025](adr/0025-suppression-and-cover.md)).
+
+<!-- gen:combat -->
+| Rule | Value |
+|---|---|
+| Suppression reach | 2.5 m around where a round lands; blasts reach twice their splash radius |
+| Fades | from 1.2 s after the last round, 35% per second |
+| Pinned at | 50% (AI-controlled infantry only) |
+| Pinned effects | 2× time between shots, 60% speed, looks for cover within 7 m |
+| Cover | a rock or sandbag within 2 m, on the shooter's side |
+| Cover effect | 35% lower hit chance for AI shots |
+<!-- /gen:combat -->
 
 **Counters at a glance:** rifles shred infantry but barely scratch armour; rockets and cannons are what kill vehicles and structures; towers make a base expensive to attack without tanks. The numbers behind this are in [BALANCE.md](BALANCE.md).
 
@@ -315,14 +339,15 @@ stateDiagram-v2
 | Setting | Value |
 |---|---|
 | Thinks every | 2 s |
-| Build order | vehicle factory → gun tower → upgrade vehicle factory → refinery → armory → research infantry weapons → upgrade barracks → cannon tower → research vehicle plating → gun tower → upgrade refinery → research ore processing → barracks → cannon tower → research body armour → upgrade headquarters → gun tower → upgrade gun tower → upgrade cannon tower |
+| Handicap against a human | waits 10% longer between shots (not in AI-vs-AI matches) |
+| Build order | vehicle factory → gun tower → upgrade vehicle factory → cannon tower → refinery → armory → research infantry weapons → upgrade barracks → research vehicle plating → gun tower → upgrade refinery → research ore processing → barracks → cannon tower → research body armour → upgrade headquarters → gun tower → upgrade gun tower → upgrade cannon tower |
 | Harvesters per refinery | 2 |
-| First wave no earlier than | 3:20 |
+| First wave no earlier than | 5:00 |
 | Wave size | 3 groups, +1 per wave, max 8 |
 | Infantry squad cap | 7 + 1 per wave sent (up to +3) |
-| Tank priority | once tanks unlock, the barracks waits while tanks < 0.5 × infantry squads (it always keeps 3 squads) |
+| Tank priority | once tanks unlock, the barracks waits while tanks < 0.5 × infantry squads (it always keeps 3 squads, or 2 while saving for a tank) |
 | Defends against units within | 55 m of a structure |
-| Between sieges | 90 s after a siege ends; sooner when dominant (army power 1.6× the enemy's and 60% of its army home) |
+| Between sieges | 90 s after a siege ends; sooner when dominant (after 10:00, with army power 1.6× the enemy's and 60% of its army home) |
 | Rally point | 12 m outside every enemy tower's range (the AI doesn't scout), on the line back from the objective |
 | Gathering | the assault starts when 75% of the wave is at the rally, or after 45 s + travel time |
 | Tanks lead | when the wave has vehicles, rifle squads wait 5 s after the tanks and AT teams move off |

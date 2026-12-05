@@ -90,7 +90,7 @@ export const BUILDINGS = {
 };
 export const BUILD_MENU = ['refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower'];
 // upgrade cost/time as a fraction of the building's cost (HQ uses a flat price)
-export const UPGRADE = { costFrac: [0.5, 1.0], timeFrac: [0.8, 1.1], hqCost: [1200, 2000], hqTime: [25, 35], maxLvl: 3 };
+export const UPGRADE = { costFrac: [0.5, 1.0], timeFrac: [0.8, 1.1], hqCost: [1200, 2000], hqTime: [25, 35], maxLvl: 3, repair: 0.25 };   // repair: share of health restored by an upgrade
 // cost and time to go from `lvl` to lvl + 1 (null at max level). Shared by the game and tools/gen-docs.mjs.
 export function upgradeCostFor(type, lvl) {
   if (lvl >= UPGRADE.maxLvl) return null;
@@ -100,11 +100,12 @@ export function upgradeCostFor(type, lvl) {
   return { cost: Math.round(B.cost * UPGRADE.costFrac[i] / 50) * 50, time: Math.round(B.time * UPGRADE.timeFrac[i] + 6) };
 }
 
+// mult: the multiplier the research applies (descriptions are worked out from it in effects.js)
 export const RESEARCH = {
-  infWeapons: { name: 'Infantry weapons', desc: '+20% infantry damage', cost: 700, time: 30 },
-  infArmor:   { name: 'Body armour',      desc: '+20% infantry health', cost: 700, time: 30 },
-  vehArmor:   { name: 'Vehicle plating',  desc: '+25% vehicle health',  cost: 900, time: 35 },
-  oreProc:    { name: 'Ore processing',   desc: '+25% harvest value',   cost: 900, time: 35 },
+  infWeapons: { name: 'Infantry weapons', mult: 1.2,  cost: 700, time: 30 },   // infantry damage
+  infArmor:   { name: 'Body armour',      mult: 1.2,  cost: 700, time: 30 },   // infantry health
+  vehArmor:   { name: 'Vehicle plating',  mult: 1.25, cost: 900, time: 35 },   // vehicle health
+  oreProc:    { name: 'Ore processing',   mult: 1.25, cost: 900, time: 35 },   // credits per load
 };
 
 export const AI = {

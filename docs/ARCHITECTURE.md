@@ -15,6 +15,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/models.js` | Merged vertex-coloured models for soldiers (and their first-person rigs), vehicles; buildings and placement ghosts ([ADR 0020](adr/0020-merged-vertex-colour-models.md)) |
 | `src/entities.js` | Spawning, damage, death, building placement rules, levels |
 | `src/sim.js` | The simulation tick: movement, harvesting, combat, projectiles, construction, production, capture, spotting |
+| `src/effects.js` | Exact upgrade and research effects worked out from config, for the command card and the docs ([ADR 0027](adr/0027-effects-from-config.md)) |
 | `src/ai.js` | Enemy commander: economy, build order, production, defence, raids and sieges (also drives blue with `?auto=1`) |
 | `src/player.js` | Possession, direct control of soldiers and vehicles, first-person viewmodel and aiming down sights, recoil, aim assist, the camera rig |
 | `src/input.js` | Device-neutral actions (`clickAt`, `commandAt`, `boxSelect`, placement), keyboard and mouse, HUD buttons, device switching ([ADR 0019](adr/0019-input-abstraction.md)) |
@@ -210,6 +211,7 @@ The last device used sets a class on `<body>` that switches HUD hints, the touch
 | Add a structure | `BUILDINGS` + `BUILD_MENU` in config, a branch in `makeBuilding` | Behaviour goes in `buildingTick` (`sim.js`); the AI uses it once it's in `AI.buildOrder` |
 | Add research | `RESEARCH` in config, its effect where the stat is read (for example `dmgMult` in `entities.js`) | The HUD lists it automatically |
 | Change the AI build order | `AI.buildOrder` (`'up:x'` means upgrade) | Soak test |
+| Change what an upgrade or research does | The numbers in `BUILDINGS` / `RESEARCH` (config); the button text and the docs follow on their own. A new kind of effect needs a case in `src/effects.js` | `python3 tests/orders_test.py` and `node tools/gen-docs.mjs` |
 | Change how the AI attacks | Siege numbers in `AI` (config); objective, rally and target choice in `military()` (`ai.js`) | `python3 tests/ai_vs_ai.py --runs 12` and compare the spread ([ADR 0022](adr/0022-ai-siege.md)) |
 | Add a HUD panel | Markup in `index.html`, styles in `css/style.css`, render in `hudSlow()` or `hudFast()` | Use `pointerdown` delegation for buttons ([ADR 0012](adr/0012-dom-hud.md)); controller cursor and touch then work automatically |
 | Add a command | An action in `input.js` | Bind it for keys (`input.js`), the controller (`gamepad.js`) and touch (`touch.js`), and list it in CONTROLS.md |

@@ -1,6 +1,6 @@
 // Keyboard, mouse, selection, orders, building placement and HUD button wiring.
 import { renderer, camera, scene, clamp, fwd, rgt, V } from './engine.js';
-import { G, mineSquads, selectedSquads } from './state.js';
+import { G, mineSquads, selectedSquads, listOrder, groupSquads } from './state.js';
 import { BUILDINGS, ECON } from './config.js';
 import { rayGround, raySph, groundY, oreAt, EDGE } from './world.js';
 import { canPlace, placeBuilding, destroyBuilding } from './entities.js';
@@ -46,7 +46,13 @@ export function clearSel() { G.squads.forEach(s => (s.sel = false)); G.selB = nu
 export function selectSquad(sq, add) { if (!add) clearSel(); G.selB = null; sq.sel = add ? !sq.sel : true; }
 export function selectBuilding(b) { clearSel(); G.selB = b; }
 export function centerOn(list) { const L = list.map(s => s.leader).filter(Boolean); if (!L.length) return; G.cmd.x = L.reduce((a, u) => a + u.p.x, 0) / L.length; G.cmd.z = L.reduce((a, u) => a + u.p.z, 0) / L.length; }
-function orderAt(x, z, target, amove) {
+// give a squad an order: replace what it's doing, or (queue) append it after the orders it already has
+function give(s, o, queue) {
+  if (queue && (s.order && !s.order.auto || s.queue.length)) s.queue.push(o);
+  else { s.order = o; s.queue = []; }
+  s.hold = null; s.post = null;
+}
+function orderAt(x, z, target, amove, queue = false) {
   const sel = selectedSquads(); if (!sel.length) return false;
   const ore = oreAt(x, z, 2);
   const harv = sel.filter(s => s.units[0].type === 'harvester'), rest = sel.filter(s => s.units[0].type !== 'harvester');
@@ -56,15 +62,31 @@ function orderAt(x, z, target, amove) {
     else s.order = { type: 'move', x, z };
   }
   if (target && target.team === 1) {
-    for (const s of rest) { s.order = { type: 'attack', tgt: target }; s.hold = null; }
+    for (const s of rest) give(s, { type: 'attack', tgt: target }, queue);
     const p = target.isBuilding ? target : target.p; doPing(p.x, p.z, 0xff5a3c);
     if (rest.length) toast((rest.length > 1 ? rest.length + ' groups' : rest[0].call) + ' attacking ' + (target.isBuilding ? 'enemy ' + target.B.name.toLowerCase() : target.sq.call));
     return true;
   }
   const [rx, rz] = rgt(G.cmd.yaw), n = rest.length;
-  rest.forEach((s, i) => { const o = (i - (n - 1) / 2) * 11; s.order = { type: amove ? 'amove' : 'move', x: clamp(x + rx * o, -EDGE, EDGE), z: clamp(z + rz * o, -EDGE, EDGE) }; s.hold = null; });
+  rest.forEach((s, i) => { const o = (i - (n - 1) / 2) * 11; give(s, { type: amove ? 'amove' : 'move', x: clamp(x + rx * o, -EDGE, EDGE), z: clamp(z + rz * o, -EDGE, EDGE) }, queue); });
   doPing(x, z, amove ? 0xff9a5c : ore && harv.length ? 0xf2c14e : 0x8dffb0);
   return true;
+}
+
+export function setStance(st) {
+  const sel = selectedSquads().filter(s => s.stance); if (!sel.length) return;
+  for (const s of sel) { s.stance = st; if (s.order && s.order.auto) s.order = null; s.post = s.leader ? { x: s.leader.p.x, z: s.leader.p.z } : null; }
+  toast((sel.length > 1 ? sel.length + ' groups' : sel[0].call) + ': ' + { aggressive: 'aggressive', defensive: 'defensive', hold: 'hold fire' }[st]);
+}
+
+/* ---------- control groups ---------- */
+// number N: control group N if you've made one, otherwise the Nth squad in the army list
+export function numbered(n) { const g = groupSquads(n); if (g.length) return g; const s = listOrder()[n - 1]; return s ? [s] : []; }
+// Ctrl or Alt + N: the selected squads become group N (Chrome keeps Ctrl + number for tabs outside full screen)
+export function assignGroup(n) {
+  const sel = selectedSquads();
+  if (!sel.length) { delete G.groups[n]; toast('Group ' + n + ' cleared'); return; }
+  G.groups[n] = sel.map(s => s.id); toast('Group ' + n + ': ' + sel.map(s => s.call).join(', '), 'good');
 }
 
 /* ---------- building placement ---------- */
@@ -108,7 +130,7 @@ export function bindInput(callbacks) {
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('blur', () => { for (const k in K) K[k] = false; G.firing = G.aiming = false; });
   addEventListener('keydown', e => {
-    const k = e.key.toLowerCase();
+    const k = e.key.toLowerCase(), num = /^Digit[1-9]$/.test(e.code) ? +e.code[5] : 0;   // by key position, so it works on any layout
     if (G.started) setDevice('kbm');
     if (['tab', ' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     K[k] = true; K.ctrl = e.ctrlKey || e.metaKey;
@@ -118,10 +140,15 @@ export function bindInput(callbacks) {
     if (G.paused) return;
     if (G.mode === 'cmd') {
       if (k === 'escape') { if (G.placing) cancelPlacing(); else clearSel(); }
-      else if (k >= '1' && k <= '9') { const s = mineSquads(0)[+k - 1]; if (s) { selectSquad(s, e.shiftKey); const now = performance.now(); if (numTap.k === k && now - numTap.t < 400) centerOn([s]); numTap = { k, t: now }; } }
+      else if (num && (e.ctrlKey || e.metaKey || e.altKey)) { e.preventDefault(); assignGroup(num); }
+      else if (num) {
+        const list = numbered(num); if (!list.length) return;
+        if (!e.shiftKey) clearSel(); G.selB = null; list.forEach(s => (s.sel = true));
+        const now = performance.now(); if (numTap.k === num && now - numTap.t < 400) centerOn(list); numTap = { k: num, t: now };
+      }
       else if (k === 'f' || k === 'tab') { const s = selectedSquads()[0] || mineSquads(0).find(q => q.type !== 'veh') || mineSquads(0)[0]; if (s && s.leader) possess(s.leader); }
       else if (k === ' ') centerOn(selectedSquads().length ? selectedSquads() : mineSquads(0));
-      else if (k === 'h') selectedSquads().forEach(s => { s.order = null; s.units.forEach(clearGoal); });
+      else if (k === 'h') selectedSquads().forEach(s => { s.order = null; s.queue = []; s.post = null; s.units.forEach(clearGoal); });
       else if (k === 'home') { const hq = G.buildings.find(b => b.alive && b.team === 0 && b.type === 'hq'); if (hq) { G.cmd.x = hq.x; G.cmd.z = hq.z; } }
     } else {
       if (k === 'tab' || k === 'escape') { if (k === 'tab') toCommand(); }
@@ -129,7 +156,7 @@ export function bindInput(callbacks) {
       else if (k === 'r' && G.P && G.P.alive) startReload(G.P);
       else if (k === 'g') toggleFollow(); else if (k === 't') sendSquad();
       else if (k === 'q') cycleUnit(-1); else if (k === 'e') cycleUnit(1);
-      else if (k >= '1' && k <= '9') { const s = mineSquads(0)[+k - 1]; if (s && s.leader) possess(s.leader); }
+      else if (num) { const s = numbered(num)[0]; if (s && s.leader) possess(s.leader); }
     }
   });
   addEventListener('keyup', e => { K[e.key.toLowerCase()] = false; if (e.key === 'Shift') K.shift = false; K.ctrl = e.ctrlKey || e.metaKey; });
@@ -178,6 +205,7 @@ export function bindInput(callbacks) {
   $('#card').addEventListener('pointerdown', e => {
     const b = e.target.closest('button'); if (!b || !G.started) return;
     if (b.dataset.u) { const u = G.units.find(x => x.id === +b.dataset.u); if (u) possess(u); return; }
+    if (b.dataset.stance) { setStance(b.dataset.stance); return; }
     const sb = G.selB; if (!sb || sb.team !== 0) return;
     if (b.dataset.q) { const [kind, key] = b.dataset.q.split(':'); const err = enqueue(sb, kind, key); if (err) toast(err); }
     else if (b.dataset.cancel) cancelQueue(sb, +b.dataset.cancel);
@@ -186,13 +214,13 @@ export function bindInput(callbacks) {
   });
 }
 
-function rightClick(e) { commandAt(e.clientX, e.clientY, e.ctrlKey || e.metaKey); }
+function rightClick(e) { commandAt(e.clientX, e.clientY, e.ctrlKey || e.metaKey, e.shiftKey); }   // Shift queues the order
 // the context action at a screen point: rally point, attack, harvest, move or attack-move
-export function commandAt(x, y, amove) {
+export function commandAt(x, y, amove, queue = false) {
   const hit = pickAt(x, y), g = groundAt(x, y);
   if (G.selB && G.selB.team === 0 && (G.selB.B.trains || G.selB.B.builds) && g) { G.selB.rally = { x: g.x, z: g.z }; doPing(g.x, g.z, 0xffcf5a); return; }
-  if (hit && hit.team === 1) { orderAt(0, 0, hit); return; }
-  if (g) orderAt(g.x, g.z, null, amove);
+  if (hit && hit.team === 1) { orderAt(0, 0, hit, false, queue); return; }
+  if (g) orderAt(g.x, g.z, null, amove, queue);
 }
 function finishDrag(e) {
   if (!drag.on) { clickAt(e.clientX, e.clientY, e.shiftKey); return; }

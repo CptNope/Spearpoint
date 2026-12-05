@@ -172,7 +172,7 @@ flowchart TD
 
 ### Upgrades (levels 1 → 3)
 
-Every structure can be upgraded twice. An upgrade uses the structure's queue, so a barracks that's upgrading isn't training. Upgrades restore 25% of health on completion.
+Every structure can be upgraded twice. An upgrade uses the structure's queue, so a barracks that's upgrading isn't training. Upgrades restore 25% of health on completion. Each upgrade and research button on the command card states exactly what it changes, with before and after values, for example "Health 900 → **1,350** · Damage per round 12 → **16.8** · Range 50 m → **56 m**". The tables below are generated from the same code.
 
 <!-- gen:upgrades -->
 | Structure | L2 cost | L2 time | L3 cost | L3 time | Health L1/L2/L3 | Other per level |
@@ -186,17 +186,38 @@ Every structure can be upgraded twice. An upgrade uses the structure's queue, so
 | Cannon tower | 400 | 17 s | 750 | 21 s | 1,300 / 1,950 / 2,600 | damage ×1/×1.4/×1.9; range ×1/×1.12/×1.25 |
 <!-- /gen:upgrades -->
 
+**What each upgrade does, exactly.** The command card shows the same lines on every upgrade button, worked out from the same numbers ([`src/effects.js`](../src/effects.js)):
+
+<!-- gen:upgradeEffects -->
+| Structure | Step | Cost | Time | Exactly |
+|---|---|---:|---:|---|
+| Headquarters | 1 → 2 | 1,200 | 25 s | Health: 4,000 → 5,400<br>Build radius around each structure: 42 m → 52 m<br>Also repairs 25% of its health |
+| Headquarters | 2 → 3 | 2,000 | 35 s | Health: 5,400 → 6,800<br>Build radius around each structure: 52 m → 62 m<br>Also repairs 25% of its health |
+| Refinery | 1 → 2 | 700 | 22 s | Health: 2,000 → 2,600<br>Credits per full harvester load: 300 → 345<br>Also repairs 25% of its health |
+| Refinery | 2 → 3 | 1,400 | 28 s | Health: 2,600 → 3,200<br>Credits per full harvester load: 345 → 390<br>Also repairs 25% of its health |
+| Barracks | 1 → 2 | 250 | 18 s | Health: 1,800 → 2,340<br>Rifle squad build time: 14 s → 11.2 s<br>AT team build time: 16 s → 12.8 s<br>Unlocks the AT team<br>Also repairs 25% of its health |
+| Barracks | 2 → 3 | 500 | 23 s | Health: 2,340 → 2,880<br>Rifle squad build time: 11.2 s → 9.3 s<br>AT team build time: 12.8 s → 10.7 s<br>Also repairs 25% of its health |
+| Vehicle factory | 1 → 2 | 600 | 26 s | Health: 2,600 → 3,380<br>Harvester build time: 18 s → 14.4 s<br>Scout car build time: 12 s → 9.6 s<br>Battle tank build time: 24 s → 19.2 s<br>Unlocks the battle tank<br>Also repairs 25% of its health |
+| Vehicle factory | 2 → 3 | 1,200 | 34 s | Health: 3,380 → 4,160<br>Harvester build time: 14.4 s → 12 s<br>Scout car build time: 9.6 s → 8 s<br>Battle tank build time: 19.2 s → 16 s<br>Also repairs 25% of its health |
+| Armory | 1 → 2 | 400 | 22 s | Health: 1,500 → 1,950<br>Also repairs 25% of its health |
+| Armory | 2 → 3 | 800 | 28 s | Health: 1,950 → 2,400<br>Also repairs 25% of its health |
+| Gun tower | 1 → 2 | 250 | 14 s | Health: 900 → 1,350<br>Damage per round: 12 → 16.8<br>Range: 50 m → 56 m<br>Also repairs 25% of its health |
+| Gun tower | 2 → 3 | 450 | 17 s | Health: 1,350 → 1,800<br>Damage per round: 16.8 → 22.8<br>Range: 56 m → 62.5 m<br>Also repairs 25% of its health |
+| Cannon tower | 1 → 2 | 400 | 17 s | Health: 1,300 → 1,950<br>Damage per shell: 150 → 210<br>Range: 62 m → 69.4 m<br>Also repairs 25% of its health |
+| Cannon tower | 2 → 3 | 750 | 21 s | Health: 1,950 → 2,600<br>Damage per shell: 210 → 285<br>Range: 69.4 m → 77.5 m<br>Also repairs 25% of its health |
+<!-- /gen:upgradeEffects -->
+
 ### Research (Armory)
 
 Research is global and permanent for the match. Health research also raises the health of units already on the field.
 
 <!-- gen:research -->
-| Research | Cost | Time | Effect |
-|---|---:|---:|---|
-| Infantry weapons | 700 | 30 s | +20% infantry damage |
-| Body armour | 700 | 30 s | +20% infantry health |
-| Vehicle plating | 900 | 35 s | +25% vehicle health |
-| Ore processing | 900 | 35 s | +25% harvest value |
+| Research | Cost | Time | Effect | Exactly |
+|---|---:|---:|---|---|
+| Infantry weapons | 700 | 30 s | +20% infantry damage | +20% damage for all your infantry, including the soldier you control<br>Rifleman per round: 14 → 16.8<br>Gunner per round: 8 → 9.6<br>Marksman per shot: 48 → 57.6<br>AT soldier per rocket: 110 → 132 |
+| Body armour | 700 | 30 s | +20% infantry health | +20% health for all your infantry, including those already in the field<br>Rifleman health: 100 → 120<br>Gunner health: 125 → 150<br>Marksman health: 90 → 108<br>AT soldier health: 105 → 126 |
+| Vehicle plating | 900 | 35 s | +25% vehicle health | +25% health for all your vehicles, including those already in the field<br>Harvester health: 900 → 1,125<br>Scout car health: 380 → 475<br>Battle tank health: 1,400 → 1,750 |
+| Ore processing | 900 | 35 s | +25% credits per load | +25% credits from every load of ore<br>Credits per full load at a level 1 refinery: 300 → 375 |
 <!-- /gen:research -->
 
 ### Placement rules
@@ -264,6 +285,17 @@ Damage is multiplied by the target class (infantry, vehicle or building). AI hit
 | towerMg | Gun tower | automatic | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan | 6% per round |
 | towerGun | Cannon tower | automatic | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 1.1 | 0.9 | shell, 90 m/s, 3 m splash | 35% per blast |
 <!-- /gen:weapons -->
+
+### Orders, control groups and stances
+
+- **Queued orders:** Shift + right-click adds an order after the ones a squad already has, and the squad works through them in turn. Selected squads show the chain on the map.
+- **Control groups:** Alt (or Ctrl) + 1–9 saves the selection as a group, and 1–9 recalls it. A group keeps whichever of its squads survive.
+- **Stances:**
+  - **Defensive** (the default): fights near its post and returns.
+  - **Aggressive:** chases anything it sees within 45 m.
+  - **Hold fire:** shoots only when told to attack.
+
+Details are in [CONTROLS.md](CONTROLS.md#stances). Stances apply to your squads only; the AI commander directs its own.
 
 ### Suppression and cover
 

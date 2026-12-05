@@ -8,7 +8,7 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 |---|---|---|
 | ✅ New soldier and vehicle models, animation | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ⚪ APC, artillery, power grid, walls |
 | ✅ Shooting feel: viewmodels, aiming down sights, tracers, impacts, sound | ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ⚪ Settings, audio layers, instanced infantry |
-| ✅ Controller and touch controls | 🟡 Waypoint queues, control groups, stances; ✅ vehicle repair, 🟡 structure repair | ⚪ Maps, skirmish setup, difficulty, saves |
+| ✅ Controller and touch controls | ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle repair, 🟡 structure repair | ⚪ Maps, skirmish setup, difficulty, saves |
 
 ```mermaid
 timeline
@@ -95,9 +95,10 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | Cover objects | M | ✅ | Rocks and sandbags should matter. | Units within 2 m of cover facing the threat take 35% less hit chance ✅. Rocks around points count ✅; sandbag arcs added at every point and in the field |
 | **Pathfinding rebuild** (added) | M | ✅ | Units got stuck on buildings and trees; A\* had never worked (swapped heap arguments). | Benchmark arrival 100% for rifle squads, tanks and scout cars (was 100 / 75 / 72%), 0 failed searches (was 64%) ([ADR 0024](adr/0024-navigation-rebuild.md)) |
 | **Fair map** (added) | S | ✅ | Red's base sat 10 m higher, and red won 68% of AI-vs-AI matches once paths worked. | Terrain and scenery point-symmetric; 36 matches: blue 17, red 19 ([ADR 0026](adr/0026-fair-map.md)) |
-| Shift-queued waypoints | S | 🟡 | A standard RTS expectation. | Shift + right-click appends orders, and they show as a chain on the overlay. |
-| Control groups (Ctrl+1…9) | S | 🟡 | Faster multi-squad command. | Groups survive deaths and appear in the army list. |
-| Squad stances | S | 🟡 | Ambushes and guarding. | Aggressive, hold fire, and defensive (returns to its position after chasing). |
+| Shift-queued waypoints | S | ✅ | A standard RTS expectation. | Shift + right-click appends orders ✅, and they show as a chain on the overlay ✅ (numbered; the army list shows the count) |
+| Control groups (Ctrl+1…9) | S | ✅ | Faster multi-squad command. | Groups survive deaths ✅ and appear in the army list ✅. Alt + 1–9 also assigns, because Chrome keeps Ctrl + number for tabs outside full screen |
+| Squad stances | S | ✅ | Ambushes and guarding. | Aggressive ✅, hold fire ✅, and defensive (returns to its position after chasing) ✅. Your squads only |
+| **Exact upgrade text** (added) | S | ✅ | Upgrade buttons said "+40% damage" at every level, and research text was typed separately from the numbers the code used. | Every upgrade and research button lists its exact before → after values, worked out from config.js by `src/effects.js`; the docs tables use the same code ([ADR 0027](adr/0027-effects-from-config.md)) |
 | Repair | M | 🔵 | A credit sink and comebacks. | Repair toggle on structures (cost per health point) 🟡. Vehicles repair near a factory ✅ (free, 2.5%/s within 25 m; the AI's siege depends on it) |
 | AI flanking | M | 🟡 | Waves are predictable. | Waves split into two prongs about 40% of the time (retreat is covered by AI siege behaviour above). |
 | AI scouting | S | 🟡 | The AI currently "knows" where your base is. | The AI sends a scout first and only targets structures it has spotted. |
@@ -181,6 +182,10 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 32 | ~~The map wasn't mirrored: red's base sat 10 m higher~~ | `world.js` | — | ✅ Fixed in v0.4 (ADR 0026) |
 | 33 | Units don't steer around each other, only push apart, so crowds still jam briefly in narrow gaps (about 100 unit-seconds blocked per benchmark run) | `sim.js` `separate` | Low | Local avoidance (velocity obstacles) if playtests show jams |
 | 34 | The AI doesn't use cover on purpose: only pinned soldiers seek it | `sim.js` | Low | v0.4 squad stances (defensive) |
+| 35 | ~~The number keys selected squads in creation order while the army list numbered them by type~~ | `input.js`, `hud.js` | — | ✅ Fixed in v0.4: both use `listOrder()` |
+| 36 | ~~`node --check` on a plain `.js` file here exits 0 even on a syntax error (no package.json, so Node guesses the module type)~~ | tooling | — | ✅ CI already copies files to `.mjs`; CONTRIBUTING now says to check the same way |
+| 37 | On a phone, the armory's command card shows about one research button at a time and has to be scrolled | `css/style.css` | Low | A compact touch layout for long cards |
+| 38 | Queued orders and control groups are keyboard and mouse only; touch and controller can't queue or save groups yet | `touch.js`, `gamepad.js` | Low | Touch: long-press with two fingers to queue; controller: hold RB |
 
 ## Risks
 

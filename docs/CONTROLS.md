@@ -39,16 +39,30 @@ stateDiagram-v2
 | **Shift** + click or drag | Add to or remove from the selection |
 | Double-click a unit | Take control of it |
 | **F** / **Tab** | Take control of the selected squad's leader (or your first squad) |
-| **1–9** | Select a group from the army list; tap twice to centre on it |
-| **H** | Halt the selected groups |
+| **1–9** | Select control group N, or if you haven't made one, the Nth squad in the army list (the number shown beside it). Tap twice to centre on it; **Shift** adds to the selection |
+| **Alt** + **1–9** (or **Ctrl** + **1–9**) | Save the selection as control group N. With nothing selected, clear group N. Groups keep their surviving squads, and the army list shows the group number in gold. Chrome keeps Ctrl + number for switching tabs, so use Alt there, or go full screen, where Ctrl works too |
+| **H** | Halt the selected groups and clear their queued orders |
 | **Esc** | Cancel placement, or clear the selection |
-| Right-click ground | Move the selection there |
+| Right-click ground | Move the selection there (replaces any queued orders) |
+| **Shift** + right-click | Queue the order after the ones already given: move, attack-move (with Ctrl) or attack. Selected squads show the chain on the map, numbered, and the army list shows how many are queued |
 | **Ctrl** + right-click | Attack-move: stop to fight enemy units met on the way. Rockets and cannons also stop for structures; rifles shoot structures in passing and keep moving |
 | Right-click an enemy unit or structure | Attack it |
 | Right-click an ore field (harvesters selected) | Harvest from that field |
 | Right-click ground (production structure selected) | Set the rally point |
 | Minimap left-click | Move the camera there |
 | Minimap right-click | Order the selection there, or set the rally point |
+
+### Stances
+
+Squads and combat vehicles have three stances, set with the buttons on the command card (they apply to every selected squad):
+
+| Stance | What the squad does when it has no orders |
+|---|---|
+| **Defensive** (default) | Fights enemies that come within reach of its post (its weapon's range plus 12 m), chases them, and returns to its post once it's 28 m away or the enemy is gone |
+| **Aggressive** | Chases any enemy it can see within 45 m, and doesn't return |
+| **Hold fire** | Doesn't shoot at all unless you order it to attack something: for ambushes, or for slipping past a fight |
+
+The post is wherever the squad last finished an order. Your own orders always come first, and the squad you control follows you, not its stance. AI squads don't use stances.
 
 ### Building
 

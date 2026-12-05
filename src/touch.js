@@ -110,7 +110,7 @@ export function bindTouch() {
   on('#tHalt', () => selectedSquads().forEach(s => { s.order = null; }));
   on('#tClear', () => clearSel());
   on('#tHome', () => { const hq = G.buildings.find(b => b.alive && b.team === 0 && b.type === 'hq'); if (hq) { G.cmd.x = hq.x; G.cmd.z = hq.z; } });
-  on('#tFull', () => { try { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen()).catch(() => toast('Full screen is not available here')); } catch (err) { toast('Full screen is not available here'); } });
+  on('#tFull', () => { try { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen().then(() => navigator.keyboard?.lock?.().catch(() => {}))).catch(() => toast('Full screen is not available here')); } catch (err) { toast('Full screen is not available here'); } });
   on('#tPlace', () => confirmPlacing(false, 0, 0, false));
   on('#tCancel', () => cancelPlacing());
   // field buttons

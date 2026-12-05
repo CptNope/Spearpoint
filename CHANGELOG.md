@@ -5,7 +5,29 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- The rest of v0.4 Tactics: waypoints, control groups, stances, structure repair, AI flanking and scouting.
+- The rest of v0.4 Tactics: structure repair, AI flanking and scouting.
+
+## [0.4.0-alpha.3] — 2026-12-04
+
+Exact upgrade text, queued orders, control groups and stances.
+
+### Added
+- **Exact upgrade and research text:** every button lists what changes, before → after, for example "Health 900 → 1,350 · Damage per round 12 → 16.8 · Range 50 m → 56 m", plus any unlock and the 25% repair.
+  - The text is worked out from config.js by a new `src/effects.js`, and the docs' upgrade and research tables use the same code.
+  - Research multipliers now live in config (`RESEARCH.x.mult`), so the text and the effect can't disagree (ADR 0027).
+- **Queued orders:** Shift + right-click adds an order after the current ones. Selected squads show the chain on the map, numbered, and the army list shows how many are queued.
+- **Control groups:** Alt + 1–9 (or Ctrl + 1–9 where the browser allows) saves the selection; 1–9 recalls it, and a double tap centres on it. Groups keep their surviving squads, and the army list shows their numbers.
+- **Stances** for your squads, from the command card:
+  - **Defensive** (default): fights near its post, chases, and returns.
+  - **Aggressive:** chases anything within 45 m.
+  - **Hold fire:** shoots only on an attack order.
+- `tests/orders_test.py`: 16 checks with real input for queues, groups, number keys, stances and the upgrade text.
+
+### Fixed
+- The number keys picked squads in creation order while the army list numbered them by type, so "2" in the list could select a different squad. Both now use the list order.
+
+### Changed
+- In full screen the game asks for keyboard lock, so Ctrl + number reaches it in Chrome.
 
 ## [0.4.0-alpha.2] — 2026-12-04
 

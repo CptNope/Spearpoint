@@ -30,6 +30,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0024](0024-navigation-rebuild.md) | Navigation on a 2 m clearance grid with size-aware paths | Simulation | Accepted |
 | [0025](0025-suppression-and-cover.md) | Suppression and cover | Combat | Accepted |
 | [0026](0026-fair-map.md) | A point-symmetric map, and the enemy handicap only against humans | Gameplay | Accepted |
+| [0027](0027-effects-from-config.md) | Upgrade and research text is worked out from config, not written by hand | UI | Accepted |
 
 ## How the decisions connect
 
@@ -57,6 +58,7 @@ flowchart LR
     end
     subgraph Quality
       A0009[0009 Tuning in config.js] -->|amended by| A0018[0018 Generated stat tables]
+      A0009 --> A0027[0027 Effects from config]
       A0010[0010 Scripted AI] --> A0017[0017 AI-vs-AI testing]
       A0010 -->|amended by| A0022[0022 AI sieges]
       A0017 --> A0023[0023 Fast soak runs]

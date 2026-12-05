@@ -38,7 +38,9 @@ npx serve .            # or: python3 -m http.server 8000
 ## Definition of done
 
 - [ ] No console errors on load or in play
+- [ ] Every module parses: `for f in src/*.js; do cp $f /tmp/c.mjs && node --check /tmp/c.mjs || echo $f; done`. Copy to `.mjs` first: without a package.json, `node --check` on a plain `.js` file can exit 0 on a syntax error. CI does the same
 - [ ] `node tools/gen-docs.mjs --check` passes
+- [ ] `python3 tests/smoke.py`, `tests/orders_test.py` and `tests/input_test.py` pass
 - [ ] `tests/smoke.py` passes; gameplay changes also pass `tests/ai_vs_ai.py`
 - [ ] Command view, third person and first person still work for a soldier, a tank and a harvester
 - [ ] CHANGELOG, CONTROLS, README, roadmap and ADRs updated where relevant

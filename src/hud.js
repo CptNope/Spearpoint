@@ -96,11 +96,11 @@ function cardHTML() {
     if (!mine) return h + '<p class="tip">Select squads, then right-click this structure to attack it.</p>';
     if (b.built < 1) return h + `<p class="tip">Under construction · ${Math.floor(b.built * 100)}%</p>`;
     const acts = [];
-    if (B.trains) for (const k of B.trains) { const S = SQUADS[k], lock = S.req && !reqMet(S.req) ? reqText(S.req) : pl.credits < S.cost ? 'Not enough credits' : ''; acts.push(btn(`data-q="squad:${k}"`, S.name, fmt(S.cost), lock)); }
-    if (B.builds) for (const k of B.builds) { const Vt = VEHICLES[k], lock = Vt.req && !reqMet(Vt.req) ? reqText(Vt.req) : pl.credits < Vt.cost ? 'Not enough credits' : ''; acts.push(btn(`data-q="veh:${k}"`, Vt.name, fmt(Vt.cost), lock)); }
-    if (B.research) for (const k in RESEARCH) { const R = RESEARCH[k], done = pl.research[k], going = pl.researching[k]; acts.push(btn(`data-q="research:${k}" data-wide="1"`, R.name, done ? 'Done' : going ? 'In progress' : `${fmt(R.cost)} · ${R.time} s`, done || going ? (done ? 'Already researched' : 'Researching') : pl.credits < R.cost ? 'Not enough credits' : '', fxHTML(researchEffects(k, pl.research)))); }
+    if (B.trains) for (const k of B.trains) { const S = SQUADS[k], lock = canEnqueue(b, 'squad', k); acts.push(btn(`data-q="squad:${k}"`, S.name, fmt(S.cost), lock)); }
+    if (B.builds) for (const k of B.builds) { const Vt = VEHICLES[k], lock = canEnqueue(b, 'veh', k); acts.push(btn(`data-q="veh:${k}"`, Vt.name, fmt(Vt.cost), lock)); }
+    if (B.research) for (const k in RESEARCH) { const R = RESEARCH[k], done = pl.research[k], going = pl.researching[k]; acts.push(btn(`data-q="research:${k}" data-wide="1"`, R.name, done ? 'Done' : going ? 'In progress' : `${fmt(R.cost)} · ${R.time} s`, canEnqueue(b, 'research', k), fxHTML(researchEffects(k, pl.research)))); }
     const up = upCost(b);
-    if (up) acts.push(btn('data-q="upgrade:" data-wide="1"', 'Upgrade to level ' + (b.lvl + 1), `${fmt(up.cost)} · ${up.time} s`, b.queue.some(q => q.kind === 'upgrade') ? 'Already upgrading' : pl.credits < up.cost ? 'Not enough credits' : '', fxHTML(upgradeEffects(b.type, b.lvl, pl.research))));
+    if (up) acts.push(btn('data-q="upgrade:" data-wide="1"', 'Upgrade to level ' + (b.lvl + 1), `${fmt(up.cost)} · ${up.time} s`, canEnqueue(b, 'upgrade'), fxHTML(upgradeEffects(b.type, b.lvl, pl.research))));
     else if (b.type !== 'hq' || b.lvl >= 3) acts.push(`<p class="tip maxed">Level ${b.lvl}: fully upgraded</p>`);
     const armed = G.sellArm && G.sellArm.b === b && performance.now() - G.sellArm.t < 3000;
     if (b.type !== 'hq') acts.push(`<button class="ab sell${armed ? ' armed' : ''}" data-sell="1"><span class="nm">${armed ? 'Click again to sell' : 'Sell'}</span><span class="cost">+${fmt(b.invested * ECON.sellRefund * b.hp / b.maxhp)}</span></button>`);
@@ -122,7 +122,7 @@ function cardHTML() {
   if (sel.length > 1) return `<div class="ch"><h3>${sel.length} groups selected</h3></div><p class="tip">${sel.map(s => esc(s.call)).join(' · ')}</p>${stanceRow(sel)}<p class="tip">Right-click to move, Ctrl+right-click to attack-move, Shift to queue. Ctrl or Alt + 1–9 saves a group.</p>`;
   return `<div class="ch"><h3>Command</h3></div><p class="tip">Select units with a click or a drag. Click a structure to train units, research or upgrade. Build from the menu on the right.</p>`;
 }
-import { meets as reqMet, reqText, pinned } from './sim.js';
+import { canEnqueue, pinned } from './sim.js';
 import { upgradeCost as upCost } from './entities.js';
 import { upgradeEffects, researchEffects } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own

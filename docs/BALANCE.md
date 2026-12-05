@@ -181,3 +181,6 @@ Credits per minute for one harvester as a function of how far the field is from 
 | 2026-12-04 | Point-symmetric terrain and scenery | Red's base sat 10 m higher | 48 matches: 45 on target, but blue now won 34 (red's fire-rate handicap) |
 | 2026-12-04 | Red's 10% fire handicap applies only against a human | AI-vs-AI comparisons should be between equals | 48 matches: 44 on target, blue 25 |
 | 2026-12-04 | Stuck units pause and replan instead of dropping their order | Rare give-ups in the navigation benchmark | 36 matches: 36 on target, median 14.3, blue 17 |
+| 2026-12-05 | AI scouting: plans only with spotted structures; scout first | v0.4 roadmap; the AI knew your base | 12 matches: 12 on target, median 16.4. Both sides found the enemy base at about 80 s |
+| 2026-12-05 | AI flanking: 40% of waves with 4+ squads split into two prongs | v0.4 roadmap | 36 matches: 34 on target, median 16.4; 21 of 75 launches split |
+| 2026-12-05 | Structure repair (2%/s, 0.25 credits per health point); the AI repairs away from fighting | v0.4 roadmap | 96 matches: 92 on target, median 16.3, 9:45–30:20; blue 55, red 41 (within chance; batches of 12 ranged 4–11) |

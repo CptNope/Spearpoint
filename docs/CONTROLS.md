@@ -74,6 +74,7 @@ The post is wherever the squad last finished an order. Your own orders always co
 | Right-click / **Esc** | Cancel placement |
 | Command card buttons | Train, build, research, upgrade, sell (Sell asks for a second click within 3 s) |
 | Click a queued item | Cancel it for a full refund |
+| **Repair** (damaged structures) | Toggle repair: 2% of health per second for 0.25 credits per health point. It stops when full and pauses if you run out of credits. The button states the rate and the cost of a full repair; a green **+** marks structures being repaired (amber when paused) |
 
 When the ghost is red, the command card names the rule that fails. Besides cost, build radius, slope and overlaps, there are three rules:
 - **"Too close: leave room for vehicles"**: structures need a 6 m gap so tanks can drive between them.

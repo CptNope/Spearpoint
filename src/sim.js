@@ -108,7 +108,9 @@ function stanceTick(sq, dt) {
   let e = null, bd = reach;
   for (const t of G.units) { if (!t.alive || t.team === sq.team || (sq.team === 0 && !t.seen)) continue; const d = Math.hypot(t.p.x - c.x, t.p.z - c.z); if (d < bd) { bd = d; e = t; } }
   if (e) sq.order = { type: 'amove', x: e.p.x, z: e.p.z, auto: 'chase' };
-  else if (sq.order && sq.order.auto === 'chase') sq.order = defend ? { type: 'move', x: P.x, z: P.z, auto: 'return' } : null;
+  // nothing to fight: a defensive squad walks back to its post however its chase ended; an aggressive one stops
+  else if (defend && Math.hypot(L.p.x - P.x, L.p.z - P.z) > 4) sq.order = { type: 'move', x: P.x, z: P.z, auto: 'return' };
+  else if (sq.order && sq.order.auto === 'chase') sq.order = null;
 }
 function unitAI(u, dt) {
   const sq = u.sq, L = sq.leader;
@@ -364,7 +366,16 @@ function updateProjectiles(dt) {
 }
 
 /* ---------- buildings: construction, production, towers ---------- */
+// structure repair (the Repair toggle): costs credits per health point, stops when full, pauses when you can't pay
+function repairStructure(b, dt) {
+  if (!b.repairing || b.built < 1) return;
+  if (b.hp >= b.maxhp) { b.repairing = false; b.repairStalled = false; return; }
+  const pl = G.players[b.team], amt = Math.min(b.maxhp * ECON.structRepairRate * dt, b.maxhp - b.hp), cost = amt * ECON.repairCost;
+  if (pl.credits < cost) { b.repairStalled = true; return; }
+  pl.credits -= cost; b.hp += amt; b.repairStalled = false;
+}
 function buildingTick(b, dt) {
+  repairStructure(b, dt);
   const pl = G.players[b.team];
   if (b.built < 1) {
     b.built = Math.min(1, b.built + dt / b.B.time);
@@ -424,17 +435,29 @@ function complete(b, q) {
   }
 }
 // queue an item; returns '' or a reason
-export function enqueue(b, kind, key) {
+// why this structure can't queue that item right now ('' if it can). The command card and enqueue() both ask this,
+// so a button never looks available when the queue would refuse it, or the other way round
+export function canEnqueue(b, kind, key) {
   const pl = G.players[b.team];
   if (!b.alive || b.built < 1) return 'Not ready';
   if (b.queue.length >= 5) return 'Queue full';
+  let cost = 0, popc = 0;
+  if (kind === 'squad') { const S = SQUADS[key]; if (S.req && !meets(b.team, S.req)) return reqText(S.req); cost = S.cost; popc = S.roster.length; }
+  else if (kind === 'veh') { const Vt = VEHICLES[key]; if (Vt.req && !meets(b.team, Vt.req)) return reqText(Vt.req); cost = Vt.cost; popc = Vt.pop; }
+  else if (kind === 'upgrade') { const u = upgradeCost(b); if (!u) return 'Max level'; if (b.queue.some(q => q.kind === 'upgrade')) return 'Already upgrading'; cost = u.cost; }
+  else if (kind === 'research') { if (pl.research[key]) return 'Already researched'; if (pl.researching[key]) return 'Researching'; cost = RESEARCH[key].cost; }
+  if (popc && pop(b.team) + popc > ECON.popCap) return 'Army is at the population cap';
+  if (pl.credits < cost) return 'Not enough credits';
+  return '';
+}
+export function enqueue(b, kind, key) {
+  const why = canEnqueue(b, kind, key); if (why) return why;
+  const pl = G.players[b.team];
   let cost, time, popc = 0;
-  if (kind === 'squad') { const S = SQUADS[key]; if (S.req && !meets(b.team, S.req)) return reqText(S.req); cost = S.cost; time = S.time; popc = S.roster.length; }
-  else if (kind === 'veh') { const Vt = VEHICLES[key]; if (Vt.req && !meets(b.team, Vt.req)) return reqText(Vt.req); cost = Vt.cost; time = Vt.time; popc = Vt.pop; }
-  else if (kind === 'upgrade') { const u = upgradeCost(b); if (!u || b.queue.some(q => q.kind === 'upgrade')) return 'Max level'; cost = u.cost; time = u.time; }
-  else if (kind === 'research') { if (pl.research[key] || pl.researching[key]) return 'Already researched'; cost = RESEARCH[key].cost; time = RESEARCH[key].time; pl.researching[key] = true; }
-  if (popc && pop(b.team) + popc > ECON.popCap) { if (kind === 'research') delete pl.researching[key]; return 'Army is at the population cap'; }
-  if (pl.credits < cost) { if (kind === 'research') delete pl.researching[key]; return 'Not enough credits'; }
+  if (kind === 'squad') { const S = SQUADS[key]; cost = S.cost; time = S.time; popc = S.roster.length; }
+  else if (kind === 'veh') { const Vt = VEHICLES[key]; cost = Vt.cost; time = Vt.time; popc = Vt.pop; }
+  else if (kind === 'upgrade') { const u = upgradeCost(b); cost = u.cost; time = u.time; }
+  else if (kind === 'research') { cost = RESEARCH[key].cost; time = RESEARCH[key].time; pl.researching[key] = true; }
   pl.credits -= cost;
   b.queue.push({ kind, key, cost, time, t: 0, pop: popc, paid: true });
   return '';
@@ -485,12 +508,17 @@ function capture(dt) {
   }
 }
 let spotT = 0, oreT = 0;
+// what each side can see: units 65 m, structures 50 m. Your side drives fog of war (seen/known); both sides
+// remember enemy structures they've spotted (b.spotted[team]), which is all the AI may plan with (ADR 0028)
 function spotting(dt) {
   spotT -= dt; if (spotT > 0) return; spotT = 0.3;
-  const eyes = [...G.units.filter(u => u.alive && u.team === 0).map(u => [u.p, 65]), ...G.buildings.filter(b => b.alive && b.team === 0).map(b => [b, 50])];
-  const see = p => eyes.some(([e, r]) => Math.abs(e.x - p.x) < r && Math.abs(e.z - p.z) < r && Math.hypot(e.x - p.x, e.z - p.z) < r);
-  for (const e of G.units) if (e.alive && e.team === 1) e.seen = see(e.p);
-  for (const b of G.buildings) if (b.alive && b.team === 1) { b.seen = see(b); if (b.seen) b.known = true; }
+  for (const t of [0, 1]) {
+    const eyes = [...G.units.filter(u => u.alive && u.team === t).map(u => [u.p, 65]), ...G.buildings.filter(b => b.alive && b.team === t).map(b => [b, 50])];
+    const see = p => eyes.some(([e, r]) => Math.abs(e.x - p.x) < r && Math.abs(e.z - p.z) < r && Math.hypot(e.x - p.x, e.z - p.z) < r);
+    if (t === 0) for (const e of G.units) if (e.alive && e.team === 1) e.seen = see(e.p);
+    for (const b of G.buildings) if (b.alive && b.team !== t && !b.spotted[t] && see(b)) b.spotted[t] = true;
+    if (t === 0) for (const b of G.buildings) if (b.alive && b.team === 1) { b.seen = see(b); if (b.seen) b.known = true; }
+  }
 }
 // walk cycle with knees, low-ready vs raised weapon, aim pitch, recoil and hit flinch
 function animateSoldier(u, m, dt) {

@@ -106,6 +106,44 @@ async def main():
         txt = await page.evaluate("() => document.querySelector('#card [data-q=\"upgrade:\"]').textContent")
         check('Health 900 → 1,350' in txt and 'Range 50 m → 56 m' in txt and 'repairs 25%' in txt, f'gun tower upgrade states exact numbers ({txt[:90]!r}…)')
 
+        # --- unlock buttons follow the real requirement: locked at level 1, available at level 2 (the bug: always locked)
+        async def locked(sel, want):
+            # the card refreshes on the HUD's cycle: wait up to 2 s for the expected lock state, then report what's there
+            r = None
+            for _ in range(10):
+                await page.wait_for_timeout(200)
+                r = await page.evaluate(f"() => {{ const b = document.querySelector('#card {sel}'); return b && [b.getAttribute('aria-disabled') === 'true', b.title || ''] }}")
+                if r and r[0] == want: break
+            return r
+        await page.evaluate(f"""() => {{ {JS} G.players[0].credits = 20000; const a = T.a.leader.p;
+          D.placeBuilding(0, 'factory', a.x - 40, a.z - 30, true); const f = G.buildings.find(x => x.team === 0 && x.type === 'factory'); f.built = 1;
+          G.squads.forEach(s => s.sel = false); G.selB = f; window.F = f; }}""")
+        l1 = await locked('[data-q="veh:tank"]', True)
+        check(l1 and l1[0] and 'level 2' in l1[1], f'battle tank button is locked at factory level 1, with the reason ({l1})')
+        await page.evaluate(f'() => {{ {JS} F.lvl = 2 }}')
+        l2 = await locked('[data-q="veh:tank"]', False)
+        check(l2 and not l2[0], f'battle tank button is available at factory level 2 ({l2})')
+        await page.evaluate(f"""() => {{ {JS} const br = G.buildings.find(x => x.team === 0 && x.type === 'barracks'); br.lvl = 2; G.selB = br; }}""")
+        l3 = await locked('[data-q="squad:at"]', False)
+        check(l3 and not l3[0], f'AT team button is available at barracks level 2 ({l3})')
+        await page.evaluate('() => { window.__spearpoint.players[0].credits = 100 }')
+        l4 = await locked('[data-q="squad:at"]', True)
+        check(l4 and l4[0] and 'credits' in l4[1], f'and locked with a reason when you can\'t afford it ({l4})')
+
+        # --- structure repair: the button states exact numbers, costs credits per health point, stops when full
+        await page.evaluate(f"""() => {{ {JS} G.players[0].credits = 5000; const t = G.buildings.find(x => x.team === 0 && x.type === 'gtower');
+          t.hp = t.maxhp * 0.5; G.selB = t; window.TW = t; }}""")
+        await page.wait_for_timeout(500)
+        txt = await page.evaluate("() => { const b = document.querySelector('#card [data-repair]'); return b && b.textContent }")
+        check(bool(txt) and 'Restores 18 health per second (2%) for 4.5 credits per second' in txt and 'Full repair: 112.5 credits in 25 s' in txt, f'repair button states exact rate and cost ({txt!r})')
+        await page.dispatch_event('#card [data-repair]', 'pointerdown')
+        r = await page.evaluate(f"""() => {{ {JS} for (const u of G.units) if (u.type === 'harvester') u.carry = 0, u.hs = 'idle';   // no ore income while we measure
+          const c0 = G.players[0].credits, h0 = TW.hp; D.step(0.05, 100);
+          const used = c0 - G.players[0].credits, healed = TW.hp - h0; D.step(0.05, 800);
+          return [Math.round(healed), +(used / healed).toFixed(3), Math.round(TW.hp), TW.maxhp, TW.repairing]; }}""")
+        check(abs(r[0] - 90) <= 1 and r[1] == 0.25, f'repair restores 2% a second at 0.25 credits per health point (healed, credits per hp: {r[:2]})')
+        check(r[2] == r[3] and r[4] is False, f'repair stops by itself at full health ({r[2:]})')
+
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
         await browser.close()
     print('\nORDERS ' + ('PASSED' if not failures else f'FAILED ({len(failures)})'))

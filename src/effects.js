@@ -56,3 +56,12 @@ export function researchEffects(key, research = {}) {
 const WHAT = { infWeapons: 'infantry damage', infArmor: 'infantry health', vehArmor: 'vehicle health', oreProc: 'credits per load' };
 export const researchSummary = key => `${pct(RESEARCH[key].mult)} ${WHAT[key]}`;
 export const lineText = l => (l.text ? l.text : `${l.label}: ${l.from} → ${l.to}`);
+
+// what the Repair toggle does for a structure right now: rate, cost per second and the cost of a full repair
+export function repairEffects(type, maxhp, hp) {
+  const perSec = maxhp * ECON.structRepairRate;
+  return [
+    { text: `Restores ${num(perSec)} health per second (${Math.round(ECON.structRepairRate * 100)}%) for ${num(perSec * ECON.repairCost)} credits per second, ${ECON.repairCost} per health point` },
+    { text: `Full repair: ${num((maxhp - hp) * ECON.repairCost)} credits in ${sec((maxhp - hp) / perSec)}. Stops when full; pauses if you run out of credits` },
+  ];
+}

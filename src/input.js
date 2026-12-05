@@ -209,6 +209,7 @@ export function bindInput(callbacks) {
     const sb = G.selB; if (!sb || sb.team !== 0) return;
     if (b.dataset.q) { const [kind, key] = b.dataset.q.split(':'); const err = enqueue(sb, kind, key); if (err) toast(err); }
     else if (b.dataset.cancel) cancelQueue(sb, +b.dataset.cancel);
+    else if (b.dataset.repair) { sb.repairing = !sb.repairing; toast(sb.B.name + (sb.repairing ? ': repairing' : ': repair stopped')); }
     else if (b.dataset.sell && !(G.sellArm && G.sellArm.b === sb && performance.now() - G.sellArm.t < 3000)) { G.sellArm = { b: sb, t: performance.now() }; }
     else if (b.dataset.sell) { G.sellArm = null; const refund = Math.floor(sb.invested * ECON.sellRefund * sb.hp / sb.maxhp); G.players[0].credits += refund; toast(sb.B.name + ' sold for ' + refund); destroyBuilding(sb, null, true); }
   });

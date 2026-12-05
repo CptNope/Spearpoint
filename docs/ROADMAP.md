@@ -4,11 +4,11 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 ## Now / next / later
 
-| Shipped (v0.3) | Now (v0.4 Tactics) | Later (v0.5–v1.0) |
+| Shipped (v0.3) | Shipped (v0.4 Tactics) | Next (v0.5–v1.0) |
 |---|---|---|
 | ✅ New soldier and vehicle models, animation | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ⚪ APC, artillery, power grid, walls |
 | ✅ Shooting feel: viewmodels, aiming down sights, tracers, impacts, sound | ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ⚪ Settings, audio layers, instanced infantry |
-| ✅ Controller and touch controls | ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle repair, 🟡 structure repair | ⚪ Maps, skirmish setup, difficulty, saves |
+| ✅ Controller and touch controls | ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ⚪ Maps, skirmish setup, difficulty, saves |
 
 ```mermaid
 timeline
@@ -18,7 +18,7 @@ timeline
     v0.2.x Hardening : Generated docs and tests : Balance pass and AI research : Sustainable economy : Small fixes
     v0.3 Look, feel and input : New soldier and vehicle models : Viewmodels, aiming down sights, recoil : Tracers, impacts, layered sound : Controller and touch
     v0.3.1 Polish and images : Sight alignment and tracer fixes : Staged screenshots and gameplay GIF
-    v0.4 Tactics : AI siege behaviour : Suppression and cover : Waypoints and control groups : Stances and repair
+    v0.4 Tactics : AI sieges, scouting and flanking : Pathfinding rebuild and fair map : Suppression and cover : Waypoints, control groups and stances : Repair
     v0.5 Combined arms : APC transport : Artillery and spotting : Power grid : Walls and gates
     v0.6 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep
     v0.7 Content : Two more maps : Skirmish setup : AI personalities and difficulty
@@ -86,7 +86,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | Staged screenshots: a frozen match, units placed by hand, fixed-frame steps (`G.frozen`, `G.photo`, `__spearpointDebug.step`) | S | ✅ | The same shot every run; no pause label or damage vignette in any image |
 | New images: hero, soldier and vehicle lineups, firefight, a 3-second gameplay GIF; every image regenerated | S | ✅ | Every image in `docs/img/` is referenced from the docs |
 
-## v0.4 — Tactics 🔵
+## v0.4 — Tactics ✅
 
 | Feature | Size | Status | Why | Acceptance criteria |
 |---|:-:|---|---|---|
@@ -99,9 +99,9 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | Control groups (Ctrl+1…9) | S | ✅ | Faster multi-squad command. | Groups survive deaths ✅ and appear in the army list ✅. Alt + 1–9 also assigns, because Chrome keeps Ctrl + number for tabs outside full screen |
 | Squad stances | S | ✅ | Ambushes and guarding. | Aggressive ✅, hold fire ✅, and defensive (returns to its position after chasing) ✅. Your squads only |
 | **Exact upgrade text** (added) | S | ✅ | Upgrade buttons said "+40% damage" at every level, and research text was typed separately from the numbers the code used. | Every upgrade and research button lists its exact before → after values, worked out from config.js by `src/effects.js`; the docs tables use the same code ([ADR 0027](adr/0027-effects-from-config.md)) |
-| Repair | M | 🔵 | A credit sink and comebacks. | Repair toggle on structures (cost per health point) 🟡. Vehicles repair near a factory ✅ (free, 2.5%/s within 25 m; the AI's siege depends on it) |
-| AI flanking | M | 🟡 | Waves are predictable. | Waves split into two prongs about 40% of the time (retreat is covered by AI siege behaviour above). |
-| AI scouting | S | 🟡 | The AI currently "knows" where your base is. | The AI sends a scout first and only targets structures it has spotted. |
+| Repair | M | ✅ | A credit sink and comebacks. | Repair toggle on structures (cost per health point) ✅: 2% of health per second at 0.25 credits per health point, stops when full, pauses without credits; the button states the exact rate and cost. Vehicles repair near a factory ✅ (free, 2.5%/s within 25 m). The AI repairs structures away from fighting |
+| AI flanking | M | ✅ | Waves are predictable. | Waves split into two prongs about 40% of the time ✅ (40% of waves with 4+ squads; 21 of 75 launches in a sample). The second prong swings about 40° round the objective and clears its own side's towers ([ADR 0028](adr/0028-ai-scouting-and-flanking.md)) |
+| AI scouting | S | ✅ | The AI currently "knows" where your base is. | The AI sends a scout first ✅ (a rifle squad, then a scout car) and only targets structures it has spotted ✅. Both AIs find the enemy base in about 80 s in soak runs |
 
 ## v0.5 — Combined arms ⚪
 
@@ -174,7 +174,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 24 | ~~Tracers passing the camera drew as wide slabs~~ | `fx.js` | — | ✅ Fixed in 0.3.1 |
 | 25 | ~~The touch command card clipped its hint on short screens~~ | `css/style.css` | — | ✅ Fixed in 0.3.1 |
 | 26 | In first person, the upper arms of the shared rig show at the screen edges when aiming down sights | `models.js`, `player.js` | Cosmetic | v0.6, with the separate viewmodel pass (#19) |
-| 27 | The AI knows where every enemy structure is without scouting, and its sieges plan around towers it has never seen | `ai.js` | Medium: fairness | v0.4 AI scouting |
+| 27 | ~~The AI knows where every enemy structure is without scouting~~ | `ai.js` | — | ✅ Fixed in v0.4: AI scouting |
 | 28 | Match randomness isn't seeded, so a single soak match can't be replayed exactly | `Math.random` everywhere | Low: debugging | Seeded RNG when a bug needs exact replays ([ADR 0023](adr/0023-fast-soak-runs.md)) |
 | 29 | Attack-move now passes structures with rifles instead of halting: players who relied on rifles stopping at buildings will notice | `sim.js` | Low | Watch playtest feedback; an attack order still targets a building |
 | 30 | ~~A\* pathfinding never found a path (heap arguments swapped since v0.2); units walked straight at their goal~~ | `world.js` | — | ✅ Fixed in v0.4 (ADR 0024) |
@@ -186,6 +186,9 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 36 | ~~`node --check` on a plain `.js` file here exits 0 even on a syntax error (no package.json, so Node guesses the module type)~~ | tooling | — | ✅ CI already copies files to `.mjs`; CONTRIBUTING now says to check the same way |
 | 37 | On a phone, the armory's command card shows about one research button at a time and has to be scrolled | `css/style.css` | Low | A compact touch layout for long cards |
 | 38 | Queued orders and control groups are keyboard and mouse only; touch and controller can't queue or save groups yet | `touch.js`, `gamepad.js` | Low | Touch: long-press with two fingers to queue; controller: hold RB |
+| 39 | ~~Tank and AT team buttons always looked locked ("Needs … level 2") even after the upgrade, though clicking them worked~~ | `hud.js` | — | ✅ Fixed in v0.4: the card and the queue share `canEnqueue()` |
+| 40 | ~~A defensive squad whose chase ended by reaching the enemy's last position stayed there instead of returning~~ | `sim.js` | — | ✅ Fixed in v0.4 |
+| 41 | The AI's scout heads for the mirror of its own base first, which is where your HQ starts. That's what a human would guess on a mirrored map, but it never has to search | `ai.js` | Low | Revisit with more maps (v0.7) |
 
 ## Risks
 
@@ -205,5 +208,5 @@ Honest list, roughly by impact. Each has an owner milestone.
 | Draw calls at the population cap | < 1,500 now, < 400 after instancing | Estimated about 1,700 with both sides at the cap (6 per soldier since v0.3) |
 | Game JavaScript | < 250 KB unminified | About 130 KB |
 | Time to playable on broadband | < 3 s | Three.js is 1.27 MB raw (258 KB gzipped) plus about 130 KB of game code |
-| AI-vs-AI match length | 10–25 min game time | ✅ median 14.3 min, 36 of 36 on target, wins 17–19 (v0.4.0-alpha.2 fast soak) |
+| AI-vs-AI match length | 10–25 min game time | ✅ median 16.3 min, 92 of 96 on target, blue 55 / red 41 (v0.4.0 fast soak, with scouting, flanking and repair) |
 | Pathfinding (nav benchmark) | Every unit type arrives | ✅ 100% for rifle squads, tanks and scout cars; 0 failed searches |

@@ -29,6 +29,8 @@ export const ECON = {
   captureRate: 0.045,
   popCap: 100,
   buildingGap: 6,         // metres of clear ground required between structures (a tank needs about 5)
+  structRepairRate: 0.02,   // a structure on repair regains this share of its health per second
+  repairCost: 0.25,       // credits per health point repaired
   repairRange: 25,        // vehicles within this many metres of their own factory repair
   repairRate: 0.025,      // share of a vehicle's health restored per second while repairing
   sellRefund: 0.5,
@@ -132,6 +134,11 @@ export const AI = {
   infantryLead: 5,        // seconds infantry waits after the tanks move off, so tanks lead the assault
   stallTime: 60,          // a siege that damages nothing and gets no closer for this long is called off
   breakAt: 0.35,          // a wave worn down below this share of its starting power pulls back
+  repairBelow: 0.75,      // the AI repairs structures below this health…
+  repairSafe: 70,         // …with no enemy within this many metres…
+  repairSpare: 600,       // …when it has this much beyond its build-order savings
+  flankChance: 0.4,       // waves of 4+ squads split into two prongs this often
+  flankAngle: 0.7,        // radians: how far round the objective the second prong's approach swings (about 40 degrees)
   vehicleReady: 0.75,     // repaired vehicles rejoin waves above this health
 };
 

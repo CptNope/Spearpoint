@@ -84,7 +84,7 @@ export function kill(u, src) {
 /* ---------- buildings ---------- */
 export function placeBuilding(team, type, x, z, instant) {
   const B = BUILDINGS[type], rot = team ? Math.PI : 0, y = groundY(x, z);
-  const b = { id: BID++, isBuilding: true, team, type, B, x, y, z, rot, r: B.r, lvl: 1, alive: true, seen: team === 0, known: team === 0,
+  const b = { id: BID++, isBuilding: true, team, type, B, x, y, z, rot, r: B.r, lvl: 1, alive: true, seen: team === 0, known: team === 0, spotted: [team === 0, team === 1],   // spotted[t]: team t has seen it (sides always know their own)
     built: instant ? 1 : 0, maxhp: B.hp, hp: instant ? B.hp : B.hp * 0.1, queue: [], rally: null, cool: 0, tgt: null, scan: 0, h: rot, invested: B.cost, dead: 0, smokeT: 0 };
   b.p = b;   // so generic code can use t.p
   b.m = makeBuilding(team, type, B);

@@ -102,6 +102,10 @@ function cardHTML() {
     const up = upCost(b);
     if (up) acts.push(btn('data-q="upgrade:" data-wide="1"', 'Upgrade to level ' + (b.lvl + 1), `${fmt(up.cost)} · ${up.time} s`, canEnqueue(b, 'upgrade'), fxHTML(upgradeEffects(b.type, b.lvl, pl.research))));
     else if (b.type !== 'hq' || b.lvl >= 3) acts.push(`<p class="tip maxed">Level ${b.lvl}: fully upgraded</p>`);
+    if (b.hp < b.maxhp - 0.5 || b.repairing) {
+      const on = !!b.repairing, why = on && b.repairStalled ? 'Paused: not enough credits' : '';
+      acts.push(`<button class="ab rep${on ? ' on' : ''}" data-repair="1" data-wide="1"><span class="nm">${on ? 'Repairing · click to stop' : 'Repair'}</span><span class="cost">${why || (on ? Math.floor(b.hp / b.maxhp * 100) + '%' : '')}</span>${fxHTML(repairEffects(b.type, b.maxhp, b.hp))}</button>`);
+    }
     const armed = G.sellArm && G.sellArm.b === b && performance.now() - G.sellArm.t < 3000;
     if (b.type !== 'hq') acts.push(`<button class="ab sell${armed ? ' armed' : ''}" data-sell="1"><span class="nm">${armed ? 'Click again to sell' : 'Sell'}</span><span class="cost">+${fmt(b.invested * ECON.sellRefund * b.hp / b.maxhp)}</span></button>`);
     h += `<div class="acts">${acts.join('')}</div>`;
@@ -124,7 +128,7 @@ function cardHTML() {
 }
 import { canEnqueue, pinned } from './sim.js';
 import { upgradeCost as upCost } from './entities.js';
-import { upgradeEffects, researchEffects } from './effects.js';
+import { upgradeEffects, researchEffects, repairEffects } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own
 function fxHTML(lines) {
   const out = []; let vals = [];
@@ -192,6 +196,7 @@ export function drawOverlay() {
     const s = project(b.x, b.y + b.B.h + 2.2, b.z); if (!s) continue;
     const w = Math.max(30, b.r * 6);
     bar(s[0], s[1], w, b.hp / b.maxhp, b.team ? TEAM[1].css : '#8dffb0');
+    if (b.repairing && b.team === 0) { oc.fillStyle = b.repairStalled ? '#ffcf5a' : '#8dffb0'; oc.fillText('+', s[0] + w / 2 + 8, s[1] + 4); }   // repairing (amber: paused)
     if (b.built < 1) bar(s[0], s[1] + 6, w, b.built, '#ffcf5a');
     else if (b.queue[0] && b.team === 0) bar(s[0], s[1] + 6, w, b.queue[0].t / b.queue[0].time, '#ffcf5a');
   }

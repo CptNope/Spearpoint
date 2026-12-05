@@ -130,6 +130,20 @@ async def main():
         l4 = await locked('[data-q="squad:at"]', True)
         check(l4 and l4[0] and 'credits' in l4[1], f'and locked with a reason when you can\'t afford it ({l4})')
 
+        # --- structure repair: the button states exact numbers, costs credits per health point, stops when full
+        await page.evaluate(f"""() => {{ {JS} G.players[0].credits = 5000; const t = G.buildings.find(x => x.team === 0 && x.type === 'gtower');
+          t.hp = t.maxhp * 0.5; G.selB = t; window.TW = t; }}""")
+        await page.wait_for_timeout(500)
+        txt = await page.evaluate("() => { const b = document.querySelector('#card [data-repair]'); return b && b.textContent }")
+        check(bool(txt) and 'Restores 18 health per second (2%) for 4.5 credits per second' in txt and 'Full repair: 112.5 credits in 25 s' in txt, f'repair button states exact rate and cost ({txt!r})')
+        await page.dispatch_event('#card [data-repair]', 'pointerdown')
+        r = await page.evaluate(f"""() => {{ {JS} for (const u of G.units) if (u.type === 'harvester') u.carry = 0, u.hs = 'idle';   // no ore income while we measure
+          const c0 = G.players[0].credits, h0 = TW.hp; D.step(0.05, 100);
+          const used = c0 - G.players[0].credits, healed = TW.hp - h0; D.step(0.05, 800);
+          return [Math.round(healed), +(used / healed).toFixed(3), Math.round(TW.hp), TW.maxhp, TW.repairing]; }}""")
+        check(abs(r[0] - 90) <= 1 and r[1] == 0.25, f'repair restores 2% a second at 0.25 credits per health point (healed, credits per hp: {r[:2]})')
+        check(r[2] == r[3] and r[4] is False, f'repair stops by itself at full health ({r[2:]})')
+
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
         await browser.close()
     print('\nORDERS ' + ('PASSED' if not failures else f'FAILED ({len(failures)})'))

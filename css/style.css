@@ -77,6 +77,7 @@ body.playing #score{display:flex;align-items:center;gap:14px}
 .stances{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.ab.st{min-height:40px}.ab.st.on{border-color:var(--ok,#8dffb0);background:rgba(141,255,176,.14)}
 .sq .k b{color:#ffcf5a}
 .ab.sell .cost{color:var(--dim)}
+.ab.rep.on{border-color:#8dffb0;background:rgba(141,255,176,.12)}
 .ab.sell.armed{border-color:var(--red);background:rgba(255,90,60,.16)}
 .queue{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .qi{display:flex;flex-direction:column;gap:3px;background:rgba(255,207,90,.1);border:1px solid rgba(255,207,90,.3);border-radius:6px;padding:4px 8px;font-size:12px;min-width:96px;text-align:left}

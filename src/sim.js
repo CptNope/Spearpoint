@@ -366,7 +366,16 @@ function updateProjectiles(dt) {
 }
 
 /* ---------- buildings: construction, production, towers ---------- */
+// structure repair (the Repair toggle): costs credits per health point, stops when full, pauses when you can't pay
+function repairStructure(b, dt) {
+  if (!b.repairing || b.built < 1) return;
+  if (b.hp >= b.maxhp) { b.repairing = false; b.repairStalled = false; return; }
+  const pl = G.players[b.team], amt = Math.min(b.maxhp * ECON.structRepairRate * dt, b.maxhp - b.hp), cost = amt * ECON.repairCost;
+  if (pl.credits < cost) { b.repairStalled = true; return; }
+  pl.credits -= cost; b.hp += amt; b.repairStalled = false;
+}
 function buildingTick(b, dt) {
+  repairStructure(b, dt);
   const pl = G.players[b.team];
   if (b.built < 1) {
     b.built = Math.min(1, b.built + dt / b.B.time);
@@ -499,12 +508,17 @@ function capture(dt) {
   }
 }
 let spotT = 0, oreT = 0;
+// what each side can see: units 65 m, structures 50 m. Your side drives fog of war (seen/known); both sides
+// remember enemy structures they've spotted (b.spotted[team]), which is all the AI may plan with (ADR 0028)
 function spotting(dt) {
   spotT -= dt; if (spotT > 0) return; spotT = 0.3;
-  const eyes = [...G.units.filter(u => u.alive && u.team === 0).map(u => [u.p, 65]), ...G.buildings.filter(b => b.alive && b.team === 0).map(b => [b, 50])];
-  const see = p => eyes.some(([e, r]) => Math.abs(e.x - p.x) < r && Math.abs(e.z - p.z) < r && Math.hypot(e.x - p.x, e.z - p.z) < r);
-  for (const e of G.units) if (e.alive && e.team === 1) e.seen = see(e.p);
-  for (const b of G.buildings) if (b.alive && b.team === 1) { b.seen = see(b); if (b.seen) b.known = true; }
+  for (const t of [0, 1]) {
+    const eyes = [...G.units.filter(u => u.alive && u.team === t).map(u => [u.p, 65]), ...G.buildings.filter(b => b.alive && b.team === t).map(b => [b, 50])];
+    const see = p => eyes.some(([e, r]) => Math.abs(e.x - p.x) < r && Math.abs(e.z - p.z) < r && Math.hypot(e.x - p.x, e.z - p.z) < r);
+    if (t === 0) for (const e of G.units) if (e.alive && e.team === 1) e.seen = see(e.p);
+    for (const b of G.buildings) if (b.alive && b.team !== t && !b.spotted[t] && see(b)) b.spotted[t] = true;
+    if (t === 0) for (const b of G.buildings) if (b.alive && b.team === 1) { b.seen = see(b); if (b.seen) b.known = true; }
+  }
 }
 // walk cycle with knees, low-ready vs raised weapon, aim pitch, recoil and hit flinch
 function animateSoldier(u, m, dt) {

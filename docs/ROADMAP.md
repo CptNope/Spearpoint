@@ -6,7 +6,7 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 | Shipped (v0.4 Tactics) | Shipped (v0.5 Combined arms) | Next (v0.6–v1.0) |
 |---|---|---|
-| ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid; ✅ engineers (capture, repair) | ✅ Settings, ✅ alerts, ✅ **instanced units** (1,227 → 47 draw calls); ⚪ audio layers |
+| ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid; ✅ engineers (capture, repair) | ✅ Settings, ✅ alerts, ✅ **instanced units** (1,227 → 47 draw calls), ✅ engines, ambience and voice lines |
 | ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ✅ Walls and gates; ✅ APC | ⚪ Maps, skirmish setup, difficulty, saves |
 | ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ✅ **Grid fog of war and artillery** | ⚪ Terrain line of sight, AI personalities |
 
@@ -120,7 +120,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Instanced infantry** | L | ✅ One `InstancedMesh` per body part per team. Target: under 400 draw calls at the population cap. Shipped for vehicles too: about 190 units on the field went from **1,227 draw calls to 47** ([ADR 0034](adr/0034-instanced-units.md)) |
 | Fixed 30 Hz timestep with interpolation | M | Supersedes ADR 0013. Unblocks replays and saves. |
 | **Settings menu** | S | ✅ Sensitivity, invert Y, shadow quality, render scale, volume, all stored in localStorage. Opens from the start screen and on pause; controller-navigable ([ADR 0033](adr/0033-settings-and-alerts.md)) |
-| More audio | M | Engines, ambience, short voice lines ("Unit ready", "Base under attack"). Builds on the layered gunfire from v0.3 ([ADR 0021](adr/0021-weapon-feel.md)). |
+| **More audio** | M | ✅ Engines, ambience, short voice lines ("Unit ready", "Base under attack"). Builds on the layered gunfire from v0.3 ([ADR 0021](adr/0021-weapon-feel.md)). Shipped: four engine voices on the nearest vehicles, wind by camera height, a distant-battle rumble, spoken alerts through the browser's speech, all procedural ([ADR 0035](adr/0035-soundscape.md)) |
 | Control rebinding and sensitivity | S | 🟡 Sensitivity per device and invert Y shipped with Settings. Button and key remapping still to do. |
 | **Alerts** | S | ✅ Minimap pings, and the space bar jumps to the last alert. Shipped: located alerts for attacks, losses, units ready and squads under fire; Space or a click on the toast jumps there, again for older ones ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | Hit decals, rubble, better deaths | M | Visual feedback. |
@@ -198,6 +198,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 48 | The AI uses its APC only to carry engineers, never to ferry infantry into an assault | `ai.js` | Low | v0.7, with AI personalities |
 | 49 | Sight isn't blocked by hills or trees (the fog grid has no line-of-sight occlusion) | `fog.js` | Medium | v0.7, with new maps |
 | 50 | The AI uses artillery lightly (8–14 shells a match) and never places spotters on purpose | `ai.js` | Low | v0.7, with AI personalities |
+| 51 | Voice lines use the browser's speech synthesis, so the voice varies by system (and some have none); there's no positional (stereo) audio | `soundscape.js` | Low | A recorded voice pack and panning, if assets are added |
 
 ## Risks
 

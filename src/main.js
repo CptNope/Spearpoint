@@ -5,6 +5,7 @@ import { MAP } from './config.js';
 import { buildWorld, EDGE, groundY, POINTS, walkable } from './world.js';
 import { initFog, setFogStrength } from './fog.js';
 import { flush as flushInstances } from './instancing.js';
+import { updateSoundscape } from './soundscape.js';
 import { apply as applySettings, buildPanel, reset as resetSettings } from './settings.js';
 import { placeBuilding, spawnSquad, spawnVehicle } from './entities.js';
 import { sim, syncUnit } from './sim.js';
@@ -104,6 +105,7 @@ function loop(now) {
   updateFx(live ? dt : 0);
   setFogStrength(G.mode === 'cmd' ? 1 : 0.4);   // lighter fog when you see through a soldier's eyes
   flushInstances();   // every unit part into its instanced mesh (ADR 0034)
+  updateSoundscape(dt);   // engines, wind, distant battle (ADR 0035)
   renderer.render(scene, camera);
   drawOverlay();
   if (G.started) { hudT -= dt; if (hudT <= 0) { hudT = 0.2; hudSlow(); } hudFast(); drawMini(); }

@@ -19,9 +19,11 @@ export function toast(msg, kind, at) {
 /* ---------- alerts (ADR 0033): a toast with a place. It pings the minimap, and Space (controller: left-stick click,
    touch: tap the toast) takes the command camera there; pressing again steps back through older alerts ---------- */
 let lastBeep = -99;
-export function alert(msg, kind, x, z) {
+// voice: an optional spoken line [text, seconds before it may repeat, urgent] (ADR 0035)
+export function alert(msg, kind, x, z, voice) {
   const at = { x, z };
   toast(msg, kind, at);
+  if (voice) say(...voice);
   G.alerts.unshift({ x, z, t: G.time, kind, msg }); if (G.alerts.length > 12) G.alerts.length = 12;
   G.alertIdx = -1;
   if (kind === 'bad' && G.time - lastBeep > 6) { lastBeep = G.time; sound(null, 'alert'); }
@@ -181,6 +183,7 @@ import { upgradeCost as upCost } from './entities.js';
 import { interactTarget, artyAim } from './player.js';
 import { fogMinimap } from './fog.js';
 import { sound } from './fx.js';
+import { say } from './soundscape.js';
 import { upgradeEffects, researchEffects, repairEffects, placePowerText } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own
 function fxHTML(lines) {

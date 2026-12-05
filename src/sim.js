@@ -4,6 +4,7 @@ import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMB
 import { G, pop, powerOf, supplyOf } from './state.js';
 import { stamp, visibleTo, refreshFogTexture } from './fog.js';
 import { detach } from './instancing.js';
+import { say } from './soundscape.js';
 import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } from './world.js';
 import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
 import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
@@ -517,7 +518,7 @@ function complete(b, q) {
   if (q.kind === 'squad' || q.kind === 'veh') {
     const sq = q.kind === 'squad' ? spawnSquad(b.team, q.key, b.exit.x, b.exit.z, b.rot) : spawnVehicle(b.team, q.key, b.exit.x, b.exit.z, b.rot);
     if (q.key !== 'harvester') sq.order = { type: 'move', x: b.rally.x + rand(-4, 4), z: b.rally.z + rand(-4, 4) };
-    if (b.team === 0) alert((q.kind === 'squad' ? SQUADS[q.key].name : VEHICLES[q.key].name) + ' ready: ' + sq.call, 'good', b.x, b.z);
+    if (b.team === 0) alert((q.kind === 'squad' ? SQUADS[q.key].name : VEHICLES[q.key].name) + ' ready: ' + sq.call, 'good', b.x, b.z, ['Unit ready', 4]);
     sq.fresh = true;
   } else if (q.kind === 'upgrade') {
     applyLevel(b);
@@ -722,7 +723,7 @@ function powerTick() {
   for (const pl of G.players) {
     const was = pl.power.f, now = powerOf(pl.team);
     pl.power = now;
-    if (pl.team === 0 && now.f !== was) toast(now.f < 1 ? `Low power: ${now.draw} needed, ${now.supply} supplied. Your structures run at half speed` : 'Power restored', now.f < 1 ? 'bad' : 'good');
+    if (pl.team === 0 && now.f !== was) { toast(now.f < 1 ? `Low power: ${now.draw} needed, ${now.supply} supplied. Your structures run at half speed` : 'Power restored', now.f < 1 ? 'bad' : 'good'); say(now.f < 1 ? 'Low power' : 'Power restored', 15, now.f < 1); }
   }
 }
 export { harvestTick };

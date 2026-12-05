@@ -1,6 +1,6 @@
 # ADR 0033: Settings kept in the browser, opened by pausing; alerts you can jump to
 
-- **Status:** Accepted
+- **Status:** Accepted, extended by [ADR 0035](0035-soundscape.md) (sound settings, voice lines on alerts)
 - **Date:** 2026-12-05
 - **Area:** UI
 

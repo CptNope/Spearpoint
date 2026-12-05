@@ -5,7 +5,23 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.6: audio layers, key remapping, fixed timestep, hit decals.
+- Rest of v0.6: key remapping, fixed timestep, hit decals and better deaths.
+
+## [0.6.0-alpha.3] — 2026-12-05
+
+The soundscape (ADR 0035).
+
+### Added
+- **Engines:** the four nearest vehicles, and always the one you drive, have an engine that rises in pitch with speed. Tanks and artillery rumble low; scout cars are higher. In the command view you hear what the camera is looking at.
+- **Ambience:**
+  - **Wind:** stronger high above the field, with gusts.
+  - **Distant battle:** a rumble that swells with shooting anywhere on the map and fades in about ten seconds when it stops.
+- **Voice announcements:** "Unit ready", "Construction complete", "Base under attack", "Unit lost", "Structure lost", "Enemy structure destroyed", "Structure captured", "Low power", "Power restored". They use the browser's speech, each throttled.
+- **Settings:** an engines and ambience slider, and a voice announcements toggle.
+- `tests/audio_test.py`: 11 checks, reading the live audio graph and recording speech through a fake speech engine.
+
+### Fixed
+- **Artillery test race:** a shell already in the air could hide the new one. The test now identifies the new shell directly.
 
 ## [0.6.0-alpha.2] — 2026-12-05
 

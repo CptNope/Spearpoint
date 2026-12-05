@@ -2,9 +2,10 @@
 // localStorage when the browser allows it (it can be unavailable or throw, so every access is guarded).
 import { renderer, sun } from './engine.js';
 import { setVolume } from './fx.js';
+import { setAmbience, setVoice } from './soundscape.js';
 
 const KEY = 'spearpoint.settings.v1';
-export const DEFAULTS = { mouseSens: 1, padSens: 1, touchSens: 1, invertY: false, shadows: 'high', renderScale: 1, volume: 0.8 };
+export const DEFAULTS = { mouseSens: 1, padSens: 1, touchSens: 1, invertY: false, shadows: 'high', renderScale: 1, volume: 0.8, ambience: 0.6, voice: true };
 export const S = { ...DEFAULTS };
 try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in DEFAULTS) if (typeof saved[k] === typeof DEFAULTS[k]) S[k] = saved[k]; } catch (e) { /* no storage: defaults */ }
 
@@ -18,7 +19,7 @@ export function apply() {
   const size = SHADOW[S.shadows] ?? 2048;
   sun.castShadow = size > 0;
   if (size && sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  setVolume(S.volume);
+  setVolume(S.volume); setAmbience(S.ambience); setVoice(S.voice);
   dispatchEvent(new Event('resize'));   // the canvas picks up the new pixel ratio
 }
 export function set(k, v) { S[k] = v; apply(); save(); }
@@ -36,6 +37,8 @@ const ROWS = [
   ['renderScale', 'Render scale', 'range', 0.5, 1, 0.05, v => `${Math.round(v * 100)}%`],
   ['Sound'],
   ['volume', 'Volume', 'range', 0, 1, 0.05, v => `${Math.round(v * 100)}%`],
+  ['ambience', 'Engines and ambience', 'range', 0, 1, 0.05, v => `${Math.round(v * 100)}%`],
+  ['voice', 'Voice announcements', 'check'],
 ];
 export function buildPanel(el) {
   const rows = ROWS.map(r => {

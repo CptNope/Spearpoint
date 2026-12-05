@@ -86,8 +86,10 @@ async def main():
         sub = await page.evaluate("() => document.querySelector('#meSub').textContent")
         check(sub.startswith('Range '), f'the HUD shows the range ({sub[:60]!r})')
         r = await page.evaluate(f"""async () => {{ {JS} const pl = await import('./src/player.js'); const aim = pl.artyAim(A); A.cool = 0; A.mag = 1;
-          const n0 = G.projectiles.length; G.fireQueued = true; G.frozen = false; for (let i = 0; i < 30 && G.projectiles.length <= n0; i++) await new Promise(r => setTimeout(r, 100)); G.frozen = true;   // up to 3 s for the gun to line up and fire
-          const pr = G.projectiles[G.projectiles.length - 1]; return [G.projectiles.length > n0, pr ? Math.round(Math.hypot(pr.to.x - aim.x, pr.to.z - aim.z)) : null]; }}""")
+          // shells it fired on its own may still be in the air: look for a new one from this gun, not a longer list
+          const old = new Set(G.projectiles), mine = () => G.projectiles.find(p => p.src === A && !old.has(p));
+          G.fireQueued = true; G.frozen = false; for (let i = 0; i < 30 && !mine(); i++) await new Promise(r => setTimeout(r, 100)); G.frozen = true;   // up to 3 s to line up and fire
+          const pr = mine(); return [!!pr, pr ? Math.round(Math.hypot(pr.to.x - aim.x, pr.to.z - aim.z)) : null]; }}""")
         check(r[0] and r[1] is not None and r[1] <= 4, f'firing sends a shell to the marked spot (scatter {r[1]} m)')
 
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))

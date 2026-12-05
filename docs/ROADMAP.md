@@ -6,7 +6,7 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 
 | Shipped (v0.3) | Shipped (v0.4 Tactics) | Now (v0.5 Combined arms) and next (v0.6–v1.0) |
 |---|---|---|
-| ✅ New soldier and vehicle models, animation | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid, ✅ engineers; ⚪ APC, artillery, walls |
+| ✅ New soldier and vehicle models, animation | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid, ✅ engineers, ✅ walls and gates; ⚪ APC, artillery |
 | ✅ Shooting feel: viewmodels, aiming down sights, tracers, impacts, sound | ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ⚪ Settings, audio layers, instanced infantry |
 | ✅ Controller and touch controls | ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ⚪ Maps, skirmish setup, difficulty, saves |
 
@@ -19,7 +19,7 @@ timeline
     v0.3 Look, feel and input : New soldier and vehicle models : Viewmodels, aiming down sights, recoil : Tracers, impacts, layered sound : Controller and touch
     v0.3.1 Polish and images : Sight alignment and tracer fixes : Staged screenshots and gameplay GIF
     v0.4 Tactics : AI sieges, scouting and flanking : Pathfinding rebuild and fair map : Suppression and cover : Waypoints, control groups and stances : Repair
-    v0.5 Combined arms : Power grid and engineers : APC transport : Artillery and spotting : Walls and gates
+    v0.5 Combined arms : Power grid and engineers : Walls and gates : APC transport : Artillery and spotting
     v0.6 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep
     v0.7 Content : Two more maps : Skirmish setup : AI personalities and difficulty
     v1.0 Release : Saves : Tutorial mission : Encyclopedia
@@ -108,10 +108,10 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | Feature | Size | Status | Notes |
 |---|:-:|---|---|
 | **Power grid** | M | ✅ | Power plants; structures run at 50% speed when power is short (classic C&C tension). Shipped: supply and draw per structure, half output below half health, meter and build-menu power, placement warning, the AI builds plants ahead of need ([ADR 0029](adr/0029-power-grid-and-engineers.md)) |
-| **Engineers** | M | ✅ | Capture enemy structures and repair friendly ones in the field. Shipped: capture below 50% health (one engineer used, HQ excluded), free repair of structures and vehicles, idle auto-repair; the AI keeps one team for repairs |
+| **Engineers** | M | ✅ | Capture enemy structures and repair friendly ones in the field. Shipped: capture below 50% health (one engineer used, HQ excluded), free repair of structures and vehicles, idle auto-repair. The AI repairs with them and captures siege objectives (holding fire so they survive); an engineer you control captures with F |
+| **Walls and gates** | M | ✅ | Drag to build. They mark the nav grid. Shipped: 2 m segments laid by two clicks or a drag; gates that open for their own side only (a clearance map per team); a warning, not a refusal, when walls seal you in; the AI breaches walls on its way ([ADR 0030](adr/0030-walls-gates-and-ai-capture.md)) |
 | APC | L | ⚪ | Carries one squad. A possessed squad leader can mount and dismount with F. Needs the waypoint work first. |
 | Artillery | M | ⚪ | Long range and needs spotting. Arrives with **grid fog of war**, which replaces the proximity model in ADR 0014. |
-| Walls and gates | M | ⚪ | Drag to build. They mark the nav grid. |
 
 ## v0.6 — Feel and performance ⚪
 
@@ -189,9 +189,11 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 39 | ~~Tank and AT team buttons always looked locked ("Needs … level 2") even after the upgrade, though clicking them worked~~ | `hud.js` | — | ✅ Fixed in v0.4: the card and the queue share `canEnqueue()` |
 | 40 | ~~A defensive squad whose chase ended by reaching the enemy's last position stayed there instead of returning~~ | `sim.js` | — | ✅ Fixed in v0.4 |
 | 41 | The AI's scout heads for the mirror of its own base first, which is where your HQ starts. That's what a human would guess on a mirrored map, but it never has to search | `ai.js` | Low | Revisit with more maps (v0.7) |
-| 42 | The AI never uses engineers to capture, only to repair, so a human has a tool the AI doesn't | `ai.js` | Medium | v0.5: send engineers with sieges once the objective is weakened |
-| 43 | An engineer you control repairs what it stands next to but can't capture (there's no capture key in direct control) | `player.js` | Low | v0.5, with the APC's F key |
+| 42 | ~~The AI never uses engineers to capture, only to repair~~ | `ai.js` | — | ✅ Fixed in v0.5: engineers follow sieges and capture the objective (6 of 24 matches) |
+| 43 | ~~An engineer you control can't capture~~ | `player.js` | — | ✅ Fixed in v0.5: F (controller A, touch Capture) |
 | 44 | Two of 48 AI-vs-AI matches ended under 10 minutes (shortest 8:12), after one side lost an early fight; the previous minimum was 9:45. Not linked to power | `ai.js` | Low | Watch in the next soak batches |
+| 45 | The AI never builds walls or gates; it only breaks through yours | `ai.js` | Low | v0.7, with AI personalities |
+| 46 | When breaching, the AI breaks the wall segment most directly on its way, not the weakest one (it ignores a gate that would fall sooner) | `ai.js` | Low | Revisit after playtests |
 
 ## Risks
 

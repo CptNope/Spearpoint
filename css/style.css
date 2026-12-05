@@ -184,6 +184,8 @@ body.dev-touch #card{left:260px;right:144px;width:auto;transform:none;bottom:12p
 #fFire{right:26px;bottom:30px;width:96px;height:96px;border-color:rgba(255,90,60,.8)!important;background:rgba(255,90,60,.25)!important}
 #fAim{right:136px;bottom:40px;width:68px;height:68px}
 #fReload{right:44px;bottom:142px;width:62px;height:62px}
+#fUse{right:120px;bottom:200px;width:72px;height:72px;display:none}
+body.can-use #fUse{display:block}
 #tfield .round.on{background:rgba(255,207,90,.35)!important}
 #tstick{left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(12,16,20,.25);pointer-events:none;z-index:3}
 #tstick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(255,255,255,.55)}

@@ -47,8 +47,9 @@ export function groundColor(x, z, h, out) {
 export const OBS = [];
 const OG = new Map(), OC = 12;
 const okey = (i, j) => i + ',' + j;
-export function addObs(x, z, r, top, ref, kind = ref ? 'building' : 'rock') {
-  const o = { x, z, r, top, ref, kind, tall: top - groundY(x, z) > 1.6 };
+// gate: the team whose gate this is (it blocks only the other team); walls and gates are low cover for sight, as in C&C
+export function addObs(x, z, r, top, ref, kind = ref ? 'building' : 'rock', gate) {
+  const o = { x, z, r, top, ref, kind, gate, tall: kind !== 'wall' && kind !== 'gate' && top - groundY(x, z) > 1.6 };
   OBS.push(o);
   const k = okey(Math.floor(x / OC), Math.floor(z / OC));
   if (!OG.has(k)) OG.set(k, []);
@@ -75,7 +76,11 @@ export function eachObs(x, z, fn) {
 // Both rebuild lazily after obstacles change. REG labels connected regions per size class, so an unreachable
 // target is found without searching the whole map.
 export const NC = 2, NN = Math.round(SIZE / NC);
-const NCELL = NN * NN, BLOCK = new Int16Array(NCELL), CLR = new Float32Array(NCELL);
+// Gates (ADR 0030) block only the other team, so each team gets its own clearance map: CLRT[t] treats the other
+// team's gates as blocked and its own as open. CLR points at the map of the team being planned for (use(team)).
+const NCELL = NN * NN, BLOCK = new Int16Array(NCELL), GATE = [new Int16Array(NCELL), new Int16Array(NCELL)];
+const CLRT = [new Float32Array(NCELL), new Float32Array(NCELL)];
+let CLR = CLRT[0], curT = 0;
 const nIdx = (x, z) => { const i = Math.floor((x + HALF) / NC), j = Math.floor((z + HALF) / NC); return i < 0 || j < 0 || i >= NN || j >= NN ? -1 : j * NN + i; };
 const cellX = i => (i % NN) * NC - HALF + NC / 2, cellZ = i => Math.floor(i / NN) * NC - HALF + NC / 2;
 for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const x = cellX(j * NN + i), z = cellZ(j * NN + i); if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) BLOCK[j * NN + i] = 1; }
@@ -86,14 +91,18 @@ function navMark(o, d) {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     if (i < 0 || j < 0 || i >= NN || j >= NN) continue;
     const k = j * NN + i, dx = Math.max(0, Math.abs(cellX(k) - o.x) - NC / 2), dz = Math.max(0, Math.abs(cellZ(k) - o.z) - NC / 2);
-    if (dx * dx + dz * dz < o.r * o.r) BLOCK[k] += d;
+    if (dx * dx + dz * dz < o.r * o.r) (o.gate === undefined ? BLOCK : GATE[o.gate])[k] += d;
   }
   dirty = true;
 }
 // two-pass chamfer distance transform (1, √2): metres from each cell centre to the nearest blocked cell's edge
 function rebuild() {
+  for (let t = 0; t < 2; t++) chamfer(CLRT[t], GATE[1 - t]);
+  REG.clear(); dirty = false;
+}
+function chamfer(CLR, foe) {
   const INF = 1e6, D = 1.4142;
-  for (let k = 0; k < NCELL; k++) CLR[k] = BLOCK[k] > 0 ? 0 : INF;
+  for (let k = 0; k < NCELL; k++) CLR[k] = BLOCK[k] > 0 || foe[k] > 0 ? 0 : INF;
   for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) {
     const k = j * NN + i; let v = CLR[k]; if (!v) continue;
     if (i > 0) v = Math.min(v, CLR[k - 1] + 1); if (j > 0) { v = Math.min(v, CLR[k - NN] + 1); if (i > 0) v = Math.min(v, CLR[k - NN - 1] + D); if (i < NN - 1) v = Math.min(v, CLR[k - NN + 1] + D); }
@@ -105,14 +114,15 @@ function rebuild() {
     CLR[k] = v;
   }
   for (let k = 0; k < NCELL; k++) if (CLR[k]) CLR[k] = CLR[k] * NC - NC / 2;
-  REG.clear(); dirty = false;
 }
 const ready = () => { if (dirty) rebuild(); };
+const use = (team = 0) => { ready(); curT = team === 1 ? 1 : 0; CLR = CLRT[curT]; };
 // size classes: infantry share one; vehicles get their radius plus a little margin, rounded to 0.25 m
 export const sizeClass = r => (r <= 0.6 ? 0.6 : Math.ceil((r + 0.3) * 4) / 4);
 const REG = new Map(), QUEUE = new Int32Array(NCELL);
 function regions(rad) {
-  let L = REG.get(rad); if (L) return L;
+  const key = curT * 100 + rad;
+  let L = REG.get(key); if (L) return L;
   L = new Int32Array(NCELL); let id = 0;
   for (let k0 = 0; k0 < NCELL; k0++) {
     if (L[k0] || CLR[k0] < rad) continue;
@@ -125,7 +135,7 @@ function regions(rad) {
       if (k < NCELL - NN && !L[k + NN] && CLR[k + NN] >= rad) { L[k + NN] = id; QUEUE[t++] = k + NN; }
     }
   }
-  REG.set(rad, L); return L;
+  REG.set(key, L); return L;
 }
 const fits = (k, rad) => k >= 0 && CLR[k] >= rad;
 // nearest cell (by rings) that fits, optionally restricted to one region
@@ -145,8 +155,14 @@ function nearestFit(k, rad, region, L) {
   }
   return -1;
 }
-export function walkable(x, z, r = 0.45) { ready(); return fits(nIdx(x, z), sizeClass(r)); }
-export function clearance(x, z) { ready(); const k = nIdx(x, z); return k < 0 ? 0 : CLR[k]; }
+export function walkable(x, z, r = 0.45, team = 0) { use(team); return fits(nIdx(x, z), sizeClass(r)); }
+export function clearance(x, z, team = 0) { use(team); const k = nIdx(x, z); return k < 0 ? 0 : CLR[k]; }
+// can a unit of this size and team get next to (x, z)? False when the spot is walled in against it
+export function reachable(ax, az, bx, bz, radius = 0.45, team = 0) {
+  use(team); const rad = sizeClass(radius), L = regions(rad);
+  const s = nearestFit(nIdx(ax, az), rad), t = nearestFit(nIdx(bx, bz), rad);
+  return s >= 0 && t >= 0 && L[s] === L[t];
+}
 // true if a disc of radius rad can slide from a to b (samples every half cell)
 function lineClear(ax, az, bx, bz, rad) {
   const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / (NC * 0.5));
@@ -166,8 +182,8 @@ function hpop() {
 export const navStats = { searches: 0, expanded: 0, retargeted: 0 };
 // waypoints (excluding the start) for a unit of radius `radius`, or null if it can't move at all.
 // An unreachable target is replaced by the nearest reachable cell, so callers always get somewhere useful to go.
-export function findPath(sx, sz, tx, tz, radius = 0.45) {
-  ready();
+export function findPath(sx, sz, tx, tz, radius = 0.45, team = 0) {
+  use(team);
   const rad = sizeClass(radius), L = regions(rad);
   const s = nearestFit(nIdx(sx, sz), rad); if (s < 0) return null;
   const region = L[s];
@@ -215,14 +231,21 @@ export function findPath(sx, sz, tx, tz, radius = 0.45) {
   if (approach) out.push(approach);
   return out;
 }
-// would an obstacle of radius r at (x, z) cut any of `points` off from `from` for a unit of radius `unitR`?
-export function wouldCutOff(x, z, r, from, points, unitR) {
-  const o = { x, z, r }; navMark(o, 1); ready();
-  const rad = sizeClass(unitR), L = regions(rad), s = nearestFit(nIdx(from.x, from.z), rad), home = s < 0 ? -1 : L[s];
-  let cut = home < 0;
-  for (const p of points) { if (cut) break; const k = nearestFit(nIdx(p.x, p.z), rad); if (k < 0 || L[k] !== home) cut = true; }
+// would an obstacle of radius r at (x, z) newly cut any of `points` off from `from` for a unit of radius `unitR` on
+// `team`'s map? Points already cut off (say, by walls with no gate yet) don't count against a new structure.
+export function wouldCutOff(x, z, r, from, points, unitR, team = 0) {
+  const rad = sizeClass(unitR);
+  const linked = () => { const L = regions(rad), s = nearestFit(nIdx(from.x, from.z), rad), home = s < 0 ? -1 : L[s]; return points.map(p => { const k = nearestFit(nIdx(p.x, p.z), rad); return home >= 0 && k >= 0 && L[k] === home; }); };
+  use(team); const before = linked();
+  const o = { x, z, r }; navMark(o, 1); use(team);
+  const after = linked();
   navMark(o, -1);
-  return cut;
+  return before.some((b, i) => b && !after[i]);
+}
+// which of `points` can't be reached from `from` right now (walls, for the "sealed in" warning)
+export function cutOffNow(from, points, unitR, team = 0) {
+  use(team); const rad = sizeClass(unitR), L = regions(rad), s = nearestFit(nIdx(from.x, from.z), rad), home = s < 0 ? -1 : L[s];
+  return points.filter(p => { const k = nearestFit(nIdx(p.x, p.z), rad); return home < 0 || k < 0 || L[k] !== home; });
 }
 
 /* ---------- ray queries ---------- */

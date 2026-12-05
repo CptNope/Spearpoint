@@ -11,7 +11,7 @@ import { toast } from './hud.js';
 /* ---------- movement ---------- */
 // every path request goes through here so the counters in G.nav see it
 function navPath(u, x, z) {
-  const t0 = performance.now(), p = findPath(u.p.x, u.p.z, x, z, u.radius);
+  const t0 = performance.now(), p = findPath(u.p.x, u.p.z, x, z, u.radius, u.team);
   G.nav.ms += performance.now() - t0; G.nav.calls++; if (!p) G.nav.fails++;
   return p;
 }
@@ -287,6 +287,7 @@ function findTarget(u, from, W, team) {
   }
   for (const b of G.buildings) {
     if (!b.alive || b.team === team) continue;
+    if (b.spare && b.spare.team === team && G.time < b.spare.until) continue;   // our engineers are about to capture it (AI, ADR 0030)
     let d = dxz(b, from) - b.r; if (d > W.range) continue;
     d = Math.max(1, d) * pref.bld + 8; if (b === fav) d *= 0.2; c.push([d, b]);
   }
@@ -537,7 +538,7 @@ function separate() {
     }
   }
   for (const a of A) {
-    eachObs(a.p.x, a.p.z, o => { const dx = a.p.x - o.x, dz = a.p.z - o.z, d = Math.hypot(dx, dz), m = o.r + a.radius; if (d < m && d > 1e-4) { a.p.x = o.x + dx / d * m; a.p.z = o.z + dz / d * m; if (a.kind === 'veh') a.vel *= 0.9; } });
+    eachObs(a.p.x, a.p.z, o => { if (o.gate === a.team) return; const dx = a.p.x - o.x, dz = a.p.z - o.z, d = Math.hypot(dx, dz), m = o.r + a.radius; if (d < m && d > 1e-4) { a.p.x = o.x + dx / d * m; a.p.z = o.z + dz / d * m; if (a.kind === 'veh') a.vel *= 0.9; } });
     a.p.x = clamp(a.p.x, -EDGE, EDGE); a.p.z = clamp(a.p.z, -EDGE, EDGE); a.p.y = groundY(a.p.x, a.p.z);
   }
 }
@@ -624,6 +625,12 @@ function buildingVisual(b, dt) {
   const m = b.m;
   m.ring.visible = G.selB === b;
   if (m.fl) { b.flash = (b.flash || 0) - dt; m.fl.visible = b.flash > 0; }
+  // gates slide open while any of their own side's units are close, and shut again after
+  if (m.doors && b.alive) {
+    let near = false; for (const u of G.units) if (u.alive && u.team === b.team && Math.abs(u.p.x - b.x) < 9 && Math.abs(u.p.z - b.z) < 9 && Math.hypot(u.p.x - b.x, u.p.z - b.z) < 8) { near = true; break; }
+    b.open = clamp((b.open || 0) + (near ? 2 : -1.2) * dt, 0, 1);
+    m.doors.forEach((d, i) => { d.position.x = (i ? 1 : -1) * (1.75 + b.open * 2.4); });
+  }
   if (m.glow && b.alive) { const on = supplyOf(b) / (b.B.supply * (b.B.lvlPower ? b.B.lvlPower[b.lvl - 1] : 1)); m.glow.material.color.setHex(on >= 1 ? 0x7fe3ff : on > 0 ? 0x3c7a8c : 0x1d2a30); }
   if (b.alive && b.built >= 1 && b.hp < b.maxhp * 0.4) { b.smokeT -= dt; if (b.smokeT <= 0) { b.smokeT = 0.25; smoke(V(b.x + rand(-b.r, b.r) * 0.5, b.y + b.B.h, b.z + rand(-b.r, b.r) * 0.5), 1.4); } }
   if (!b.alive) { b.dead += dt; m.g.position.y = b.y - b.dead * (b.sold ? 2 : 1.4); if (b.dead > 6 && !b.gone) { b.gone = true; m.g.parent && m.g.parent.remove(m.g); } }

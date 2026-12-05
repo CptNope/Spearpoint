@@ -2,13 +2,13 @@
 import { THREE, camera, ghost, sky, sun, SUN, setShadow, V, clamp, lerp, smooth, fwd, rgt, rand, wrapA } from './engine.js';
 import { G } from './state.js';
 import { groundY, rayGround, rayObs, raySph, EDGE } from './world.js';
-import { setLeader, tclass, dmgMult } from './entities.js';
-import { muzzle, launch, clearGoal } from './sim.js';
+import { setLeader, tclass, dmgMult, consume, captureBuilding } from './entities.js';
+import { muzzle, launch, clearGoal, engReach, capturable } from './sim.js';
 import { makeViewmodel, EYE_Y } from './models.js';
 import { sound } from './fx.js';
 import { toast } from './hud.js';
 import { doPing } from './fx.js';
-import { TEAM } from './config.js';
+import { TEAM, ENGINEER } from './config.js';
 
 G.trans = 1;
 const CP = V(), CL = V(), fromP = V(), fromQ = new THREE.Quaternion(), TD = V();
@@ -127,6 +127,22 @@ export function sendSquad() {
   if (t < 0) { toast('Aim at the ground to send your squad'); return; }
   const x = clamp(camera.position.x + TD.x * t, -EDGE, EDGE), z = clamp(camera.position.z + TD.z * t, -EDGE, EDGE);
   P.sq.hold = { x, z, h: G.yaw }; P.sq.follow = false; doPing(x, z); toast(P.sq.call + ' moving to your mark');
+}
+// the interact key (F, controller A, the touch Use button): for now an engineer you control captures the enemy structure
+// it stands beside (ADR 0030); the APC will use the same key to mount and dismount
+export function interactTarget() {
+  const P = G.P; if (!P || !P.alive || P.type !== 'engineer') return null;
+  let best = null, bd = 1e9;
+  for (const b of G.buildings) { if (b.team === P.team || !capturable(b) || !engReach(P, b)) continue; const d = Math.hypot(b.x - P.p.x, b.z - P.p.z) - b.r; if (d < bd) { bd = d; best = b; } }
+  if (!best) return null;
+  const pc = Math.round(best.hp / best.maxhp * 100), ok = pc < ENGINEER.captureBelow * 100;
+  return { b: best, ok, text: ok ? `F: capture the enemy ${best.B.name.toLowerCase()}` : `Enemy ${best.B.name.toLowerCase()} at ${pc}%: capture below ${ENGINEER.captureBelow * 100}%` };
+}
+export function interact() {
+  const it = interactTarget();
+  if (!it) { if (G.P && G.P.type === 'engineer') toast('Get next to an enemy structure to capture it (not an HQ)'); return; }
+  if (!it.ok) { toast(it.text); return; }
+  consume(G.P); captureBuilding(it.b, G.P.team);
 }
 export function toggleFollow() {
   const P = G.P; if (!P || P.kind !== 'inf') return; const sq = P.sq;

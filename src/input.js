@@ -1,14 +1,14 @@
 // Keyboard, mouse, selection, orders, building placement and HUD button wiring.
 import { renderer, camera, scene, clamp, fwd, rgt, V } from './engine.js';
 import { G, mineSquads, selectedSquads, listOrder, groupSquads } from './state.js';
-import { BUILDINGS, ECON, ENGINEER } from './config.js';
+import { BUILDINGS, ECON, ENGINEER, WALL } from './config.js';
 import { rayGround, raySph, groundY, oreAt, EDGE } from './world.js';
-import { canPlace, placeBuilding, destroyBuilding } from './entities.js';
+import { canPlace, placeBuilding, destroyBuilding, sealedOff } from './entities.js';
 import { enqueue, cancelQueue, clearGoal, isEng, capturable } from './sim.js';
-import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, setCancelPlacing, startReload } from './player.js';
+import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, setCancelPlacing, startReload, interact } from './player.js';
 import { toast, project, m2w } from './hud.js';
 import { doPing } from './fx.js';
-import { makeGhost } from './models.js';
+import { makeGhost, tintGhost } from './models.js';
 
 const $ = s => document.querySelector(s);
 export const K = {};
@@ -105,11 +105,68 @@ export function startPlacing(type) {
   G.placing = { type, ghost: makeGhost(type, B), ok: false, reason: '' };
   updatePlacing(mouse.x, mouse.y);
 }
-export function cancelPlacing() { if (!G.placing) return; scene.remove(G.placing.ghost.g); G.placing = null; }
+export function cancelPlacing() { if (!G.placing) return; scene.remove(G.placing.ghost.g); for (const g of G.placing.pool || []) scene.remove(g.g); G.placing = null; }
 setCancelPlacing(cancelPlacing);
+
+/* walls (ADR 0030): the first click sets the start, the second (or the end of a drag) lays 2 m segments to it */
+function wallSegments(a, p) {
+  const dx = p.x - a.x, dz = p.z - a.z, L = Math.min(Math.hypot(dx, dz), WALL.maxLen), n = Math.floor(L / WALL.seg) + 1;
+  const ux = L ? dx / Math.hypot(dx, dz) : 1, uz = L ? dz / Math.hypot(dx, dz) : 0, rot = Math.atan2(-uz, ux);
+  return Array.from({ length: n }, (_, i) => ({ x: a.x + ux * WALL.seg * i, z: a.z + uz * WALL.seg * i, rot }));
+}
+function updateWall(pl, p) {
+  let segs = pl.a ? wallSegments(pl.a, p) : [{ x: p.x, z: p.z, rot: 0 }];
+  if (pl.a && pl.chain) segs = segs.length > 1 ? segs.slice(1) : [];   // continuing a wall: its first point is already built
+  pl.pool = pl.pool || [];
+  while (pl.pool.length < segs.length) pl.pool.push(makeGhost('wall', BUILDINGS.wall));
+  let ok = 0, cost = 0, why = '';
+  const left = G.players[0].credits;
+  pl.pool.forEach((g, i) => {
+    const sg = segs[i]; g.g.visible = !!sg; if (!sg) return;
+    const r = canPlace(0, 'wall', sg.x, sg.z), afford = cost + BUILDINGS.wall.cost <= left;
+    sg.ok = !r && afford; if (sg.ok) { ok++; cost += BUILDINGS.wall.cost; } else if (!why) why = r || 'Not enough credits';
+    g.g.position.set(sg.x, groundY(sg.x, sg.z), sg.z); g.g.rotation.y = sg.rot; tintGhost(g, sg.ok);
+  });
+  pl.ghost.g.visible = false;
+  pl.segs = segs; pl.ok = ok > 0; pl.cost = cost; if (!segs.length) { pl.ok = false; pl.reason = 'Move away from the end of the wall'; return; }
+  pl.reason = !pl.a ? (pl.ok ? '' : why) : `${ok} of ${segs.length} segments · ${cost} credits${why && ok < segs.length ? ' · red: ' + why.toLowerCase() : ''}`;
+}
+function confirmWall(pl, shift) {
+  if (!pl.a) { if (!pl.ok) { toast(pl.reason || 'Can’t build there'); return; } pl.a = { x: pl.segs[0].x, z: pl.segs[0].z }; return 'anchored'; }
+  const built = pl.segs.filter(sg => sg.ok);
+  if (!built.length) { toast(pl.reason || 'Can’t build there'); return; }
+  for (const sg of built) { G.players[0].credits -= BUILDINGS.wall.cost; placeBuilding(0, 'wall', sg.x, sg.z, false, sg.rot); }
+  G.stats.built += built.length;
+  const skipped = pl.segs.length - built.length, end = pl.segs[pl.segs.length - 1];
+  toast(`Wall: ${built.length} segments, ${built.length * BUILDINGS.wall.cost} credits` + (skipped ? ` (${skipped} skipped)` : ''), 'good');
+  warnSealed();
+  if (shift) { pl.a = { x: end.x, z: end.z }; pl.chain = true; updatePlacing(mouse.x, mouse.y); } else cancelPlacing();
+}
+// a wall that seals your own production or docks off from your HQ is allowed (you may be about to add a gate), but say so
+function warnSealed() {
+  const cut = sealedOff(0);
+  if (cut.length) toast(`Your walls seal in your ${[...new Set(cut.map(b => b.B.name.toLowerCase()))].join(' and ')}: add a gate`, 'bad');
+}
+// a gate snaps onto your nearest wall line and replaces the segments under it
+function gateSnap(p) {
+  let best = null, bd = 5;
+  for (const b of G.buildings) if (b.alive && b.team === 0 && b.type === 'wall') { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; best = b; } }
+  if (!best) return { x: Math.round(p.x), z: Math.round(p.z), rot: 0, on: false };
+  const ux = Math.cos(best.rot), uz = -Math.sin(best.rot), t = (p.x - best.x) * ux + (p.z - best.z) * uz;
+  return { x: best.x + ux * t, z: best.z + uz * t, rot: best.rot, on: true };
+}
+
 export function updatePlacing(mx, my) {
   const pl = G.placing; if (!pl) return;
   const p = groundAt(mx, my); if (!p) return;
+  if (pl.type === 'wall') { updateWall(pl, p); return; }
+  if (pl.type === 'gate') {
+    const q = gateSnap(p); pl.x = q.x; pl.z = q.z; pl.rot = q.rot; pl.reason = canPlace(0, 'gate', q.x, q.z); pl.ok = !pl.reason;
+    if (pl.ok && G.players[0].credits < BUILDINGS.gate.cost) { pl.ok = false; pl.reason = 'Not enough credits'; }
+    if (pl.ok && !q.on) pl.reason = 'Tip: drop a gate on one of your walls and it replaces the segments under it';
+    pl.ghost.g.position.set(q.x, groundY(q.x, q.z), q.z); pl.ghost.g.rotation.y = q.rot; pl.ghost.mat.color.setHex(pl.ok ? 0x8dffb0 : 0xff5a3c);
+    return;
+  }
   const x = Math.round(p.x), z = Math.round(p.z);
   pl.x = x; pl.z = z; pl.reason = canPlace(0, pl.type, x, z); pl.ok = !pl.reason;
   if (pl.ok && G.players[0].credits < BUILDINGS[pl.type].cost) { pl.ok = false; pl.reason = 'Not enough credits'; }
@@ -119,10 +176,15 @@ export function updatePlacing(mx, my) {
 export function confirmPlacing(shift, x = mouse.x, y = mouse.y, moveGhost = true) {
   const pl = G.placing; if (!pl) return;
   if (moveGhost) updatePlacing(x, y);
+  if (pl.type === 'wall') return confirmWall(pl, shift);
   if (!pl.ok) { toast(pl.reason || 'Can’t build there'); return; }
   const B = BUILDINGS[pl.type];
+  if (pl.type === 'gate') {   // the wall segments under the gate are removed and refunded
+    for (const w of G.buildings) if (w.alive && w.team === 0 && w.type === 'wall' && Math.hypot(w.x - pl.x, w.z - pl.z) < B.r + 0.6) { G.players[0].credits += w.B.cost; destroyBuilding(w, null, true); }
+  }
   G.players[0].credits -= B.cost; G.stats.built++;
-  const b = placeBuilding(0, pl.type, pl.x, pl.z);
+  const b = placeBuilding(0, pl.type, pl.x, pl.z, false, pl.type === 'gate' ? pl.rot : undefined);
+  if (pl.type === 'gate') setTimeout(warnSealed, 0);
   doPing(pl.x, pl.z, 0xffcf5a);
   if (shift && G.players[0].credits >= B.cost) updatePlacing(x, y); else { cancelPlacing(); G.selB = b; }
 }
@@ -159,7 +221,7 @@ export function bindInput(callbacks) {
       if (k === 'tab' || k === 'escape') { if (k === 'tab') toCommand(); }
       else if (k === 'v') { G.mode = G.mode === 'fp' ? 'tp' : 'fp'; callbacks.startTrans(); }
       else if (k === 'r' && G.P && G.P.alive) startReload(G.P);
-      else if (k === 'g') toggleFollow(); else if (k === 't') sendSquad();
+      else if (k === 'g') toggleFollow(); else if (k === 't') sendSquad(); else if (k === 'f') interact();
       else if (k === 'q') cycleUnit(-1); else if (k === 'e') cycleUnit(1);
       else if (num) { const s = numbered(num)[0]; if (s && s.leader) possess(s.leader); }
     }
@@ -170,7 +232,7 @@ export function bindInput(callbacks) {
     if (!G.started || G.over || G.paused || recentTouch()) return;
     setDevice('kbm');
     if (G.mode === 'cmd') {
-      if (G.placing) { if (e.button === 0) confirmPlacing(e.shiftKey); else if (e.button === 2) cancelPlacing(); return; }
+      if (G.placing) { if (e.button === 0) { if (confirmPlacing(e.shiftKey) === 'anchored') G.placing.dragFrom = { x: e.clientX, y: e.clientY }; } else if (e.button === 2) cancelPlacing(); return; }
       if (e.button === 0) drag = { x: e.clientX, y: e.clientY, on: false };
       else if (e.button === 2) rightClick(e);
       else if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; }
@@ -178,6 +240,8 @@ export function bindInput(callbacks) {
   });
   addEventListener('mouseup', e => {
     if (recentTouch()) return;
+    // a wall can be dragged: press at the start, release at the end
+    if (e.button === 0 && G.placing && G.placing.type === 'wall' && G.placing.dragFrom && Math.hypot(e.clientX - G.placing.dragFrom.x, e.clientY - G.placing.dragFrom.y) > 14) { G.placing.dragFrom = null; confirmPlacing(e.shiftKey, e.clientX, e.clientY); return; }
     if (e.button === 0) { G.firing = false; if (drag) { finishDrag(e); drag = null; $('#box').style.display = 'none'; } }
     if (e.button === 2) G.aiming = false; if (e.button === 1) pan = null;
   });

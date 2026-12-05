@@ -5,7 +5,30 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.5 Combined arms: APC, artillery with grid fog of war, walls and gates.
+- Rest of v0.5 Combined arms: APC, artillery with grid fog of war.
+
+## [0.5.0-alpha.2] — 2026-12-05
+
+Walls and gates, and engineers the AI and your own soldier can capture with (ADR 0030).
+
+### Added
+- **Walls:** 2 m segments at 20 credits each, laid by clicking the start and then the end, or by dragging. The ghost shows every segment, red where one can't go, and the card counts segments and cost. Shift carries on from the end. Towers fire over walls; shots fired by hand hit them.
+- **Gates:** 200 credits, about 7 m wide. Drop one on your wall and it replaces the segments under it (refunded). Your units walk and drive through, with doors that slide open; the enemy can't, on the nav grid or physically.
+- **Sealed-in warning:** a wall that cuts your barracks, factory or refinery docks off from your HQ is allowed, with a warning to add a gate.
+- **AI breaching:** if its tanks can't reach a siege target, the wave breaks the wall or gate segment most directly on its way, widening the gap until tanks fit.
+- **AI capture:** when a siege targets your barracks or factory, the AI's engineers follow the wave and go in once it's below 75%, and the wave holds its fire on the objective while they close in.
+- **Interact key:** an engineer you control captures the enemy structure it stands beside with F (controller A, touch Capture). The HUD says when you're close enough.
+- Combined arms test: 11 more checks (32 in all): F capture and hand-off, walls by clicks and by drag, gate snapping and passability, the sealed-in check.
+
+### Changed
+- **Navigation:** each team has its own clearance map, so gates can be open to one side only. Benchmark unchanged: 100% arrival, 0 failed searches.
+- **"Would block a route":** now fails only for a spot that newly cuts something off, so a walled base can still build.
+
+### Fixed
+- **Captured objectives:** after the AI captured a siege's objective, the wave kept targeting it and the siege stalled for a minute. A captured objective now counts as taken.
+
+### Measured
+- 24 AI-vs-AI matches: 23 in 10–25 min, median 16.4; blue 13, red 11. The AI captured 10 structures in 6 matches.
 
 ## [0.5.0-alpha] — 2026-12-05
 

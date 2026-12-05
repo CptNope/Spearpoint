@@ -172,10 +172,19 @@ export function makeBuilding(team, type, B) {
   const g = new THREE.Group(); const M = TM[team];
   const body = new THREE.Group(); g.add(body);
   const r = { g, body, head: null, barrel: null, fl: null, chev: [], scaffold: null, ring: null, dock: null };
-  // foundation that hides slope
-  add(g, new THREE.CylinderGeometry(B.r + 1.4, B.r + 1.8, 4, 20), CONCRETE2, 0, -1.8, 0).castShadow = false;
+  // foundation that hides slope (walls and gates get a footing that follows their line)
+  if (B.wall) add(g, box(type === 'gate' ? 9.4 : 2.3, 4, 1.3), CONCRETE2, 0, -1.9, 0).castShadow = false;
+  else add(g, new THREE.CylinderGeometry(B.r + 1.4, B.r + 1.8, 4, 20), CONCRETE2, 0, -1.8, 0).castShadow = false;
   const R = B.r;
-  if (type === 'hq') {
+  if (type === 'wall') {
+    // along the local x axis; rot turns it to the wall's direction
+    add(body, box(2.25, 2.0, 0.85), CONCRETE, 0, 1.0, 0); add(body, box(2.3, 0.22, 0.95), M.color, 0, 2.1, 0, false);
+  } else if (type === 'gate') {
+    for (const x of [-4.1, 4.1]) { add(body, box(1.3, 3.4, 1.3), CONCRETE, x, 1.7, 0); add(body, box(1.4, 0.3, 1.4), M.color, x, 3.35, 0, false); }
+    add(body, box(9.5, 0.5, 0.7), STEEL, 0, 3.4, 0);
+    // two door panels that slide into the pillars when your units come near (sim.js buildingVisual)
+    r.doors = [-1, 1].map(sd => add(body, box(3.6, 2.6, 0.35), M.dark, sd * 1.75, 1.35, 0));
+  } else if (type === 'hq') {
     add(body, box(15, 3, 15), CONCRETE, 0, 1.5, 0); add(body, box(15.3, 0.6, 15.3), M.color, 0, 2.7, 0, false);
     add(body, box(10, 3, 10), CONCRETE2, 0, 4.5, -0.5); add(body, new THREE.CylinderGeometry(1.4, 1.8, 5, 8), CONCRETE, 3, 8, -3);
     add(body, new THREE.ConeGeometry(1.6, 0.8, 10).rotateX(Math.PI), STEEL, 3, 11, -3); add(body, box(4, 2.4, 0.3), DOOR, 0, 1.2, 7.55, false);
@@ -213,13 +222,17 @@ export function makeBuilding(team, type, B) {
   }
   // level chevrons on the front
   for (let i = 0; i < 2; i++) { const c = add(g, box(0.9, 0.22, 0.2), flat(0xffcf5a), (i - 0.5) * 1.2, 0.55, R + 0.6, false); c.visible = false; r.chev.push(c); }
-  const sb = new THREE.LineSegments(new THREE.EdgesGeometry(box(R * 2, B.h, R * 2)), new THREE.LineBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.8 }));
+  const sb = new THREE.LineSegments(new THREE.EdgesGeometry(B.wall ? box(type === 'gate' ? 9.5 : 2.3, B.h, 1.2) : box(R * 2, B.h, R * 2)), new THREE.LineBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.8 }));
   sb.position.y = B.h / 2; g.add(sb); r.scaffold = sb;
   r.ring = add(g, new THREE.RingGeometry(R + 1.4, R + 1.9, 48).rotateX(-Math.PI / 2), SELM, 0, 0.35, 0, false); r.ring.visible = false;
   scene.add(g);
   return r;
 }
 const GHOSTM = new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0.38, depthWrite: false });
+// wall segments are tinted one by one (green where a segment can go, red where it can't)
+const GHOST_OK = new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0.38, depthWrite: false });
+const GHOST_BAD = new THREE.MeshBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: 0.38, depthWrite: false });
+export function tintGhost(r, ok) { const m = ok ? GHOST_OK : GHOST_BAD; if (r.tint === m) return; r.tint = m; r.g.traverse(o => { if (o.isMesh) o.material = m; }); }
 export function makeGhost(type, B) {
   const r = makeBuilding(0, type, B);
   r.g.traverse(o => { if (o.isMesh) { o.material = GHOSTM; o.castShadow = false; } });

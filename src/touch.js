@@ -4,7 +4,7 @@
 import { renderer, clamp, fwd, rgt } from './engine.js';
 import { G, mineSquads, selectedSquads } from './state.js';
 import { EDGE } from './world.js';
-import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, aimFriction, startTrans } from './player.js';
+import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, aimFriction, startTrans, interact } from './player.js';
 import { setDevice, clickAt, commandAt, boxSelect, pickAt, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn } from './input.js';
 import { toast } from './hud.js';
 
@@ -118,6 +118,7 @@ export function bindTouch() {
   hold('#fFire', () => { G.firing = true; G.fireQueued = true; }, () => { G.firing = false; });
   on('#fAim', () => { G.aiming = !G.aiming; $('#fAim').classList.toggle('on', G.aiming); });
   on('#fReload', () => G.P && startReload(G.P));
+  on('#fUse', () => interact());
   on('#fView', () => { G.mode = G.mode === 'fp' ? 'tp' : 'fp'; startTrans(); });
   on('#fSend', () => sendSquad());
   on('#fFollow', () => toggleFollow());

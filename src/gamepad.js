@@ -3,7 +3,7 @@
 import { clamp, fwd, rgt } from './engine.js';
 import { G, mineSquads, selectedSquads } from './state.js';
 import { EDGE } from './world.js';
-import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, aimFriction, startTrans } from './player.js';
+import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, aimFriction, startTrans, interact } from './player.js';
 import { setDevice, clickAt, commandAt, boxSelect, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn, selectSquad } from './input.js';
 import { toast } from './hud.js';
 
@@ -95,6 +95,7 @@ export function pollGamepad(dt) {
     if (pressed(BTN.B)) { toCommand(); cursor.x = innerWidth / 2; cursor.y = innerHeight / 2; }
     if (pressed(BTN.LB)) cycleUnit(-1); if (pressed(BTN.RB)) cycleUnit(1);
     if (pressed(BTN.UP)) sendSquad(); if (pressed(BTN.DOWN)) toggleFollow();
+    if (pressed(BTN.A)) interact();
   }
   prev = now;
 }

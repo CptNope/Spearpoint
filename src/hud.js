@@ -8,11 +8,35 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => Math.floor(n).toLocaleString('en-US');
 
-export function toast(msg, kind) {
+export function toast(msg, kind, at) {
   const box = $('#toasts'); if (!box) return;
-  const d = document.createElement('div'); d.className = 't ' + (kind || ''); d.textContent = msg;
+  const d = document.createElement('div'); d.className = 't ' + (kind || '') + (at ? ' at' : ''); d.textContent = msg;
+  if (at) { d.title = 'Show me'; d.addEventListener('pointerdown', e => { e.stopPropagation(); jumpTo(at); }); }
   box.prepend(d); while (box.children.length > 4) box.lastChild.remove();
-  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 400); }, 3000);
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 400); }, at ? 5000 : 3000);   // alerts stay longer: you can click them
+}
+
+/* ---------- alerts (ADR 0033): a toast with a place. It pings the minimap, and Space (controller: left-stick click,
+   touch: tap the toast) takes the command camera there; pressing again steps back through older alerts ---------- */
+let lastBeep = -99;
+export function alert(msg, kind, x, z) {
+  const at = { x, z };
+  toast(msg, kind, at);
+  G.alerts.unshift({ x, z, t: G.time, kind, msg }); if (G.alerts.length > 12) G.alerts.length = 12;
+  G.alertIdx = -1;
+  if (kind === 'bad' && G.time - lastBeep > 6) { lastBeep = G.time; sound(null, 'alert'); }
+}
+export function jumpTo(at) {
+  if (G.mode !== 'cmd') return;
+  G.cmd.x = clamp(at.x, -HALF + 20, HALF - 20); G.cmd.z = clamp(at.z, -HALF + 20, HALF - 20);
+}
+// the next alert of the last minute, newest first; false when there are none
+export function nextAlert() {
+  const recent = G.alerts.filter(a => G.time - a.t < 60);
+  if (!recent.length) return false;
+  G.alertIdx = (G.alertIdx + 1) % recent.length;
+  const a = recent[G.alertIdx]; jumpTo(a); toast(`${a.msg} (${Math.round(G.time - a.t)} s ago${recent.length > 1 ? `, ${G.alertIdx + 1} of ${recent.length}` : ''})`);
+  return true;
 }
 
 export function status(s) {
@@ -92,7 +116,7 @@ export function hudSlow() {
   document.body.classList.toggle('placing', !!G.placing);
   const hk = (G.placing ? 'place' : G.mode === 'cmd' ? 'cmd' : 'direct') + (G.input.device === 'pad' ? '-pad' : '');
   if (hk !== lastHelp) { $('#help').innerHTML = HELP[hk] || HELP[hk.replace('-pad', '')]; lastHelp = hk; }
-  $('#modeTxt').textContent = G.paused ? 'Paused · press P' : G.mode === 'cmd' ? 'Command view' : (G.mode === 'fp' ? 'First person · ' : 'Third person · ') + (G.P ? G.P.name : '');
+  $('#modeTxt').textContent = G.paused ? 'Paused' : G.mode === 'cmd' ? 'Command view' : (G.mode === 'fp' ? 'First person · ' : 'Third person · ') + (G.P ? G.P.name : '');
 }
 function btn(attrs, title, sub, dis, extra = '') { return `<button class="ab" ${attrs} ${dis ? 'aria-disabled="true" title="' + esc(dis) + '"' : ''}><span class="nm">${title}</span><span class="cost">${sub}</span>${extra}</button>`; }
 // stance buttons for the selected squads (harvesters have none); the active one is lit
@@ -156,6 +180,7 @@ import { canEnqueue, pinned } from './sim.js';
 import { upgradeCost as upCost } from './entities.js';
 import { interactTarget, artyAim } from './player.js';
 import { fogMinimap } from './fog.js';
+import { sound } from './fx.js';
 import { upgradeEffects, researchEffects, repairEffects, placePowerText } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own
 function fxHTML(lines) {
@@ -269,6 +294,12 @@ export function drawMini() {
   for (const b of G.buildings) { if (!b.alive || (b.team === 1 && !b.known)) continue; const [a, c] = w2m(b.x, b.z, S), r = Math.max(4, b.r / SIZE * S * 1.1); mc.fillStyle = TEAM[b.team].css; mc.globalAlpha = b.team === 1 && !b.seen ? 0.55 : 1; mc.fillRect(a - r, c - r, r * 2, r * 2); mc.globalAlpha = 1; if (G.selB === b) { mc.strokeStyle = '#8dffb0'; mc.strokeRect(a - r - 2, c - r - 2, r * 2 + 4, r * 2 + 4); } }
   const shroud = fogMinimap(); if (shroud) { mc.imageSmoothingEnabled = true; mc.drawImage(shroud, 0, 0, S, S); }   // fog of war (ADR 0032)
   for (const u of G.units) { if (!u.alive || (u.team === 1 && !u.seen)) continue; const [a, b] = w2m(u.p.x, u.p.z, S); mc.fillStyle = u.team ? '#ff6a4c' : u.sq.sel ? '#8dffb0' : '#7fb0ff'; mc.beginPath(); mc.arc(a, b, u.kind === 'veh' ? 4.5 : 2.8, 0, TAU); mc.fill(); }
+  for (const al of G.alerts) {   // alert pings: two expanding rings for four seconds
+    const age = G.time - al.t; if (age > 4 || age < 0) continue;
+    const [a, b] = w2m(al.x, al.z, S); mc.strokeStyle = al.kind === 'bad' ? '#ff5a3c' : al.kind === 'good' ? '#8dffb0' : '#ffcf5a'; mc.lineWidth = 3;
+    for (const off of [0, 0.5]) { const k = ((age + off) % 1); mc.globalAlpha = 1 - k; mc.beginPath(); mc.arc(a, b, 6 + k * 26, 0, TAU); mc.stroke(); }
+    mc.globalAlpha = 1;
+  }
   if (G.P && G.P.alive) { const [a, b] = w2m(G.P.p.x, G.P.p.z, S); mc.strokeStyle = '#ffcf5a'; mc.lineWidth = 2.5; mc.beginPath(); mc.arc(a, b, 7, 0, TAU); mc.stroke(); mc.beginPath(); mc.moveTo(a, b); mc.lineTo(a + Math.sin(G.yaw) * 16, b - Math.cos(G.yaw) * 16); mc.stroke(); }
   else { const c = G.cmd, [a, b] = w2m(c.x, c.z, S), r = c.dist * 0.9 / SIZE * S; mc.save(); mc.translate(a, b); mc.rotate(-c.yaw); mc.strokeStyle = 'rgba(255,255,255,.75)'; mc.lineWidth = 2; mc.strokeRect(-r * 0.8, -r * 0.6, r * 1.6, r * 1.2); mc.restore(); }
 }

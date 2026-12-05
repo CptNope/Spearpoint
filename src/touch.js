@@ -5,6 +5,7 @@ import { renderer, clamp, fwd, rgt } from './engine.js';
 import { G, mineSquads, selectedSquads } from './state.js';
 import { EDGE } from './world.js';
 import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, aimFriction, startTrans, interact } from './player.js';
+import { S as SET, pitchSign } from './settings.js';
 import { setDevice, clickAt, commandAt, boxSelect, pickAt, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn } from './input.js';
 import { toast } from './hud.js';
 
@@ -52,8 +53,8 @@ function onMove(e) {
       G.input.moveX = vx; G.input.moveY = -vy; G.input.sprint = Math.hypot(vx, vy) > 0.98 && vy < -0.7;
       showStick(stick.ox, stick.oy, vx, vy);
     } else if (look && look.id === e.pointerId) {
-      const k = 0.0052 * (G.aiming ? 0.45 : 1) * aimFriction();
-      G.yaw -= dx * k; G.pitch = clamp(G.pitch - dy * k, G.mode === 'fp' ? -1.2 : -0.85, 1.1);
+      const k = 0.0052 * SET.touchSens * (G.aiming ? 0.45 : 1) * aimFriction();
+      G.yaw -= dx * k; G.pitch = clamp(G.pitch - dy * k * pitchSign(), G.mode === 'fp' ? -1.2 : -0.85, 1.1);
     }
     return;
   }

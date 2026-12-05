@@ -119,13 +119,15 @@ export function updateFx(dt) {
 }
 
 /* ---------- audio: layered synthesis (crack + thump + tail), no sound files ---------- */
-let AC = null, NB = null, master = null, sndN = 0;
+let AC = null, NB = null, master = null, sndN = 0, vol = null, volume = 0.8;
+// master volume (settings, ADR 0033): a gain after the compressor
+export function setVolume(v) { volume = v; if (vol) vol.gain.value = v; }
 export function initAudio() {
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     const n = AC.sampleRate * 1.2 | 0; NB = AC.createBuffer(1, n, AC.sampleRate); const d = NB.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    master = AC.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 6; master.connect(AC.destination);
+    master = AC.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 6; vol = AC.createGain(); vol.gain.value = volume; master.connect(vol); vol.connect(AC.destination);
   } catch (e) { AC = null; }
 }
 export function resetSoundBudget() { sndN = 0; }
@@ -158,6 +160,7 @@ export function sound(pos, kind, mine) {
     const t0 = AC.currentTime;
     if (kind === 'reload') { noise(t0, 0.05, 'bandpass', 3200, 2, 0.25, master); noise(t0 + 0.35, 0.06, 'bandpass', 2600, 2, 0.3, master); return; }
     if (kind === 'empty') { noise(t0, 0.03, 'bandpass', 4200, 3, 0.25, master); return; }
+    if (kind === 'alert') { tone(t0, 880, 880, 0.09, 0.16, master, 'square'); tone(t0 + 0.13, 660, 660, 0.12, 0.16, master, 'square'); return; }   // an alert's two-tone beep
     if (kind === 'hit') { tone(t0, 1800, 1500, 0.05, 0.12, master, 'triangle'); return; }
     if (kind === 'kill') { tone(t0, 1500, 1500, 0.05, 0.12, master, 'triangle'); tone(t0 + 0.07, 2200, 2200, 0.08, 0.12, master, 'triangle'); return; }
     if (sndN > 6) return;

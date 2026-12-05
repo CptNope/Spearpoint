@@ -4,8 +4,9 @@ import { clamp, fwd, rgt } from './engine.js';
 import { G, mineSquads, selectedSquads } from './state.js';
 import { EDGE } from './world.js';
 import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, aimFriction, startTrans, interact } from './player.js';
+import { S as SET, pitchSign, padNav } from './settings.js';
 import { setDevice, clickAt, commandAt, boxSelect, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn, selectSquad } from './input.js';
-import { toast } from './hud.js';
+import { toast, nextAlert } from './hud.js';
 
 const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const DZ = 0.2;
@@ -44,9 +45,16 @@ export function pollGamepad(dt) {
   }
   if (pressed(BTN.START)) G.paused = !G.paused;
   if (pressed(BTN.BACK)) { G.muted = !G.muted; toast(G.muted ? 'Sound off' : 'Sound on'); }
-  if (G.paused) { prev = now; return; }
+  // paused: the settings panel is open; the d-pad moves between controls and adjusts them, A presses buttons
+  if (G.paused) {
+    if (pressed(BTN.UP)) padNav('up'); if (pressed(BTN.DOWN)) padNav('down');
+    if (pressed(BTN.LEFT)) padNav('left'); if (pressed(BTN.RIGHT)) padNav('right'); if (pressed(BTN.A)) padNav('press');
+    if (pressed(BTN.B)) G.paused = false;
+    prev = now; return;
+  }
 
   if (G.mode === 'cmd') {
+    if (pressed(BTN.LS)) nextAlert();   // jump to the latest alert, then older ones (ADR 0033)
     cur.style.display = 'block';
     // left stick: cursor; pushing it against a screen edge pans
     const cs = 1100 * dt;
@@ -87,9 +95,9 @@ export function pollGamepad(dt) {
     const trig = val(BTN.RT) > 0.5;
     if (trig && !G.firing) G.fireQueued = true;
     G.firing = trig;
-    const rate = 2.9 * (G.aiming ? 0.45 : 1) * aimFriction();
+    const rate = 2.9 * SET.padSens * (G.aiming ? 0.45 : 1) * aimFriction();
     G.yaw -= curve(rx) * rate * dt;
-    G.pitch = clamp(G.pitch - curve(ry) * rate * 0.7 * dt, G.mode === 'fp' ? -1.2 : -0.85, 1.1);
+    G.pitch = clamp(G.pitch - curve(ry) * rate * 0.7 * dt * pitchSign(), G.mode === 'fp' ? -1.2 : -0.85, 1.1);
     if (pressed(BTN.X) && G.P) startReload(G.P);
     if (pressed(BTN.Y)) { G.mode = G.mode === 'fp' ? 'tp' : 'fp'; startTrans(); }
     if (pressed(BTN.B)) { toCommand(); cursor.x = innerWidth / 2; cursor.y = innerHeight / 2; }

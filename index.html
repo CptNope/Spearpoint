@@ -60,22 +60,27 @@
         <li>Click a structure to train units, research or upgrade it</li>
         <li><kbd>Left-click</kbd>/drag to select · <kbd>Right-click</kbd> to move, attack or harvest</li>
         <li><kbd>Ctrl</kbd>+right-click to attack-move · <kbd>H</kbd> to halt</li>
-        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> pan · <kbd>Q</kbd><kbd>E</kbd> rotate · wheel zoom</li>
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> pan · <kbd>Q</kbd><kbd>E</kbd> rotate · wheel zoom · <kbd>Space</kbd> jump to the latest alert</li>
       </ul></div>
       <div><h2>In the field</h2><ul>
         <li><kbd>Double-click</kbd> any soldier or vehicle, or press <kbd>F</kbd>, to take control</li>
         <li>Soldiers: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Click</kbd> fire</li>
         <li>Vehicles: <kbd>W</kbd>/<kbd>S</kbd> drive · <kbd>A</kbd>/<kbd>D</kbd> steer · mouse aims the turret</li>
         <li><kbd>V</kbd> view · <kbd>T</kbd> send squad · <kbd>G</kbd> follow/hold · <kbd>Q</kbd><kbd>E</kbd> switch soldier</li>
-        <li><kbd>Tab</kbd> back to command · <kbd>P</kbd> pause · <kbd>M</kbd> mute</li>
+        <li><kbd>Tab</kbd> back to command · <kbd>P</kbd> pause and settings · <kbd>M</kbd> mute</li>
       </ul></div>
     </div>
     <p class="dev"><b>Controller:</b> left stick moves the cursor or your soldier · right stick pans or looks · A select · X order · Y take control · RT fire · LT aim · B back</p>
     <p class="dev"><b>Touch:</b> tap to select or order · drag to pan · pinch to zoom · twist to rotate · double-tap a unit to take control · long-press to attack-move</p>
-    <button class="go" id="deploy">Deploy</button>
-    <p class="fine">Win by destroying the enemy headquarters, barracks and vehicle factory (engineers can capture the last two). Keep your power ahead of your base, or it all runs at half speed. Capture points A, B and C give bonus income while you hold them. Plays with keyboard and mouse, a controller, or touch. Version 0.5.0.</p>
+    <div class="startbtns"><button class="go" id="deploy">Deploy</button><button class="ghost" id="openSettings">Settings</button></div>
+    <p class="fine">Win by destroying the enemy headquarters, barracks and vehicle factory (engineers can capture the last two). Keep your power ahead of your base, or it all runs at half speed. Capture points A, B and C give bonus income while you hold them. Plays with keyboard and mouse, a controller, or touch. Version 0.6.0-alpha.</p>
   </div>
 </div>
+<div id="settings" class="cover gone" role="dialog" aria-labelledby="setT"><div class="card panel">
+  <h1 id="setT">Paused</h1><p class="lede" id="setS">Changes apply straight away and are kept for next time.</p>
+  <div class="rows"></div>
+  <div class="startbtns"><button class="go" id="setClose">Resume</button><button class="ghost" id="setReset">Restore defaults</button></div>
+</div></div>
 <div id="end" class="cover gone"><div class="card panel"><h1 id="endT">Victory</h1><p class="lede" id="endS"></p><button class="go" id="again">Play again</button></div></div>
 <div id="err" class="panel">The game files couldn't load, so the battlefield can't start. Check your connection and reload.</div>
 <script>setTimeout(function(){if(!window.__spearpoint)document.getElementById('err').style.display='block'},12000)</script>

@@ -32,7 +32,7 @@ export const selectedSquads = () => G.squads.filter(s => s.team === 0 && !s.dead
 export const aliveBuildings = team => G.buildings.filter(b => b.alive && (team === undefined || b.team === team));
 export function pop(team) {
   let n = 0;
-  for (const u of G.units) if (u.alive && u.team === team) n += u.kind === 'veh' ? u.V.pop : 1;
+  for (const u of G.units) if (u.alive && u.team === team) n += u.kind === 'veh' ? u.V.pop + (u.cargo ? u.cargo.units.filter(x => x.alive).length : 0) : 1;   // passengers still count
   for (const b of G.buildings) if (b.alive && b.team === team) for (const q of b.queue) n += q.pop || 0;
   return n;
 }

@@ -2,7 +2,7 @@
 import { THREE, camera, ghost, sky, sun, SUN, setShadow, V, clamp, lerp, smooth, fwd, rgt, rand, wrapA } from './engine.js';
 import { G } from './state.js';
 import { groundY, rayGround, rayObs, raySph, EDGE } from './world.js';
-import { setLeader, tclass, dmgMult, consume, captureBuilding } from './entities.js';
+import { setLeader, tclass, dmgMult, consume, captureBuilding, board, unload } from './entities.js';
 import { muzzle, launch, clearGoal, engReach, capturable } from './sim.js';
 import { makeViewmodel, EYE_Y } from './models.js';
 import { sound } from './fx.js';
@@ -15,15 +15,16 @@ const CP = V(), CL = V(), fromP = V(), fromQ = new THREE.Quaternion(), TD = V();
 export function startTrans() { fromP.copy(camera.position); fromQ.copy(camera.quaternion); G.trans = 0; }
 
 export function possess(u, silent) {
+  if (u && u.inside) u = u.inside;   // a soldier riding in an APC: you take the APC
   if (!u || !u.alive || u.team !== 0) return;
   const was = G.mode;
-  if (G.P && G.P !== u) G.P.m.g.visible = true;
+  if (G.P && G.P !== u && !G.P.inside) G.P.m.g.visible = true;   // (a soldier who just boarded stays hidden)
   G.P = u; const sq = u.sq;
   if (u.kind === 'inf' && sq.follow) { sq.hold = null; setLeader(sq, u); }
   sq.order = null; u.tgt = null; clearGoal(u);
   G.squads.forEach(s => (s.sel = s === sq)); G.selB = null; G.placing && cancelPlacingHook && cancelPlacingHook();
   G.yaw = u.kind === 'veh' ? u.th : u.h; G.pitch = -0.05;
-  G.tpDist = u.kind === 'veh' ? (u.type === 'tank' ? 10 : 8.5) : 4.2;
+  G.tpDist = u.kind === 'veh' ? (u.type === 'tank' ? 10 : u.type === 'apc' ? 9.5 : 8.5) : 4.2;
   G.mode = was === 'cmd' ? G.lastDirect : was;
   document.body.classList.add('direct');
   startTrans();
@@ -131,18 +132,30 @@ export function sendSquad() {
 // the interact key (F, controller A, the touch Use button): for now an engineer you control captures the enemy structure
 // it stands beside (ADR 0030); the APC will use the same key to mount and dismount
 export function interactTarget() {
-  const P = G.P; if (!P || !P.alive || P.type !== 'engineer') return null;
+  const P = G.P; if (!P || !P.alive) return null;
+  // transports (ADR 0031): drive an APC with passengers → unload them; lead a squad on foot next to an empty APC → board it
+  if (P.kind === 'veh') return P.cargo ? { ok: true, text: `F: unload ${P.cargo.call}`, act: 'unload' } : null;
+  let apc = null, ad = 7;
+  for (const a of G.units) if (a.alive && a.team === P.team && a.kind === 'veh' && a.V.carries && !a.cargo) { const d = Math.hypot(a.p.x - P.p.x, a.p.z - P.p.z) - a.radius; if (d < ad) { ad = d; apc = a; } }
+  const cap = P.type === 'engineer' ? captureTarget(P) : null;
+  if (cap && (cap.ok || !apc)) return cap;
+  if (apc) return { ok: true, text: `F: board ${apc.sq.call} with ${P.sq.call}`, act: 'board', apc };
+  return cap;
+}
+function captureTarget(P) {
   let best = null, bd = 1e9;
   for (const b of G.buildings) { if (b.team === P.team || !capturable(b) || !engReach(P, b)) continue; const d = Math.hypot(b.x - P.p.x, b.z - P.p.z) - b.r; if (d < bd) { bd = d; best = b; } }
   if (!best) return null;
   const pc = Math.round(best.hp / best.maxhp * 100), ok = pc < ENGINEER.captureBelow * 100;
-  return { b: best, ok, text: ok ? `F: capture the enemy ${best.B.name.toLowerCase()}` : `Enemy ${best.B.name.toLowerCase()} at ${pc}%: capture below ${ENGINEER.captureBelow * 100}%` };
+  return { b: best, ok, act: 'capture', text: ok ? `F: capture the enemy ${best.B.name.toLowerCase()}` : `Enemy ${best.B.name.toLowerCase()} at ${pc}%: capture below ${ENGINEER.captureBelow * 100}%` };
 }
 export function interact() {
-  const it = interactTarget();
-  if (!it) { if (G.P && G.P.type === 'engineer') toast('Get next to an enemy structure to capture it (not an HQ)'); return; }
+  const it = interactTarget(), P = G.P;
+  if (!it) { if (P && P.type === 'engineer') toast('Get next to an enemy structure to capture it (not an HQ)'); else if (P && P.kind === 'inf') toast('Nothing to use here: stand next to an empty APC to board it'); return; }
   if (!it.ok) { toast(it.text); return; }
-  consume(G.P); captureBuilding(it.b, G.P.team);
+  if (it.act === 'capture') { consume(P); captureBuilding(it.b, P.team); return; }
+  if (it.act === 'board') { board(P.sq, it.apc); possess(it.apc); return; }   // you take the wheel
+  if (it.act === 'unload') { const sq = unload(P); if (sq && sq.leader && sq.leader.alive) possess(sq.leader); }   // and step out with them
 }
 export function toggleFollow() {
   const P = G.P; if (!P || P.kind !== 'inf') return; const sq = P.sq;
@@ -163,8 +176,8 @@ function camDesired() {
     if (G.mode === 'fp') CP.set(p.x + Math.sin(G.yaw) * 0.1, p.y + EYE_Y, p.z + Math.cos(G.yaw) * 0.1);
     else { const px = p.x + rx * 0.7, py = p.y + 1.62, pz = p.z + rz * 0.7; CP.set(px - dx * G.tpDist, py - dy * G.tpDist + 0.25, pz - dz * G.tpDist); }
   } else {
-    const hgtV = P.type === 'tank' ? 3.4 : P.type === 'harvester' ? 3.6 : 2.6;
-    if (G.mode === 'fp') { const [tx, tz] = fwd(P.type === 'harvester' ? P.h : P.th), k = P.type === 'tank' ? 1.3 : P.type === 'harvester' ? 1.9 : 0.4; CP.set(p.x + tx * k, p.y + (P.type === 'tank' ? 3.15 : P.type === 'harvester' ? 3.1 : 2.4), p.z + tz * k); }
+    const hgtV = P.type === 'tank' ? 3.4 : P.type === 'harvester' || P.type === 'apc' ? 3.6 : 2.6;
+    if (G.mode === 'fp') { const [tx, tz] = fwd(P.type === 'harvester' ? P.h : P.th), k = P.type === 'tank' ? 1.3 : P.type === 'harvester' ? 1.9 : P.type === 'apc' ? 0.6 : 0.4; CP.set(p.x + tx * k, p.y + (P.type === 'tank' ? 3.15 : P.type === 'harvester' ? 3.1 : P.type === 'apc' ? 3.25 : 2.4), p.z + tz * k); }
     else CP.set(p.x - dx * G.tpDist, p.y + hgtV - dy * G.tpDist + 0.8, p.z - dz * G.tpDist);
   }
   const gy = groundY(CP.x, CP.z) + 0.5; if (CP.y < gy) CP.y = gy;

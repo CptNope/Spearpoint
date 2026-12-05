@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, POWER, ENGINEER, WALL, upgradeCostFor } from '../src/config.js';
+import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, POWER, ENGINEER, WALL, TRANSPORT, upgradeCostFor } from '../src/config.js';
 import { upgradeEffects, researchEffects, researchSummary, lineText } from '../src/effects.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -131,6 +131,14 @@ B.walls = table(['Rule', 'Value'], [
   ['Placement', 'near your base, off trees, rocks, ore and capture points, and not on other structures. No vehicle gap or route rule: walls that seal in your production or docks are allowed with a warning, so you can add the gate after'],
   ['Power, levels, capture', 'none: walls use no power, have no upgrades and can\'t be captured'],
 ]);
+B.transport = table(['Rule', 'Value'], [
+  ['APC', `${n(VEHICLES.apc.cost)} credits, ${s(VEHICLES.apc.time)} at the vehicle factory (no upgrade needed), ${n(VEHICLES.apc.hp)} health, ${n(VEHICLES.apc.speed)} m/s, a machine gun`],
+  ['Capacity', 'one infantry squad of any kind'],
+  ['Boarding', `select the squad and right-click the APC; it boards once its leader is within ${n(TRANSPORT.boardReach)} m of the APC. Leading a squad yourself: F beside an empty APC, and you take the wheel`],
+  ['Riding', "passengers can't shoot or be shot, don't take or hold capture points, and still count toward your army size. Orders you give a riding squad go to its APC"],
+  ['Unloading', 'the Unload button on the card (or F while you drive it): the squad steps out behind the APC'],
+  ['Destroyed APC', `passengers bail out, each losing about ${Math.round(TRANSPORT.bailDamage * 100)}% of their health (between ${Math.round(TRANSPORT.bailDamage * 60)}% and ${Math.round(TRANSPORT.bailDamage * 140)}%); some may not make it`],
+]);
 B.combat = table(['Rule', 'Value'], [
   ['Suppression reach', `${n(COMBAT.supRadius)} m around where a round lands; blasts reach twice their splash radius`],
   ['Fades', `from ${s(COMBAT.supDelay)} after the last round, ${Math.round(COMBAT.supDecay * 100)}% per second`],
@@ -169,6 +177,7 @@ B.ai = table(['Setting', 'Value'], [
   ['Flanking', `${Math.round(AI.flankChance * 100)}% of waves of 4+ squads split into two prongs, the second approaching about ${Math.round(AI.flankAngle * 180 / Math.PI)}° round the objective; each clears its own side's towers`],
   ['Power', 'builds a power plant (behind its HQ when there is room) before any structure that would leave it short, and first of all when it is already short'],
   ['Engineers', `one team once it has an armory. It repairs structures below ${Math.round(AI.engineerFixBelow * 100)}% with no enemy within ${n(AI.repairSafe)} m. When a siege targets a barracks or factory, the team follows the wave to its rally and goes in once the objective is below ${Math.round(AI.captureSendAt * 100)}%; within ${n(AI.spareWithin)} m of it, the wave stops shooting the objective so it can be captured`],
+  ['APC', `one, once it has an engineer team, as their taxi: it never joins a wave. On a siege the engineers ride to the rally, then right up to the objective once it's weak, and get out within ${n(AI.apcDropAt)} m of it. With no siege it brings them home`],
   ['Walls', 'it doesn\'t build walls. If a tank can\'t reach its siege target, the wave breaks the wall or gate segment that lies most nearly on its way, and keeps widening the gap until tanks fit'],
   ['Repair', `repairs structures below ${Math.round(AI.repairBelow * 100)}% with no enemy within ${n(AI.repairSafe)} m, when it has ${n(AI.repairSpare)} credits beyond its savings`],
 ]);

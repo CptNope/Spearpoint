@@ -21,6 +21,13 @@ async def main():
         if not cond:
             failures.append(msg)
 
+    async def until(js, ms=5000):
+        # the HUD and the game loop run on their own timers: poll for a condition rather than waiting a fixed time
+        try:
+            await page.wait_for_function(js, timeout=ms)
+        except Exception:
+            pass
+
     async with async_playwright() as p:
         browser, page, errors = await open_game(p, '')
         await page.click('#deploy')
@@ -35,7 +42,7 @@ async def main():
         check(tags.get('power') == 'pwr:+60' and 'over' in tags.get('factory', '') and tags['factory'].endswith('−25') and 'over' not in tags.get('gtower', 'over'),
               f'build menu: plant +60, factory −25 marked as leaving you short, gun tower −10 fine ({tags})')
         await page.click('#buildlist [data-build="factory"]')
-        await page.wait_for_timeout(400)
+        await until("() => document.querySelector('#card .tip.warn')")
         tip = await page.evaluate("() => document.querySelector('#card .tip.warn') && document.querySelector('#card .tip.warn').textContent")
         check(bool(tip) and "you'd be 10 short" in tip, f'placing a factory warns it would leave you 10 short ({tip!r})')
         await page.keyboard.press('Escape')
@@ -57,7 +64,7 @@ async def main():
         check('Power restored' in await page.evaluate(TOASTS), 'a toast says power is restored')
 
         await page.evaluate(f'() => {{ {JS} PL.hp = PL.maxhp * 0.4; D.step(0.05, 2); G.selB = PL; }}')
-        await page.wait_for_timeout(500)
+        await until("() => document.querySelector('#card .tag.pw') && document.querySelector('#card [data-q=\"upgrade:\"]')")
         r = await page.evaluate("() => [window.__spearpoint.players[0].power.supply, document.querySelector('#card .tag.pw').textContent, document.querySelector('#card [data-q=\"upgrade:\"]').textContent]")
         check(r[0] == 80 and '+30 power (damaged: half output)' in r[1], f'a plant below half health gives half its supply ({r[:2]})')
         check('Power supplied 60 → 80' in r[2], f'the plant upgrade states its extra supply ({r[2][:80]!r})')
@@ -65,7 +72,7 @@ async def main():
 
         # ---------- engineers ----------
         await page.evaluate(f"""() => {{ {JS} G.selB = BR; }}""")
-        await page.wait_for_timeout(600)
+        await until("() => document.querySelector('#card [data-q=\"squad:eng\"]')")
         eb = await page.evaluate("() => { const b = document.querySelector('#card [data-q=\"squad:eng\"]'); return b && [b.textContent, b.getAttribute('aria-disabled')] }")
         check(eb and 'Engineer team' in eb[0] and eb[1] is None, f'the barracks trains engineer teams ({eb})')
 
@@ -185,12 +192,68 @@ async def main():
         await page.wait_for_timeout(300)
         r = await page.evaluate("() => [ER.team, PE.units.filter(u => u.alive).length]")
         check(r == [0, 1], f'F captures the structure and the engineer you controlled goes inside ({r})')
-        await page.evaluate('() => { window.__spearpoint.frozen = false }')   # the hand-off runs in the live game loop
-        await page.wait_for_timeout(1500)
+        # the hand-off runs in the live game loop; the other engineer is made tough so the enemy base can't kill him meanwhile
+        await page.evaluate('() => { for (const u of PE.units) if (u.alive) u.hp = u.maxhp = 1e6; window.__spearpoint.frozen = false }')
+        await until("() => window.__spearpoint.P && window.__spearpoint.P.alive")
         r = await page.evaluate("() => { const G = window.__spearpoint; G.frozen = true; return [G.P && G.P.alive, G.P && G.P.sq === PE] }")
         check(r == [True, True], f'control passes to the other engineer ({r})')
         await page.keyboard.press('Tab')
         await page.wait_for_timeout(1200)
+
+        # ---------- APC: board by right-click, orders go to the APC, unload from the card, F to board and unload ----------
+        if await page.evaluate("() => window.__spearpoint.mode !== 'cmd'"):
+            await page.keyboard.press('Tab')
+        await page.wait_for_timeout(1200)
+        await page.evaluate(f"""() => {{ {JS} G.frozen = true; G.selB = null;
+          const fa = G.buildings.find(b => b.alive && b.team === 0 && b.type === 'factory'); window.FA = fa;
+          const ap = D.spawnVehicle(0, 'apc', HQ0.x + 30, HQ0.z + 40, 0); window.AP = ap.units[0];
+          const s = D.spawnSquad(0, 'rifle', HQ0.x + 24, HQ0.z + 30, 0); window.RS = s;
+          for (const q of G.squads) q.sel = false; s.sel = true; Object.assign(G.cmd, {{ x: AP.p.x, z: AP.p.z - 20, yaw: 0, dist: 60 }}); G.trans = 1; }}""")
+        await page.wait_for_timeout(700)
+        await page.evaluate(f"""() => {{ {JS} G.selB = FA; }}""")
+        await until("() => document.querySelector('#card [data-q=\"veh:apc\"]')")
+        ab = await page.evaluate("() => { const b = document.querySelector('#card [data-q=\"veh:apc\"]'); return b && b.textContent }")
+        check(bool(ab) and 'APC' in ab, f'the vehicle factory builds APCs ({ab!r})')
+        await page.evaluate("() => { window.__spearpoint.selB = null; RS.sel = true; }")
+        await page.wait_for_timeout(300)
+        xy = await page.evaluate(f'() => {{ {JS} return D.project(AP.p.x, AP.p.y + 1.5, AP.p.z) }}')
+        await page.mouse.click(xy[0], xy[1], button='right')
+        await page.wait_for_timeout(200)
+        r = await page.evaluate(f"""async () => {{ {JS} const o = RS.order && RS.order.type; D.step(0.05, 300); const st = await import('./src/state.js'), ent = await import('./src/entities.js');
+          const out = [o, !!RS.inApc, AP.cargo === RS, G.units.includes(RS.leader)]; const p1 = st.pop(0); ent.unload(AP); const p2 = st.pop(0); ent.board(RS, AP); return [...out, p1, p2]; }}""")
+        check(r[:4] == ['board', True, True, False], f'right-clicking the APC with a squad selected boards it; the soldiers leave the field ({r[:4]})')
+        check(r[4] == r[5], f'passengers still count toward the army size (aboard {r[4]}, unloaded {r[5]})')
+        await page.wait_for_timeout(500)
+        st = await page.evaluate("() => [...document.querySelectorAll('#army .sq')].map(e => e.textContent).find(t => t.includes(RS.call)) || ''")
+        check('Riding in' in st, f'the army list shows the squad riding ({st!r})')
+        # orders to the mounted squad move the APC
+        gx = await page.evaluate(f'() => {{ {JS} return D.project(AP.p.x, D.groundY(AP.p.x, AP.p.z + 22), AP.p.z + 22) }}')
+        await page.mouse.click(gx[0], gx[1], button='right')
+        r = await page.evaluate(f"() => {{ {JS} const o = AP.sq.order && AP.sq.order.type; const z0 = AP.p.z; D.step(0.05, 200); return [o, Math.round(AP.p.z - z0), Math.round(Math.hypot(RS.leader.p.x - AP.p.x, RS.leader.p.z - AP.p.z))] }}")
+        check(r[0] == 'move' and r[1] > 10 and r[2] <= 1, f'a move order to the riding squad drives the APC, passengers with it ({r})')
+        await page.wait_for_timeout(500)
+        ub = await page.evaluate("() => { const b = document.querySelector('#card [data-unload]'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, b.textContent] }")
+        check(ub is not None and 'Unload' in ub[2], f'the card offers Unload ({ub and ub[2]!r})')
+        if ub: await page.mouse.click(ub[0], ub[1])
+        await page.wait_for_timeout(300)
+        r = await page.evaluate("() => [!RS.inApc, !AP.cargo, RS.units.filter(u => u.alive && window.__spearpoint.units.includes(u) && u.m.g.visible).length, Math.max(...RS.units.filter(u => u.alive).map(u => Math.hypot(u.p.x - AP.p.x, u.p.z - AP.p.z)))]")
+        check(r[:3] == [True, True, 6] and r[3] < 9, f'Unload puts the squad out behind the APC ({r})')
+        # a destroyed APC: passengers bail out hurt
+        r = await page.evaluate(f"""async () => {{ {JS} const ent = await import('./src/entities.js'); ent.board(RS, AP); ent.kill(AP); D.step(0.05, 2);
+          const al = RS.units.filter(u => u.alive); return [!RS.inApc, al.length > 0, al.every(u => u.hp < u.maxhp), al.every(u => G.units.includes(u))]; }}""")
+        check(r == [True, True, True, True], f'passengers of a destroyed APC bail out hurt ({r})')
+        # F: a squad leader you control boards an empty APC and takes the wheel; F again unloads and steps out
+        await page.evaluate(f"""() => {{ {JS} const a = D.spawnVehicle(0, 'apc', HQ0.x + 40, HQ0.z + 50, 0); window.AQ = a.units[0];
+          const s = D.spawnSquad(0, 'rifle', HQ0.x + 40, HQ0.z + 45, 0); window.RT = s; D.possess(s.leader); s.leader.p.set(AQ.p.x, s.leader.p.y, AQ.p.z - 4.5); }}""")
+        await page.wait_for_timeout(1500)
+        sub = await page.evaluate("() => document.querySelector('#meSub').textContent")
+        check(sub.startswith('F: board'), f'the HUD offers F to board ({sub!r})')
+        await page.keyboard.press('f'); await page.wait_for_timeout(600)
+        r = await page.evaluate("() => [window.__spearpoint.P === AQ, AQ.cargo === RT, document.querySelector('#meSub').textContent]")
+        check(r[:2] == [True, True] and r[2].startswith('F: unload'), f'F boards and you drive the APC ({r})')
+        await page.keyboard.press('f'); await page.wait_for_timeout(600)
+        r = await page.evaluate("() => [!AQ.cargo, window.__spearpoint.P && window.__spearpoint.P.sq === RT, window.__spearpoint.P && window.__spearpoint.P.m.g.visible]")
+        check(r[:2] == [True, True], f'F again unloads and you step out with the squad ({r})')
 
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
         await browser.close()

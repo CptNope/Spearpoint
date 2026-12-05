@@ -90,6 +90,7 @@ export const ENGINEER = {
 export const VEHICLES = {
   harvester: { name: 'Harvester', hp: 900,  speed: 5.5, turn: 1.8, radius: 2.3, weapon: null,     cost: 800,  time: 18, pop: 2 },
   scout:     { name: 'Scout car', hp: 380,  speed: 10,  turn: 2.8, radius: 1.6, weapon: 'mg',     cost: 450,  time: 12, pop: 2 },
+  apc:       { name: 'APC', hp: 1000, speed: 8, turn: 2.2, radius: 2.0, weapon: 'mg', cost: 650, time: 16, pop: 2, carries: true },   // carries one infantry squad (ADR 0031)
   tank:      { name: 'Battle tank', hp: 1400, speed: 5.2, turn: 1.5, radius: 2.2, weapon: 'cannon', cost: 1000, time: 24, pop: 4, req: { b: 'factory', lvl: 2 } },
 };
 
@@ -101,7 +102,7 @@ export const BUILDINGS = {
   power:    { name: 'Power plant',  hp: 1100, r: 5,   h: 7,  cost: 500,  time: 12, supply: 60, lvlHp: [1, 1.3, 1.6], lvlPower: [1, 4 / 3, 5 / 3] },
   refinery: { name: 'Refinery',     hp: 2000, r: 7,   h: 7,  cost: 1400, time: 20, draw: 20, lvlHp: [1, 1.3, 1.6], lvlIncome: [1, 1.15, 1.3], freeUnit: 'harvester' },
   barracks: { name: 'Barracks',     hp: 1800, r: 6.5, h: 5,  cost: 500,  time: 15, draw: 15, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], trains: ['rifle', 'at', 'eng'] },
-  factory:  { name: 'Vehicle factory', hp: 2600, r: 8, h: 7, cost: 1200, time: 25, draw: 25, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], builds: ['harvester', 'scout', 'tank'] },
+  factory:  { name: 'Vehicle factory', hp: 2600, r: 8, h: 7, cost: 1200, time: 25, draw: 25, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], builds: ['harvester', 'scout', 'apc', 'tank'] },
   armory:   { name: 'Armory',       hp: 1500, r: 5.5, h: 6,  cost: 800,  time: 20, draw: 20, lvlHp: [1, 1.3, 1.6], research: true },
   gtower:   { name: 'Gun tower',    hp: 900,  r: 2.4, h: 6,  cost: 450,  time: 10, draw: 10, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerMg' },
   ctower:   { name: 'Cannon tower', hp: 1300, r: 2.8, h: 6.5, cost: 750, time: 14, draw: 20, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerGun' },
@@ -114,6 +115,9 @@ export const POWER = { short: 0.5, damagedBelow: 0.5, damagedOutput: 0.5 };   //
 export const BUILD_MENU = ['power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower', 'wall', 'gate'];
 // walls: segment spacing and the longest wall one drag can lay; a gate replaces the wall segments it's dropped on
 export const WALL = { seg: 2, maxLen: 80, gap: 0.6 };
+// transports (ADR 0031): a squad boards once its leader is this close to the APC's edge; passengers of a destroyed APC
+// bail out having taken this share of their health
+export const TRANSPORT = { boardReach: 3.5, bailDamage: 0.4 };
 // upgrade cost/time as a fraction of the building's cost (HQ uses a flat price)
 export const UPGRADE = { costFrac: [0.5, 1.0], timeFrac: [0.8, 1.1], hqCost: [1200, 2000], hqTime: [25, 35], maxLvl: 3, repair: 0.25 };   // repair: share of health restored by an upgrade
 // cost and time to go from `lvl` to lvl + 1 (null at max level). Shared by the game and tools/gen-docs.mjs.
@@ -163,6 +167,7 @@ export const AI = {
   engineerFixBelow: 0.9,  // its engineer team walks to structures below this health (no enemy near)
   captureSendAt: 0.75,    // engineers with a siege go in once its objective (barracks or factory) drops below this health…
   spareWithin: 40,        // …and within this many metres of it, the wave stops shooting it so it can be captured
+  apcDropAt: 12,          // its APC lets the engineers out this close to the objective's edge
   flankChance: 0.4,       // waves of 4+ squads split into two prongs this often
   flankAngle: 0.7,        // radians: how far round the objective the second prong's approach swings (about 40 degrees)
   vehicleReady: 0.75,     // repaired vehicles rejoin waves above this health

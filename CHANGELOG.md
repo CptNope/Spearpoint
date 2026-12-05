@@ -5,7 +5,28 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.5 Combined arms: APC, artillery with grid fog of war.
+- Last v0.5 item: artillery with grid fog of war.
+
+## [0.5.0-alpha.3] — 2026-12-05
+
+The APC (ADR 0031).
+
+### Added
+- **APC** (vehicle factory, 650 credits, no upgrade needed): 1,000 health, 8 m/s, a machine gun, carries one infantry squad.
+  - **Board:** select a squad and right-click the APC. Or, leading a squad yourself, press F beside an empty APC: your squad boards and you drive.
+  - **Ride:** passengers can't shoot or be shot, still count toward your army size, and orders you give them drive the APC. The army list shows "Riding in APC 1" and "carrying Alpha".
+  - **Unload:** the Unload button on the APC's or the squad's card, or F while you drive. The squad steps out behind the APC.
+  - **Destroyed:** passengers bail out hurt, each losing about 40% of their health.
+- **F as the interact key** now boards and unloads as well as capturing; the HUD and touch button say which. Controller A does the same.
+- **AI:** one APC as its engineers' taxi. They ride to sieges and get out right beside a weakened objective. It never joins an assault wave.
+- **Combined arms test:** 9 more checks (41 in all): the factory button, boarding by right-click, population, the army list, orders driving the APC, Unload from the card, bailing out, F to board and unload.
+
+### Changed
+- **Combined arms test:** it now polls for HUD and game-loop conditions instead of waiting fixed times, which made it stable across repeated runs.
+- **Scout car and APC machine gun:** they share one model, now built per team. Before, both teams used the colour of whichever team built one first.
+
+### Measured
+- **48 AI-vs-AI matches:** 45 in 10–25 min (medians 15.7 and 16.9). Blue won 23 of 48. The AIs made 21 APC drops and 16 captures.
 
 ## [0.5.0-alpha.2] — 2026-12-05
 

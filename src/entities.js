@@ -1,6 +1,6 @@
 // Creating, damaging and destroying units, vehicles and buildings.
 import { THREE, V, fwd, rgt, rand, dxz } from './engine.js';
-import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, WALL, upgradeCostFor } from './config.js';
+import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, WALL, TRANSPORT, upgradeCostFor } from './config.js';
 import { G } from './state.js';
 import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, cutOffNow, navVersion } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
@@ -72,6 +72,7 @@ export function kill(u, src) {
   if (src === G.P) { G.stats.kills++; toast('You took down ' + u.name, 'good'); }
   if (u.team === 0) G.stats.lost++;
   if (u.kind === 'veh') explosion(V(u.p.x, u.p.y + 1.2, u.p.z), u.type === 'tank' ? 1.4 : 1);
+  if (u.cargo) unload(u, true);   // passengers bail out of a destroyed APC
   const sq = u.sq;
   if (sq.leader === u) {
     const nx = sq.units.filter(x => x.alive).sort((a, b) => a.slot - b.slot)[0];
@@ -79,6 +80,36 @@ export function kill(u, src) {
   }
   if (!sq.units.some(x => x.alive)) { sq.dead = true; sq.sel = false; if (sq.team === 0) toast(sq.call + (u.kind === 'veh' ? ' destroyed' : ' squad lost'), 'bad'); }
   if (u === G.P) { G.switchT = 1.4; toast(u.name + ' is down', 'bad'); }
+}
+
+/* ---------- transports (ADR 0031) ---------- */
+// a squad boards an APC: its soldiers leave G.units (so nothing targets, pushes or counts them) and ride inside
+export function board(sq, apc) {
+  if (apc.cargo || !apc.alive || sq.inApc) return false;
+  const wasP = sq.units.includes(G.P);
+  for (const u of sq.units) if (u.alive) {
+    const i = G.units.indexOf(u); if (i >= 0) G.units.splice(i, 1);
+    u.inside = apc; u.tgt = null; u.path = null; u.goal = null; u.spd = 0; u.m.g.visible = false;
+  }
+  sq.inApc = apc; apc.cargo = sq; sq.order = null; sq.queue = []; sq.hold = null;
+  if (sq.team === 0) toast(`${sq.call} boarded ${apc.sq.call}`);
+  return wasP;
+}
+// out the back, spread across the ramp; `bail`: the APC was destroyed, so they're hurt and some may not make it
+export function unload(apc, bail) {
+  const sq = apc.cargo; if (!sq) return null;
+  const [fx, fz] = fwd(apc.th), al = sq.units.filter(u => u.alive);
+  al.forEach((u, i) => {
+    const side = (i - (al.length - 1) / 2) * 1.3, back = apc.radius + 1.6 + (i % 2) * 1.1;
+    let x = apc.p.x - fx * back + fz * side, z = apc.p.z - fz * back - fx * side;
+    if (!walkable(x, z, u.radius, u.team)) { x = apc.p.x + fz * side; z = apc.p.z - fx * side; }
+    u.p.set(x, groundY(x, z), z); u.h = apc.th + Math.PI; u.inside = null; u.m.g.visible = true; u.spd = 0;
+    G.units.push(u);
+  });
+  apc.cargo = null; sq.inApc = null; sq.order = null; sq.hold = null; sq.post = { x: apc.p.x, z: apc.p.z };
+  if (bail) for (const u of al) { u.hp -= u.maxhp * TRANSPORT.bailDamage * (0.6 + Math.random() * 0.8); if (u.hp <= 0) kill(u); }
+  if (sq.team === 0) toast(bail ? `${sq.call} bailed out of the burning ${apc.name}` : `${sq.call} unloaded`, bail ? 'bad' : '');
+  return sq;
 }
 
 /* ---------- buildings ---------- */

@@ -25,12 +25,13 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0019](0019-input-abstraction.md) | One action layer for mouse, touch and controller | Input | Accepted |
 | [0020](0020-merged-vertex-colour-models.md) | Models built from merged, vertex-coloured parts | Rendering | Accepted |
 | [0021](0021-weapon-feel.md) | Weapon feel: shared-rig viewmodels, instanced tracers, layered synthesised sound | Combat | Accepted |
-| [0022](0022-ai-siege.md) | The AI attacks in sieges: gather out of tower range, break the guards, then the objective | AI | Accepted |
+| [0022](0022-ai-siege.md) | The AI attacks in sieges: gather out of tower range, break the guards, then the objective | AI | Accepted, extended by ADR 0028 |
 | [0023](0023-fast-soak-runs.md) | Fast soak runs: no rendering and fixed steps, so pacing is measured over many matches | Quality | Accepted |
 | [0024](0024-navigation-rebuild.md) | Navigation on a 2 m clearance grid with size-aware paths | Simulation | Accepted |
 | [0025](0025-suppression-and-cover.md) | Suppression and cover | Combat | Accepted |
 | [0026](0026-fair-map.md) | A point-symmetric map, and the enemy handicap only against humans | Gameplay | Accepted |
 | [0027](0027-effects-from-config.md) | Upgrade and research text is worked out from config, not written by hand | UI | Accepted |
+| [0028](0028-ai-scouting-and-flanking.md) | The AI scouts before it attacks, sometimes flanks, and repairs between waves | AI | Accepted |
 
 ## How the decisions connect
 
@@ -61,6 +62,7 @@ flowchart LR
       A0009 --> A0027[0027 Effects from config]
       A0010[0010 Scripted AI] --> A0017[0017 AI-vs-AI testing]
       A0010 -->|amended by| A0022[0022 AI sieges]
+      A0022 --> A0028[0028 Scouting and flanking]
       A0017 --> A0023[0023 Fast soak runs]
       A0023 --> A0022
       A0013[0013 Variable timestep] --> A0017

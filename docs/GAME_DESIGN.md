@@ -98,6 +98,7 @@ The terrain is a seeded procedural heightfield, so it's the same every match. Ro
 | Population cap | 100 (infantry 1 each, vehicles 2/2/4) |
 | Sell refund | 50% of the money invested, scaled by health |
 | Vehicle repair | 2.5% of health per second within 25 m of your own vehicle factory, free |
+| Structure repair | toggle on the command card: 2% of health per second, 0.25 credits per health point; stops when full, pauses without credits |
 <!-- /gen:economy -->
 
 **Expansion.** Refineries are the one structure that can be placed beside any ore field, outside the build radius ([ADR 0005](adr/0005-harvester-economy.md)). A new refinery comes with a free harvester. Harvester income per trip length is in [BALANCE.md](BALANCE.md#harvester-income).
@@ -355,10 +356,13 @@ stateDiagram-v2
     Stage --> Defend: enemy units near a structure
     Raid --> Defend
     Defend --> Stage: threat gone
-    Stage --> Siege: wave timer and wave size met, or dominant
+    Stage --> Scout: no enemy HQ, barracks or factory spotted
+    Scout --> Stage: target found
+    Stage --> Siege: target known, and wave timer and size met (or dominant)
     state Siege {
         direction LR
         [*] --> Gather
+        Gather --> Gather: 40% of big waves split into two prongs
         Gather --> Assault: 75% at the rally, or time up
         Assault --> Assault: target down → next tower guarding the objective, then the objective
     }
@@ -386,18 +390,22 @@ stateDiagram-v2
 | Retreat | squads under 30% strength fall back and regroup; the wave pulls back below 35% of its starting power |
 | Called off | after 60 s without damaging the target or getting closer |
 | Vehicles rejoin at | 75% health, after repairing at the factory |
+| Scouting | targets only enemy structures it has spotted; until it finds an HQ, barracks or factory, a scout car (or a rifle squad) checks the mirror of its own base, then the capture points |
+| Flanking | 40% of waves of 4+ squads split into two prongs, the second approaching about 40° round the objective; each clears its own side's towers |
+| Repair | repairs structures below 75% with no enemy within 70 m, when it has 600 credits beyond its savings |
 <!-- /gen:ai -->
 
 The commander **saves up** for the next build-order item (structures, upgrades and research) and only trains infantry with money beyond that reserve, always keeping at least 3 squads. Once tanks unlock, the barracks waits while it has fewer tanks than half its infantry squads, and the first two tanks skip the savings queue. It stops building extra towers while it is dominant. The same AI can play blue with `?auto=1` ([ADR 0010](adr/0010-ai-commander.md)).
 
 **Sieges** ([ADR 0022](adr/0022-ai-siege.md)) replace the old waves, which walked into towers one squad at a time:
 
-1. **Objective.** The enemy HQ, barracks or vehicle factory guarded by the fewest tower guns (weighted by level; cannon towers count more), then the nearest.
-2. **Gather.** The wave walks to a rally point outside every tower's reach. Squads trained meanwhile join it. The assault starts when 75% have arrived.
+0. **Scouting.** The AI only plans with enemy structures it has spotted. Until it knows of an HQ, barracks or factory, it sends a scout: its first rifle squad, replaced by a scout car once the factory builds one. The scout checks the mirror of the AI's own base first (the map is mirrored), then the mirrors of its other structures and the capture points.
+1. **Objective.** The spotted enemy HQ, barracks or vehicle factory guarded by the fewest known tower guns (weighted by level; cannon towers count more), then the nearest.
+2. **Gather.** The wave walks to a rally point outside the reach of every tower it knows of. About 40% of waves with four or more squads split into **two prongs**: the second rallies on an approach swung about 40° round the objective, clears the towers on its own side, and meets the first at the objective. Squads trained meanwhile join it. The assault starts when 75% have arrived.
 3. **Assault.** The towers guarding the objective fall first, nearest the rally first, then the objective itself. Tanks and AT teams attack the structure; rifle squads attack-move to it a few seconds later, screening against defenders. When the objective falls, the wave moves on to the next one.
 4. **Break off.** A squad under 30% strength leaves. A wave worn below 35% of its starting power, or one that goes 60 s without hurting the target or getting closer, pulls back. Survivors of the same type merge into full squads at home, and damaged vehicles repair at the factory before rejoining.
 
-Squads trained during an assault wait for the next wave rather than walking into the fight alone.
+Squads trained during an assault wait for the next wave rather than walking into the fight alone. Between waves the AI puts damaged structures with no enemy nearby on repair, when it has money to spare ([ADR 0028](adr/0028-ai-scouting-and-flanking.md)).
 
 ## Design questions still open
 

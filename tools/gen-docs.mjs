@@ -77,6 +77,7 @@ B.economy = table(['Setting', 'Value'], [
   ['Population cap', `${n(ECON.popCap)} (infantry 1 each, vehicles ${Object.values(VEHICLES).map(v => v.pop).join('/')})`],
   ['Sell refund', `${Math.round(ECON.sellRefund * 100)}% of the money invested, scaled by health`],
   ['Vehicle repair', `${Math.round(ECON.repairRate * 1000) / 10}% of health per second within ${n(ECON.repairRange)} m of your own vehicle factory, free`],
+  ['Structure repair', `toggle on the command card: ${Math.round(ECON.structRepairRate * 100)}% of health per second, ${ECON.repairCost} credits per health point; stops when full, pauses without credits`],
 ]);
 B.structures = table(['Structure', 'Cost', 'Build', 'Health', 'Radius', 'Height', 'Notes'],
   Object.entries(BUILDINGS).map(([k, b]) => [b.name, b.buildable === false ? 'start only' : n(b.cost), b.buildable === false ? '—' : s(b.time), n(b.hp), n(b.r), n(b.h),
@@ -141,6 +142,9 @@ B.ai = table(['Setting', 'Value'], [
   ['Retreat', `squads under ${Math.round(AI.retreatAt * 100)}% strength fall back and regroup; the wave pulls back below ${Math.round(AI.breakAt * 100)}% of its starting power`],
   ['Called off', `after ${s(AI.stallTime)} without damaging the target or getting closer`],
   ['Vehicles rejoin at', `${Math.round(AI.vehicleReady * 100)}% health, after repairing at the factory`],
+  ['Scouting', 'targets only enemy structures it has spotted; until it finds an HQ, barracks or factory, a scout car (or a rifle squad) checks the mirror of its own base, then the capture points'],
+  ['Flanking', `${Math.round(AI.flankChance * 100)}% of waves of 4+ squads split into two prongs, the second approaching about ${Math.round(AI.flankAngle * 180 / Math.PI)}° round the objective; each clears its own side's towers`],
+  ['Repair', `repairs structures below ${Math.round(AI.repairBelow * 100)}% with no enemy within ${n(AI.repairSafe)} m, when it has ${n(AI.repairSpare)} credits beyond its savings`],
 ]);
 
 /* ---------- write ---------- */

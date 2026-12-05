@@ -5,7 +5,27 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- The rest of v0.4 Tactics: structure repair, AI flanking and scouting.
+- v0.5 Combined arms: APC, artillery with grid fog of war, power grid, walls, engineers.
+
+## [0.4.0] — 2026-12-05
+
+v0.4 Tactics is complete. This release adds AI scouting and flanking, structure repair, and two fixes.
+
+### Added
+- **AI scouting** (ADR 0028):
+  - The AI only targets and plans around structures it has spotted.
+  - Until it finds your HQ, barracks or factory it sends a scout: its first rifle squad, then a scout car.
+- **AI flanking:** 40% of waves with 4 or more squads split into two prongs that come in from different sides and meet at the objective.
+- **Structure repair:** a Repair toggle on damaged structures: 2% of health per second at 0.25 credits per health point. It stops when full, pauses without credits, and states the exact rate and full-repair cost. A green + marks structures under repair.
+- **AI repair:** the AI repairs damaged structures between waves, never with enemies nearby.
+- Orders test: 7 more checks (23 in all): unlock buttons and repair.
+
+### Fixed
+- **Unlock buttons:** the battle tank and AT team buttons always looked locked ("Needs vehicle factory level 2"), even after the upgrade, though clicking them worked. The command card passed the requirement where the team belonged. The card and the build queue now share one check, `canEnqueue()`, which also covers the population cap and a full queue.
+- **Defensive squads:** a squad whose chase ended at the enemy's last position now walks back to its post.
+
+### Measured
+- 96 AI-vs-AI matches: 92 in 10–25 min, median 16.3; blue 55, red 41 (within chance).
 
 ## [0.4.0-alpha.3] — 2026-12-04
 

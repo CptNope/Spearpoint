@@ -1,6 +1,6 @@
 # ADR 0022: The AI attacks in sieges: gather out of tower range, break the guards, then the objective
 
-- **Status:** Accepted
+- **Status:** Accepted, extended by ADR 0028 (scouting, flanking, AI repair)
 - **Date:** 2026-12-04
 - **Area:** AI
 

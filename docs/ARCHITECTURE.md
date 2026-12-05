@@ -14,7 +14,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/state.js` | The shared state object `G` and small selectors |
 | `src/models.js` | Merged vertex-coloured models for soldiers (and their first-person rigs), vehicles; buildings and placement ghosts ([ADR 0020](adr/0020-merged-vertex-colour-models.md)) |
 | `src/entities.js` | Spawning, damage, death, building placement rules, levels |
-| `src/sim.js` | The simulation tick: movement, harvesting, combat, projectiles, construction, production, capture, spotting |
+| `src/sim.js` | The simulation tick: movement, harvesting, combat, projectiles, construction, production, repair, capture, spotting (fog of war for you; `b.spotted[team]` memory for both sides, which is all the AI may plan with) |
 | `src/effects.js` | Exact upgrade and research effects worked out from config, for the command card and the docs ([ADR 0027](adr/0027-effects-from-config.md)) |
 | `src/ai.js` | Enemy commander: economy, build order, production, defence, raids and sieges (also drives blue with `?auto=1`) |
 | `src/player.js` | Possession, direct control of soldiers and vehicles, first-person viewmodel and aiming down sights, recoil, aim assist, the camera rig |

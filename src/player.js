@@ -1,5 +1,5 @@
 // Possession: drive any soldier or vehicle in first or third person, plus the camera for every mode.
-import { THREE, camera, ghost, sky, sun, SUN, setShadow, V, clamp, lerp, smooth, fwd, rgt, rand, wrapA } from './engine.js';
+import { THREE, scene, camera, ghost, sky, sun, SUN, setShadow, V, clamp, lerp, smooth, fwd, rgt, rand, wrapA } from './engine.js';
 import { G } from './state.js';
 import { groundY, rayGround, rayObs, raySph, EDGE } from './world.js';
 import { setLeader, tclass, dmgMult, consume, captureBuilding, board, unload } from './entities.js';
@@ -24,7 +24,7 @@ export function possess(u, silent) {
   sq.order = null; u.tgt = null; clearGoal(u);
   G.squads.forEach(s => (s.sel = s === sq)); G.selB = null; G.placing && cancelPlacingHook && cancelPlacingHook();
   G.yaw = u.kind === 'veh' ? u.th : u.h; G.pitch = -0.05;
-  G.tpDist = u.kind === 'veh' ? (u.type === 'tank' ? 10 : u.type === 'apc' ? 9.5 : 8.5) : 4.2;
+  G.tpDist = u.kind === 'veh' ? (u.type === 'tank' ? 10 : u.type === 'arty' ? 12 : u.type === 'apc' ? 9.5 : 8.5) : 4.2;
   G.mode = was === 'cmd' ? G.lastDirect : was;
   document.body.classList.add('direct');
   startTrans();
@@ -108,6 +108,7 @@ function playerFire(u) {
   G.lastHitSurface = 'ground';
   const tg = rayGround(O, TD, 340); if (tg > 0 && tg < bt) { bt = tg; bu = null; }
   const ob = rayObs(O, TD, bt); if (ob.t < bt && ob.t > minT) { bt = ob.t; bu = ob.ref && ob.ref.alive && ob.ref.team !== u.team ? ob.ref : null; G.lastHitSurface = ob.ref ? 'bld' : 'obs'; }
+  if (W.arc) { artyFire(u, W); return; }
   const to = O.clone().addScaledVector(TD, bt), cls = bu ? tclass(bu) : 'inf';
   const dmg = bu ? W.dmg * W.vs[cls] * dmgMult(u) * (u.kind === 'inf' ? 1.2 : 1.1) * (hd ? 2.2 : 1) : 0;
   launch(u, W, muzzle(u), to, bu, dmg);
@@ -116,6 +117,31 @@ function playerFire(u) {
   G.kick = Math.min(1, G.kick + kick); G.vmKick = Math.min(1.5, (G.vmKick || 0) + kick);
   const climb = (W.proj ? 0.03 : u.type === 'marksman' ? 0.022 : 0.006) * (G.aiming ? 0.6 : 1);
   G.pitch += climb; G.recoilDebt = (G.recoilDebt || 0) + climb * 0.6; G.yaw += rand(-1, 1) * climb * 0.35;
+}
+/* ---------- artillery you control (ADR 0032): the camera's pitch sets the range, a marker shows where shells land ---------- */
+// drawn over everything: from behind the gun the barrel would otherwise hide it
+const artyMark = new THREE.Mesh(new THREE.RingGeometry(4.6, 6, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }));
+artyMark.renderOrder = 10; artyMark.visible = false; scene.add(artyMark);
+// …and a beacon standing on it: seen from behind the gun, a flat ring 100 m away is only a line a pixel tall
+const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 12, 8).translate(0, 6, 0), new THREE.MeshBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.7, depthWrite: false, depthTest: false }));
+beacon.renderOrder = 10; artyMark.add(beacon);
+export function artyAim(u) {
+  const W = u.W, k = clamp((G.pitch + 0.1) / 0.45, 0, 1), d = W.minRange + k * (W.range - W.minRange), [fx, fz] = fwd(u.th);
+  const x = u.p.x + fx * d, z = u.p.z + fz * d; return { x, z, d: Math.round(d) };
+}
+function artyFire(u, W) {
+  const a = artyAim(u), sc = a.d * W.scatter * 0.5 * Math.sqrt(Math.random()), ang = Math.random() * Math.PI * 2;
+  const x = a.x + Math.cos(ang) * sc, z = a.z + Math.sin(ang) * sc, to = V(x, groundY(x, z) + 0.2, z);
+  let hit = null;
+  for (const b of G.buildings) if (b.alive && b.team !== u.team && Math.hypot(b.x - x, b.z - z) < b.r) hit = b;
+  for (const e of G.units) if (e.alive && e.team !== u.team && Math.hypot(e.p.x - x, e.p.z - z) < (e.kind === 'veh' ? e.radius : 0.8)) hit = e;
+  launch(u, W, muzzle(u), to, hit, hit ? W.dmg * W.vs[tclass(hit)] * dmgMult(u) : 0);
+  G.kick = Math.min(1, G.kick + 1);
+}
+export function updateArtyMark() {
+  const P = G.P, on = !!(P && P.alive && P.W && P.W.arc && G.mode !== 'cmd');
+  artyMark.visible = on; if (!on) return;
+  const a = artyAim(P); artyMark.position.set(a.x, groundY(a.x, a.z) + 0.15, a.z); P.pitch = 0.22 + 0.55 * a.d / P.W.range;
 }
 export function cycleUnit(dir) {
   const P = G.P; if (!P || P.kind !== 'inf') return;
@@ -176,7 +202,7 @@ function camDesired() {
     if (G.mode === 'fp') CP.set(p.x + Math.sin(G.yaw) * 0.1, p.y + EYE_Y, p.z + Math.cos(G.yaw) * 0.1);
     else { const px = p.x + rx * 0.7, py = p.y + 1.62, pz = p.z + rz * 0.7; CP.set(px - dx * G.tpDist, py - dy * G.tpDist + 0.25, pz - dz * G.tpDist); }
   } else {
-    const hgtV = P.type === 'tank' ? 3.4 : P.type === 'harvester' || P.type === 'apc' ? 3.6 : 2.6;
+    const hgtV = P.type === 'tank' ? 3.4 : P.type === 'arty' ? 5.2 : P.type === 'harvester' || P.type === 'apc' ? 3.6 : 2.6;   // artillery sits higher so you can see the landing ring
     if (G.mode === 'fp') { const [tx, tz] = fwd(P.type === 'harvester' ? P.h : P.th), k = P.type === 'tank' ? 1.3 : P.type === 'harvester' ? 1.9 : P.type === 'apc' ? 0.6 : 0.4; CP.set(p.x + tx * k, p.y + (P.type === 'tank' ? 3.15 : P.type === 'harvester' ? 3.1 : P.type === 'apc' ? 3.25 : 2.4), p.z + tz * k); }
     else CP.set(p.x - dx * G.tpDist, p.y + hgtV - dy * G.tpDist + 0.8, p.z - dz * G.tpDist);
   }

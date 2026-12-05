@@ -5,7 +5,37 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Last v0.5 item: artillery with grid fog of war.
+- v0.6 Feel and performance: settings, audio layers, instanced infantry.
+
+## [0.5.0] — 2026-12-05
+
+Grid fog of war and artillery (ADR 0032). This completes v0.5 Combined arms: power grid, engineers, walls and gates, APC, artillery.
+
+### Added
+- **Grid fog of war** (replaces ADR 0014):
+  - **The grid:** each side sees on a 4 m grid redrawn every 0.3 s.
+  - **On screen:** ground you've never seen is nearly black, and ground out of sight is dimmed. Trees, rocks and ore darken with it, and the minimap has the same shroud. The fog is lighter in first and third person.
+  - **Enemy structures:** they appear only once found and stay, as last seen.
+  - **Sight:** scout cars see 95 m, infantry and other vehicles 60 m, artillery 40 m, structures 45 m and towers 65 m past their edge.
+- **Artillery** (vehicle factory level 2, 1,100 credits):
+  - **Weapon:** a howitzer with 35–150 m range, one shell every 6.5 s, and 7 m splash that reaches structures.
+  - **Targets:** it fires at enemy units your side can see, or structures your side has spotted, with no line of sight, and only when stopped. Shells arc and scatter with distance.
+  - **Driving it yourself:** looking up and down sets the range, and a ring marks where the shell will land.
+- **AI artillery:** one piece once it has two tanks, a second from its third wave.
+- `tests/fog_artillery_test.py`: 15 checks for fog and artillery.
+
+### Changed
+- **Orders test:** it now polls for the upgrade button instead of waiting a fixed time; it had failed intermittently.
+
+### Fixed
+- **The fog leak:** enemy structures were visible in 3D before you found them (known issue #4).
+
+### Balance
+- **Howitzer:** first tuned at ×1 against infantry with up to two per AI. That made AI-vs-AI games drag (6 of 48 over 25 min), because artillery at home shelled every incoming wave; a control batch with AI artillery off had none over 25. It now does ×0.55 against infantry and ×0.6 against vehicles (structures unchanged), and the AI keeps one.
+
+### Measured
+- **After the tuning:** 24 matches, 22 in 10–25 min, median 18.5.
+- **Win balance:** blue has won 37 of 96 matches since the fog change. The fog grid is mirror-symmetric, so this is recorded to watch.
 
 ## [0.5.0-alpha.3] — 2026-12-05
 

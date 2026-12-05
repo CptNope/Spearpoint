@@ -17,7 +17,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0011](0011-procedural-low-poly-art.md) | Procedural low-poly art, no asset pipeline | Rendering | Accepted, amended by ADR 0020 |
 | [0012](0012-dom-hud.md) | HUD in the DOM, re-rendered at 5 Hz, with pointerdown delegation | UI | Accepted |
 | [0013](0013-variable-timestep.md) | Variable timestep capped at 50 ms, with a speed multiplier | Simulation | Accepted |
-| [0014](0014-fog-of-war.md) | Fog of war: units seen by proximity, structures remembered once spotted | Gameplay | Accepted |
+| [0014](0014-fog-of-war.md) | Fog of war: units seen by proximity, structures remembered once spotted | Gameplay | Superseded by 0032 |
 | [0015](0015-synthesised-audio.md) | Synthesised WebAudio instead of sound files | Audio | Accepted, amended by ADR 0021 |
 | [0016](0016-asymmetric-combat.md) | Asymmetric combat: AI shots roll to hit, player shots are ray casts | Combat | Accepted |
 | [0017](0017-testing-strategy.md) | Testing with AI-vs-AI matches and scripted browser sessions | Quality | Accepted |
@@ -35,6 +35,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0029](0029-power-grid-and-engineers.md) | A power grid slows a base that outgrows it, and engineers capture and repair | Game | Accepted, extended by ADR 0030 |
 | [0030](0030-walls-gates-and-ai-capture.md) | Walls, gates that open for one side, and engineers the AI and the player's own soldier can use | Game | Accepted |
 | [0031](0031-apc-transport.md) | An APC carries one squad, whose soldiers leave the field while they ride | Game | Accepted |
+| [0032](0032-grid-fog-and-artillery.md) | Grid fog of war, and artillery that fires at what its side can see | Game | Accepted |
 
 ## How the decisions connect
 
@@ -62,6 +63,8 @@ flowchart LR
       A0005 --> A0029[0029 Power and engineers]
       A0029 --> A0030[0030 Walls, gates, AI capture]
       A0030 --> A0031[0031 APC]
+      A0014 -.->|superseded by| A0032[0032 Grid fog, artillery]
+      A0028 --> A0032
       A0024 --> A0030
     end
     subgraph Quality

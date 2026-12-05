@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, POWER, ENGINEER, WALL, TRANSPORT, upgradeCostFor } from '../src/config.js';
+import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, POWER, ENGINEER, WALL, TRANSPORT, VISION, upgradeCostFor } from '../src/config.js';
 import { upgradeEffects, researchEffects, researchSummary, lineText } from '../src/effects.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -139,6 +139,18 @@ B.transport = table(['Rule', 'Value'], [
   ['Unloading', 'the Unload button on the card (or F while you drive it): the squad steps out behind the APC'],
   ['Destroyed APC', `passengers bail out, each losing about ${Math.round(TRANSPORT.bailDamage * 100)}% of their health (between ${Math.round(TRANSPORT.bailDamage * 60)}% and ${Math.round(TRANSPORT.bailDamage * 140)}%); some may not make it`],
 ]);
+B.fog = table(['Sees', 'Metres'], [
+  ['Infantry', n(VISION.infantry)], ['Scout car', n(VISION.scout)], ['Other vehicles', n(VISION.vehicle)], ['Artillery', n(VISION.arty)],
+  ['Structures', `${n(VISION.building)} past their edge`], ['Towers', `${n(VISION.tower)} past their edge`],
+]);
+B.artillery = table(['Rule', 'Value'], [
+  ['Artillery', `${n(VEHICLES.arty.cost)} credits, ${s(VEHICLES.arty.time)}, needs a level ${VEHICLES.arty.req.lvl} vehicle factory; ${n(VEHICLES.arty.hp)} health, ${n(VEHICLES.arty.speed)} m/s`],
+  ['Range', `${n(WEAPONS.howitzer.minRange)}–${n(WEAPONS.howitzer.range)} m; nothing inside the minimum`],
+  ['Targets', 'enemy units your side can see right now (anyone\'s eyes), or enemy structures your side has spotted. No line of sight needed'],
+  ['Firing', `only when stopped; one shell every ${n(WEAPONS.howitzer.rof)} s, ${n(WEAPONS.howitzer.dmg)} damage on a direct hit (×${WEAPONS.howitzer.vs.bld} on structures, ×${WEAPONS.howitzer.vs.veh} on vehicles), splash ${n(WEAPONS.howitzer.splash)} m that reaches structures too`],
+  ['Scatter', `shells land within ${n(WEAPONS.howitzer.scatter * 100)}% of the distance (about ${n(WEAPONS.howitzer.range * WEAPONS.howitzer.scatter)} m at full range); half that when you aim it yourself`],
+  ['You control it', `the camera's pitch sets the range: look down for ${n(WEAPONS.howitzer.minRange)} m, up for ${n(WEAPONS.howitzer.range)} m. A ring marks where shells land`],
+]);
 B.combat = table(['Rule', 'Value'], [
   ['Suppression reach', `${n(COMBAT.supRadius)} m around where a round lands; blasts reach twice their splash radius`],
   ['Fades', `from ${s(COMBAT.supDelay)} after the last round, ${Math.round(COMBAT.supDecay * 100)}% per second`],
@@ -178,6 +190,7 @@ B.ai = table(['Setting', 'Value'], [
   ['Power', 'builds a power plant (behind its HQ when there is room) before any structure that would leave it short, and first of all when it is already short'],
   ['Engineers', `one team once it has an armory. It repairs structures below ${Math.round(AI.engineerFixBelow * 100)}% with no enemy within ${n(AI.repairSafe)} m. When a siege targets a barracks or factory, the team follows the wave to its rally and goes in once the objective is below ${Math.round(AI.captureSendAt * 100)}%; within ${n(AI.spareWithin)} m of it, the wave stops shooting the objective so it can be captured`],
   ['APC', `one, once it has an engineer team, as their taxi: it never joins a wave. On a siege the engineers ride to the rally, then right up to the objective once it's weak, and get out within ${n(AI.apcDropAt)} m of it. With no siege it brings them home`],
+  ['Artillery', `up to ${n(AI.artyMax)} artillery piece once it has two tanks. It goes with the wave like a tank and shells from range`],
   ['Walls', 'it doesn\'t build walls. If a tank can\'t reach its siege target, the wave breaks the wall or gate segment that lies most nearly on its way, and keeps widening the gap until tanks fit'],
   ['Repair', `repairs structures below ${Math.round(AI.repairBelow * 100)}% with no enemy within ${n(AI.repairSafe)} m, when it has ${n(AI.repairSpare)} credits beyond its savings`],
 ]);

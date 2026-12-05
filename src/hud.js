@@ -154,7 +154,8 @@ function cardHTML() {
 }
 import { canEnqueue, pinned } from './sim.js';
 import { upgradeCost as upCost } from './entities.js';
-import { interactTarget } from './player.js';
+import { interactTarget, artyAim } from './player.js';
+import { fogMinimap } from './fog.js';
 import { upgradeEffects, researchEffects, repairEffects, placePowerText } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own
 function fxHTML(lines) {
@@ -181,7 +182,7 @@ export function hudFast() {
     $('#meAmmo').innerHTML = !P.W ? Math.round(P.carry || 0) + ' <small>/ ' + ECON.harvesterLoad + ' ore</small>' : P.W.mag === 1 ? (P.cool > 0 ? 'Loading <small>' + P.cool.toFixed(1) + 's</small>' : 'Ready') : (P.rl > 0 ? 'Reloading' : P.mag) + ' <small>/ ' + P.W.mag + '</small>';
     $('#meHp').style.width = Math.max(0, P.hp / P.maxhp * 100) + '%';
     if (it) $('#fUse').textContent = { capture: 'Capture', board: 'Board', unload: 'Unload' }[it.act];
-    $('#meSub').textContent = it ? (G.input.device === 'pad' ? it.text.replace('F:', 'A:') : G.input.device === 'touch' ? it.text.replace(/^F: (\w)/, (m, c) => c.toUpperCase()) : it.text) : !P.alive ? 'Switching…' : P.kind === 'veh' ? (P.type === 'harvester' ? 'Drive into ore to mine, then to a refinery dock to unload' : 'W/S drive · A/D steer · mouse aims the turret') : (P.sq.follow ? P.sq.call + ' is following you' : P.sq.call + ' is holding your mark') + (P === P.sq.leader ? ' · you lead' : '');
+    $('#meSub').textContent = it ? (G.input.device === 'pad' ? it.text.replace('F:', 'A:') : G.input.device === 'touch' ? it.text.replace(/^F: (\w)/, (m, c) => c.toUpperCase()) : it.text) : !P.alive ? 'Switching…' : P.kind === 'veh' ? (P.type === 'harvester' ? 'Drive into ore to mine, then to a refinery dock to unload' : P.W && P.W.arc ? `Range ${artyAim(P).d} m: look up for further, down for nearer (${P.W.minRange}–${P.W.range} m) · W/S drive · A/D steer` : 'W/S drive · A/D steer · mouse aims the turret') : (P.sq.follow ? P.sq.call + ' is following you' : P.sq.call + ' is holding your mark') + (P === P.sq.leader ? ' · you lead' : '');
   }
   const cr = $('#cross'); cr.className = G.hitT > 0 ? (G.hitKill ? 'hud kill' : 'hud hit') : 'hud';
   const sp = 4 + G.kick * 10 + (G.aiming ? -3 : 0);
@@ -266,6 +267,7 @@ export function drawMini() {
   mc.lineWidth = 3;
   for (const p of POINTS) { const [a, b] = w2m(p.x, p.z, S); mc.strokeStyle = p.own < 0 ? '#f2e6cc' : TEAM[p.own].css; mc.fillStyle = 'rgba(10,14,20,.5)'; mc.beginPath(); mc.arc(a, b, 10, 0, TAU); mc.fill(); mc.stroke(); mc.fillStyle = '#fff'; mc.font = '700 13px "Chakra Petch",sans-serif'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillText(p.n, a, b + 1); }
   for (const b of G.buildings) { if (!b.alive || (b.team === 1 && !b.known)) continue; const [a, c] = w2m(b.x, b.z, S), r = Math.max(4, b.r / SIZE * S * 1.1); mc.fillStyle = TEAM[b.team].css; mc.globalAlpha = b.team === 1 && !b.seen ? 0.55 : 1; mc.fillRect(a - r, c - r, r * 2, r * 2); mc.globalAlpha = 1; if (G.selB === b) { mc.strokeStyle = '#8dffb0'; mc.strokeRect(a - r - 2, c - r - 2, r * 2 + 4, r * 2 + 4); } }
+  const shroud = fogMinimap(); if (shroud) { mc.imageSmoothingEnabled = true; mc.drawImage(shroud, 0, 0, S, S); }   // fog of war (ADR 0032)
   for (const u of G.units) { if (!u.alive || (u.team === 1 && !u.seen)) continue; const [a, b] = w2m(u.p.x, u.p.z, S); mc.fillStyle = u.team ? '#ff6a4c' : u.sq.sel ? '#8dffb0' : '#7fb0ff'; mc.beginPath(); mc.arc(a, b, u.kind === 'veh' ? 4.5 : 2.8, 0, TAU); mc.fill(); }
   if (G.P && G.P.alive) { const [a, b] = w2m(G.P.p.x, G.P.p.z, S); mc.strokeStyle = '#ffcf5a'; mc.lineWidth = 2.5; mc.beginPath(); mc.arc(a, b, 7, 0, TAU); mc.stroke(); mc.beginPath(); mc.moveTo(a, b); mc.lineTo(a + Math.sin(G.yaw) * 16, b - Math.cos(G.yaw) * 16); mc.stroke(); }
   else { const c = G.cmd, [a, b] = w2m(c.x, c.z, S), r = c.dist * 0.9 / SIZE * S; mc.save(); mc.translate(a, b); mc.rotate(-c.yaw); mc.strokeStyle = 'rgba(255,255,255,.75)'; mc.lineWidth = 2; mc.strokeRect(-r * 0.8, -r * 0.6, r * 1.6, r * 1.2); mc.restore(); }

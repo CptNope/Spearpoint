@@ -104,6 +104,9 @@ export function aiTick(dt, team = 1) {
   const br = idle('barracks');
   if (br && infSquads < AI.maxInfantrySquads + Math.min(S.waveN, AI.infantryCapGrowth) && (infSquads < (wantTank ? 2 : 3) || (!wantTank && pl.credits > 360 + reserve))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && Math.random() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
   const fa = idle('factory');
+  // artillery (ADR 0032): one once there are two tanks; it shells towers from outside their range
+  const arty = G.units.filter(u => u.alive && u.team === T && u.type === 'arty').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'arty').length, 0);
+  if (fa && meets(T, VEHICLES.arty.req) && tanks >= 2 && arty < AI.artyMax && pl.credits > VEHICLES.arty.cost + reserve) enqueue(fa, 'veh', 'arty');
   // the first two tanks jump the build-order queue, otherwise saving and tank priority deadlock each other
   if (fa && pl.credits > (wantTank ? VEHICLES.tank.cost + (tanks < 2 ? 0 : reserve) : 1100 + reserve)) { if (meets(T, VEHICLES.tank.req)) enqueue(fa, 'veh', Math.random() < 0.75 ? 'tank' : 'scout'); else if (Math.random() < 0.35) enqueue(fa, 'veh', 'scout'); }
 

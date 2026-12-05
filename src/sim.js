@@ -1,7 +1,8 @@
 // The simulation tick: movement, pathing, harvesting, combat, projectiles, construction, production, economy.
-import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp } from './engine.js';
+import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp, TAU } from './engine.js';
 import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI, ENGINEER, TRANSPORT } from './config.js';
 import { G, pop, powerOf, supplyOf } from './state.js';
+import { stamp, visibleTo, refreshFogTexture } from './fog.js';
 import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } from './world.js';
 import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
 import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
@@ -99,7 +100,8 @@ function leaderGoal(sq, u) {
     const t = o.tgt;
     if (!t || !t.alive) { nextOrder(sq); return null; }
     const rng = u.W ? u.W.range : 40;
-    if (tdist(u.p, t) < rng * 0.75 && los(u.p, tpos3(t), t)) return 'halt';
+    if (u.W && u.W.arc) { const d = tdist(u.p, t); if (d < rng * 0.9 && d > u.W.minRange) return 'halt'; }   // artillery: in range is enough
+    else if (tdist(u.p, t) < rng * 0.75 && los(u.p, tpos3(t), t)) return 'halt';
     const p = t.isBuilding ? t : t.p;
     return { x: p.x, z: p.z, moving: !t.isBuilding };
   }
@@ -294,7 +296,18 @@ function harvesterAI(u, dt) {
 }
 
 /* ---------- combat ---------- */
+// artillery (ADR 0032): enemy units your side can see right now, or structures it has spotted, between the minimum
+// and maximum range. No line of sight needed: the spotting is someone else's job
+function findIndirect(u, W, team) {
+  const o = u.sq ? u.sq.order : null, fav = o && o.type === 'attack' ? o.tgt : null, pref = W.pref;
+  let best = null, bd = 1e9;
+  const consider = (t, d, k) => { if (d < W.minRange || d > W.range) return; let s = d * pref[k]; if (t === fav || t.sq === fav?.sq) s *= 0.2; if (t.isBuilding && t.B.weapon) s *= 0.6; if (s < bd) { bd = s; best = t; } };
+  for (const e of G.units) if (e.alive && e.team !== team && visibleTo(team, e.p.x, e.p.z)) consider(e, dxz(e.p, u.p), e.kind === 'veh' ? 'veh' : 'inf');
+  for (const b of G.buildings) if (b.alive && b.team !== team && b.spotted[team] && !(b.spare && b.spare.team === team && G.time < b.spare.until)) consider(b, dxz(b, u.p), 'bld');
+  return best;
+}
 function findTarget(u, from, W, team) {
+  if (W.arc) return findIndirect(u, W, team);
   const o = u.sq ? u.sq.order : null, fav = o && o.type === 'attack' ? o.tgt : null, c = [];
   const pref = W.pref || { inf: 1, veh: 1.15, bld: 1.6 };
   for (const e of G.units) {
@@ -315,7 +328,7 @@ function findTarget(u, from, W, team) {
 }
 export function muzzle(u) {
   if (u.isBuilding) { const [fx, fz] = fwd(u.h); return V(u.x + fx * 2, u.y + 4.3, u.z + fz * 2); }
-  if (u.kind === 'veh') { const [fx, fz] = fwd(u.th), L = u.type === 'tank' ? 4.9 : u.type === 'apc' ? 1.8 : 1.6; return V(u.p.x + fx * L, u.p.y + (u.type === 'apc' ? 2.65 : 1.95) + Math.sin(u.pitch) * L, u.p.z + fz * L); }
+  if (u.kind === 'veh') { const [fx, fz] = fwd(u.th), L = u.type === 'tank' ? 4.9 : u.type === 'arty' ? 5.6 : u.type === 'apc' ? 1.8 : 1.6; return V(u.p.x + fx * L, u.p.y + (u.type === 'apc' ? 2.65 : u.type === 'arty' ? 2.3 : 1.95) + Math.sin(u.pitch || 0) * L, u.p.z + fz * L); }
   // infantry: the muzzle point of the role's weapon, carried by the aiming rig (pitch, then heading)
   const [mx, my, mz] = MUZZLE[u.type], p = u.aimPitch || 0, cp = Math.cos(p), sp = Math.sin(p);
   const y = my * cp + mz * sp, z = -my * sp + mz * cp, ch = Math.cos(u.h), sh = Math.sin(u.h);
@@ -340,6 +353,7 @@ function combat(u, dt) {
         want = Math.atan2(dx, dz);
         if (!isVeh) { const ap = aimPoint(t); u.aimPitch = lerp(u.aimPitch || 0, Math.atan2(ap.y - (u.p.y + SHOULDER_Y), Math.max(1, d)), 1 - Math.exp(-8 * dt)); }
         const aimH = isVeh ? u.th : u.h;
+        if (W.arc) { u.pitch = lerp(u.pitch || 0, 0.22 + 0.55 * d / W.range, 1 - Math.exp(-3 * dt)); if (u.spd > 0.3 || d < W.minRange) return; }   // artillery fires only when stopped
         if (Math.abs(wrapA(want - aimH)) < (W.proj ? 0.08 : 0.25) && u.cool <= 0 && u.rl <= 0) fireAt(u, t, d);
       }
     }
@@ -392,6 +406,12 @@ export function fireAt(u, t, d) {
   let ch = W.acc * (1 - 0.45 * d / W.range) * (moving ? 0.7 : 1) * (t === G.P ? 0.55 : 1) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1);
   if (t.kind === 'inf' && inCover(t, u.isBuilding ? u : u.p)) ch *= 1 - COMBAT.coverReduce;
   ch = Math.min(0.95, ch);
+  if (W.arc) {   // shells scatter with distance; a shell landing on the target hits it, the rest is splash
+    const tp = tpos3(t), sc = d * W.scatter * Math.sqrt(Math.random()), a = Math.random() * TAU;
+    const x = tp.x + Math.cos(a) * sc, z = tp.z + Math.sin(a) * sc, to = V(x, groundY(x, z) + 0.2, z);
+    const onIt = t.isBuilding ? Math.hypot(t.x - x, t.z - z) < t.r : Math.hypot(t.p.x - x, t.p.z - z) < (t.kind === 'veh' ? t.radius : 0.8);
+    launch(u, W, muzzle(u), to, onIt ? t : null, W.dmg * W.vs[cls] * dmgMult(u) * rand(0.9, 1.1)); return;
+  }
   const hit = Math.random() < ch, from = muzzle(u), to = aimPoint(t);
   if (!hit) { to.x += rand(-1.8, 1.8); to.y += rand(-1, 1.4); to.z += rand(-1.8, 1.8); }
   const dmg = W.dmg * W.vs[cls] * dmgMult(u) * rand(0.85, 1.15);
@@ -419,12 +439,17 @@ function updateProjectiles(dt) {
     const pr = G.projectiles[i];
     pr.t += pr.speed * dt;
     pr.m.position.copy(pr.from).addScaledVector(pr.dir, Math.min(pr.t, pr.len));
+    if (pr.W.arc) { const f = Math.min(1, pr.t / pr.len); pr.m.position.y += 4 * pr.len * 0.3 * f * (1 - f); }   // a howitzer shell's parabola
     if (pr.W.proj === 'rocket') { pr.trail -= dt; if (pr.trail <= 0) { pr.trail = 0.04; smoke(pr.m.position.clone(), 0.35); } }
     if (pr.t >= pr.len) {
       dropMesh(pr.m); G.projectiles.splice(i, 1);
       if (pr.hitT && pr.hitT.alive) damage(pr.hitT, pr.dmg, pr.src);
       const sp = pr.W.splash || 0;
-      explosion(pr.to, pr.W.proj === 'shell' ? 0.9 : 0.6);
+      explosion(pr.to, pr.W.arc ? 1.7 : pr.W.proj === 'shell' ? 0.9 : 0.6);
+      if (sp && pr.W.splashBld) for (const b of G.buildings) {   // artillery splash reaches structures too
+        if (!b.alive || b.team === pr.team || b === pr.hitT) continue;
+        const d = Math.max(0, Math.hypot(b.x - pr.to.x, b.z - pr.to.z) - b.r); if (d < sp) damage(b, pr.base * 0.5 * (1 - d / sp) * pr.W.vs.bld, pr.src);
+      }
       suppressAt(pr.to, (pr.W.splash || 1.5) * 2, pr.W.sup, pr.src);
       if (sp) for (const e of G.units) {
         if (!e.alive || e.team === pr.team || e === pr.hitT) continue;
@@ -577,17 +602,18 @@ function capture(dt) {
   }
 }
 let spotT = 0, oreT = 0;
-// what each side can see: units 65 m, structures 50 m. Your side drives fog of war (seen/known); both sides
-// remember enemy structures they've spotted (b.spotted[team]), which is all the AI may plan with (ADR 0028)
+// what each side can see (grid fog, ADR 0032): every 0.3 s each side stamps its sight into its grid. Your side's grid
+// drives what you see (seen/known) and the fog drawn on the ground; both sides remember enemy structures they've spotted
+// (b.spotted[team]), which is all the AI may plan with (ADR 0028)
 function spotting(dt) {
   spotT -= dt; if (spotT > 0) return; spotT = 0.3;
   for (const t of [0, 1]) {
-    const eyes = [...G.units.filter(u => u.alive && u.team === t).map(u => [u.p, 65]), ...G.buildings.filter(b => b.alive && b.team === t).map(b => [b, 50])];
-    const see = p => eyes.some(([e, r]) => Math.abs(e.x - p.x) < r && Math.abs(e.z - p.z) < r && Math.hypot(e.x - p.x, e.z - p.z) < r);
-    if (t === 0) for (const e of G.units) if (e.alive && e.team === 1) e.seen = see(e.p);
-    for (const b of G.buildings) if (b.alive && b.team !== t && !b.spotted[t] && see(b)) b.spotted[t] = true;
-    if (t === 0) for (const b of G.buildings) if (b.alive && b.team === 1) { b.seen = see(b); if (b.seen) b.known = true; }
+    stamp(t);
+    if (t === 0) for (const e of G.units) if (e.alive && e.team === 1) e.seen = visibleTo(0, e.p.x, e.p.z);
+    for (const b of G.buildings) if (b.alive && b.team !== t && !b.spotted[t] && visibleTo(t, b.x, b.z, b.r)) b.spotted[t] = true;
+    if (t === 0) for (const b of G.buildings) if (b.alive && b.team === 1) { b.seen = visibleTo(0, b.x, b.z, b.r); if (b.seen) b.known = true; }
   }
+  refreshFogTexture();
 }
 // walk cycle with knees, low-ready vs raised weapon, aim pitch, recoil and hit flinch
 function animateSoldier(u, m, dt) {
@@ -640,6 +666,7 @@ export function syncUnit(u, dt) {
 }
 function buildingVisual(b, dt) {
   const m = b.m;
+  m.g.visible = b.team === 0 || b.known || G.auto || b.dead > 0;   // enemy structures appear once you've found them (ADR 0032)
   m.ring.visible = G.selB === b;
   if (m.fl) { b.flash = (b.flash || 0) - dt; m.fl.visible = b.flash > 0; }
   // gates slide open while any of their own side's units are close, and shut again after

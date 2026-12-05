@@ -130,6 +130,10 @@ Under heavy fire the screen edges darken. Your soldier isn't slowed, but it's a 
 
 **Harvesters:** stop inside an ore field to mine, and stop on a refinery's dock to unload.
 
+**Artillery:** the mouse turns the gun left and right, and looking up or down sets the range, from 35 m (down) to 150 m (up). A yellow ring and beacon mark where the shell will land, and the HUD shows the range. It fires only when stopped, one shell every 6.5 s.
+
+**APC with passengers:** **F** unloads them and you step out with the squad.
+
 ## Controller
 
 Standard mapping (Xbox names; PlayStation: A = ✕, B = ○, X = □, Y = △). Plug in or press any button and the HUD switches to controller hints.

@@ -80,6 +80,23 @@ One 440 m map, point-symmetric through the centre: terrain, trees, rocks and san
 
 The terrain is a seeded procedural heightfield, so it's the same every match. Rock clusters ring each capture point, and tree clusters break up lines of sight in the mid-field. Each capture point has two sandbag arcs, one facing each base, and three more pairs of arcs sit in the field.
 
+### Fog of war
+
+Each side sees only what its units and structures can see, on a 4 m grid redrawn every 0.3 s ([ADR 0032](adr/0032-grid-fog-and-artillery.md)). Ground you've never seen is nearly black; ground you've seen but can't see now is dimmed; trees, rocks and ore darken with it. The minimap carries the same shroud. Enemy units show only while one of yours can see them. Enemy structures appear once you find them and stay on the map, as last seen, after you move on. In first and third person the fog is lighter, so a soldier can still read the ground ahead.
+
+<!-- gen:fog -->
+| Sees | Metres |
+|---|---|
+| Infantry | 60 |
+| Scout car | 95 |
+| Other vehicles | 60 |
+| Artillery | 40 |
+| Structures | 45 past their edge |
+| Towers | 65 past their edge |
+<!-- /gen:fog -->
+
+Scout cars see furthest: one parked on a hill is the eyes your artillery needs. Sight isn't blocked by hills or trees yet.
+
 ## Economy
 
 <!-- gen:economy -->
@@ -95,7 +112,7 @@ The terrain is a seeded procedural heightfield, so it's the same every match. Ro
 | Capture point income | +2 credits/s per point held (3 points) |
 | Capture speed | 0.05 of the bar per second per soldier, up to 4 soldiers |
 | Build radius | 42 m from a finished structure (refineries: any ore field) |
-| Population cap | 100 (infantry 1 each, vehicles 2/2/2/4) |
+| Population cap | 100 (infantry 1 each, vehicles 2/2/2/3/4) |
 | Sell refund | 50% of the money invested, scaled by health |
 | Vehicle repair | 2.5% of health per second within 25 m of your own vehicle factory, free |
 | Structure repair | toggle on the command card: 2% of health per second, 0.25 credits per health point; stops when full, pauses without credits |
@@ -154,6 +171,7 @@ flowchart TD
     FAC --> SC[Scout car]
     FAC --> AP[APC]
     FAC -->|level 2| TK[Battle tank]
+    FAC -->|level 2| AR[Artillery]
     REF -->|free| HV
     ARM --> R1[Infantry weapons]
     ARM --> R2[Body armour]
@@ -170,6 +188,7 @@ flowchart TD
 | Harvester | — |
 | Scout car | — |
 | APC | — |
+| Artillery | Vehicle factory L2 |
 | Battle tank | Vehicle factory L2 |
 | Research | Armory |
 | Structures | any finished structure within the build radius |
@@ -188,7 +207,7 @@ flowchart TD
 | Power plant | 500 | 12 s | 1,100 | +60 | 5 | 7 | supplies power |
 | Refinery | 1,400 | 20 s | 2,000 | −20 | 7 | 7 | comes with a free harvester |
 | Barracks | 500 | 15 s | 1,800 | −15 | 6.5 | 5 | trains Rifle squad, AT team, Engineer team |
-| Vehicle factory | 1,200 | 25 s | 2,600 | −25 | 8 | 7 | builds Harvester, Scout car, APC, Battle tank |
+| Vehicle factory | 1,200 | 25 s | 2,600 | −25 | 8 | 7 | builds Harvester, Scout car, APC, Battle tank, Artillery |
 | Armory | 800 | 20 s | 1,500 | −20 | 5.5 | 6 | researches upgrades |
 | Gun tower | 450 | 10 s | 900 | −10 | 2.4 | 6 | weapon: towerMg |
 | Cannon tower | 750 | 14 s | 1,300 | −20 | 2.8 | 6.5 | weapon: towerGun |
@@ -226,8 +245,8 @@ Every structure can be upgraded twice. An upgrade uses the structure's queue, so
 | Refinery | 2 → 3 | 1,400 | 28 s | Health: 2,600 → 3,200<br>Credits per full harvester load: 345 → 390<br>Also repairs 25% of its health |
 | Barracks | 1 → 2 | 250 | 18 s | Health: 1,800 → 2,340<br>Rifle squad build time: 14 s → 11.2 s<br>AT team build time: 16 s → 12.8 s<br>Engineer team build time: 12 s → 9.6 s<br>Unlocks the AT team<br>Also repairs 25% of its health |
 | Barracks | 2 → 3 | 500 | 23 s | Health: 2,340 → 2,880<br>Rifle squad build time: 11.2 s → 9.3 s<br>AT team build time: 12.8 s → 10.7 s<br>Engineer team build time: 9.6 s → 8 s<br>Also repairs 25% of its health |
-| Vehicle factory | 1 → 2 | 600 | 26 s | Health: 2,600 → 3,380<br>Harvester build time: 18 s → 14.4 s<br>Scout car build time: 12 s → 9.6 s<br>APC build time: 16 s → 12.8 s<br>Battle tank build time: 24 s → 19.2 s<br>Unlocks the battle tank<br>Also repairs 25% of its health |
-| Vehicle factory | 2 → 3 | 1,200 | 34 s | Health: 3,380 → 4,160<br>Harvester build time: 14.4 s → 12 s<br>Scout car build time: 9.6 s → 8 s<br>APC build time: 12.8 s → 10.7 s<br>Battle tank build time: 19.2 s → 16 s<br>Also repairs 25% of its health |
+| Vehicle factory | 1 → 2 | 600 | 26 s | Health: 2,600 → 3,380<br>Harvester build time: 18 s → 14.4 s<br>Scout car build time: 12 s → 9.6 s<br>APC build time: 16 s → 12.8 s<br>Battle tank build time: 24 s → 19.2 s<br>Artillery build time: 26 s → 20.8 s<br>Unlocks the artillery<br>Unlocks the battle tank<br>Also repairs 25% of its health |
+| Vehicle factory | 2 → 3 | 1,200 | 34 s | Health: 3,380 → 4,160<br>Harvester build time: 14.4 s → 12 s<br>Scout car build time: 9.6 s → 8 s<br>APC build time: 12.8 s → 10.7 s<br>Battle tank build time: 19.2 s → 16 s<br>Artillery build time: 20.8 s → 17.3 s<br>Also repairs 25% of its health |
 | Armory | 1 → 2 | 400 | 22 s | Health: 1,500 → 1,950<br>Also repairs 25% of its health |
 | Armory | 2 → 3 | 800 | 28 s | Health: 1,950 → 2,400<br>Also repairs 25% of its health |
 | Gun tower | 1 → 2 | 250 | 14 s | Health: 900 → 1,350<br>Damage per round: 12 → 16.8<br>Range: 50 m → 56 m<br>Also repairs 25% of its health |
@@ -245,7 +264,7 @@ Research is global and permanent for the match. Health research also raises the 
 |---|---:|---:|---|---|
 | Infantry weapons | 700 | 30 s | +20% infantry damage | +20% damage for all your infantry, including the soldier you control<br>Rifleman per round: 14 → 16.8<br>Gunner per round: 8 → 9.6<br>Marksman per shot: 48 → 57.6<br>AT soldier per rocket: 110 → 132<br>Engineer per round: 9 → 10.8 |
 | Body armour | 700 | 30 s | +20% infantry health | +20% health for all your infantry, including those already in the field<br>Rifleman health: 100 → 120<br>Gunner health: 125 → 150<br>Marksman health: 90 → 108<br>AT soldier health: 105 → 126<br>Engineer health: 80 → 96 |
-| Vehicle plating | 900 | 35 s | +25% vehicle health | +25% health for all your vehicles, including those already in the field<br>Harvester health: 900 → 1,125<br>Scout car health: 380 → 475<br>APC health: 1,000 → 1,250<br>Battle tank health: 1,400 → 1,750 |
+| Vehicle plating | 900 | 35 s | +25% vehicle health | +25% health for all your vehicles, including those already in the field<br>Harvester health: 900 → 1,125<br>Scout car health: 380 → 475<br>APC health: 1,000 → 1,250<br>Artillery health: 650 → 812.5<br>Battle tank health: 1,400 → 1,750 |
 | Ore processing | 900 | 35 s | +25% credits per load | +25% credits from every load of ore<br>Credits per full load at a level 1 refinery: 300 → 375 |
 <!-- /gen:research -->
 
@@ -335,6 +354,7 @@ Engineers carry a yellow tool pack and a short SMG that barely scratches structu
 | Harvester | 800 | 18 s | 900 | 5.5 | 1.8 | — | 2 | — |
 | Scout car | 450 | 12 s | 380 | 10 | 2.8 | mg | 2 | — |
 | APC | 650 | 16 s | 1,000 | 8 | 2.2 | mg | 2 | — |
+| Artillery | 1,100 | 26 s | 650 | 4.6 | 1.4 | howitzer | 3 | Vehicle factory L2 |
 | Battle tank | 1,000 | 24 s | 1,400 | 5.2 | 1.5 | cannon | 4 | Vehicle factory L2 |
 <!-- /gen:vehicles -->
 
@@ -357,6 +377,21 @@ The APC carries one infantry squad: an engineer team to a weakened structure, an
 
 Riding is safe but blind: passengers can't fire, so an APC full of AT soldiers is just an APC until it unloads. The army list shows a riding squad as "Riding in APC 1" and the APC as "carrying Alpha"; selecting either shows the Unload button.
 
+### Artillery
+
+A self-propelled howitzer that shells what someone else has found ([ADR 0032](adr/0032-grid-fog-and-artillery.md)). It outranges every tower, so it's the answer to a turtled base, but it's slow, fragile and blind up close: keep a squad with it.
+
+<!-- gen:artillery -->
+| Rule | Value |
+|---|---|
+| Artillery | 1,100 credits, 26 s, needs a level 2 vehicle factory; 650 health, 4.6 m/s |
+| Range | 35–150 m; nothing inside the minimum |
+| Targets | enemy units your side can see right now (anyone's eyes), or enemy structures your side has spotted. No line of sight needed |
+| Firing | only when stopped; one shell every 6.5 s, 210 damage on a direct hit (×1.15 on structures, ×0.6 on vehicles), splash 7 m that reaches structures too |
+| Scatter | shells land within 3.5% of the distance (about 5.25 m at full range); half that when you aim it yourself |
+| You control it | the camera's pitch sets the range: look down for 35 m, up for 150 m. A ring marks where shells land |
+<!-- /gen:artillery -->
+
 ## Weapons
 
 Damage is multiplied by the target class (infantry, vehicle or building). AI hit chance is accuracy × (1 − 0.45 × distance/range), × 0.7 while moving, × 1.25 against vehicles and × 1.8 against buildings, capped at 95% ([ADR 0016](adr/0016-asymmetric-combat.md)).
@@ -369,6 +404,7 @@ Damage is multiplied by the target class (infantry, vehicle or building). AI hit
 | marksman | Marksman | semi | 72 m | 48 | 1.35 s | 72% | 8 / 2.6 s | 1 | 0.08 | 0.05 | hitscan | 10% per round |
 | rocket | AT soldier | semi | 52 m | 110 | 5 s | 62% | 1 / — | 0.45 | 1.6 | 0.6 | rocket, 42 m/s, 2.5 m splash | 35% per blast |
 | mg | Scout car, APC | automatic | 44 m | 14 | 0.11 s | 42% | 120 / 3 s | 0.7 | 0.45 | 0.15 | hitscan | 7% per round |
+| howitzer | Artillery | semi | 150 m | 210 | 6.5 s | 100% | 1 / — | 0.55 | 0.6 | 1.15 | shell, 62 m/s, 7 m splash | 90% per blast |
 | cannon | Battle tank | semi | 58 m | 230 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash | 40% per blast |
 | smg | Engineer | automatic | 30 m | 9 | 0.12 s | 40% | 30 / 1.8 s | 1 | 0.08 | 0.05 | hitscan | 4% per round |
 | towerMg | Gun tower | automatic | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan | 6% per round |
@@ -424,6 +460,7 @@ So a machine gun or tower pins a squad in the open, and a flank or a cannon is h
 |---|---|---|
 | Any soldier | WASD, Shift sprint, aim, fire, R reload, right mouse to aim down sights (sights line up; the marksman gets a scope). Rifles and LMGs are automatic; the marksman rifle and rocket fire once per press | If the squad is following, you become its leader and it forms a wedge on you. **T** sends it to the crosshair, **G** toggles follow or hold, **Q/E** jump to another squadmate. |
 | Tank or scout car | W/S throttle, A/D steer, mouse aims the turret | Fires where you aim once the turret lines up. The tank's first-person view is the gunner's sight. |
+| Artillery | W/S throttle, A/D steer; mouse turns the gun, looking up and down sets the range | A yellow ring and beacon mark where the shell will land (35–150 m); the HUD shows the range. Fires only when stopped. |
 | Harvester | Drive it | Mines when stopped in ore and unloads when stopped on a dock. Automatic harvesting resumes when you leave. |
 
 Shooting by hand uses the soldier model's own hitboxes: head (2.2× damage), chest, hips and legs. Weapons climb with recoil (about 60% recovers on its own) and widen while moving. Controller and touch get light aim assist: look speed drops to 45% while the crosshair is over an enemy. Every control is in [CONTROLS.md](CONTROLS.md), including controller and touch.
@@ -483,6 +520,7 @@ stateDiagram-v2
 | Power | builds a power plant (behind its HQ when there is room) before any structure that would leave it short, and first of all when it is already short |
 | Engineers | one team once it has an armory. It repairs structures below 90% with no enemy within 70 m. When a siege targets a barracks or factory, the team follows the wave to its rally and goes in once the objective is below 75%; within 40 m of it, the wave stops shooting the objective so it can be captured |
 | APC | one, once it has an engineer team, as their taxi: it never joins a wave. On a siege the engineers ride to the rally, then right up to the objective once it's weak, and get out within 12 m of it. With no siege it brings them home |
+| Artillery | up to 1 artillery piece once it has two tanks. It goes with the wave like a tank and shells from range |
 | Walls | it doesn't build walls. If a tank can't reach its siege target, the wave breaks the wall or gate segment that lies most nearly on its way, and keeps widening the gap until tanks fit |
 | Repair | repairs structures below 75% with no enemy within 70 m, when it has 600 credits beyond its savings |
 <!-- /gen:ai -->
@@ -497,7 +535,7 @@ The commander **saves up** for the next build-order item (structures, upgrades a
 3. **Assault.** The towers guarding the objective fall first, nearest the rally first, then the objective itself. Tanks and AT teams attack the structure; rifle squads attack-move to it a few seconds later, screening against defenders. When the objective falls, the wave moves on to the next one.
 4. **Break off.** A squad under 30% strength leaves. A wave worn below 35% of its starting power, or one that goes 60 s without hurting the target or getting closer, pulls back. Survivors of the same type merge into full squads at home, and damaged vehicles repair at the factory before rejoining.
 
-Squads trained during an assault wait for the next wave rather than walking into the fight alone. Between waves the AI puts damaged structures with no enemy nearby on repair, when it has money to spare ([ADR 0028](adr/0028-ai-scouting-and-flanking.md)). It keeps its power ahead of its needs, putting plants behind its HQ, and keeps one engineer team at home for repairs ([ADR 0029](adr/0029-power-grid-and-engineers.md)). When a siege targets your barracks or factory, its engineers follow the wave and go in once the objective is weak, and the wave holds its fire on it so it can be taken. It doesn't build walls, but it breaks through yours ([ADR 0030](adr/0030-walls-gates-and-ai-capture.md)). Its engineers ride to sieges in an APC and get out right beside the objective ([ADR 0031](adr/0031-apc-transport.md)).
+Squads trained during an assault wait for the next wave rather than walking into the fight alone. Between waves the AI puts damaged structures with no enemy nearby on repair, when it has money to spare ([ADR 0028](adr/0028-ai-scouting-and-flanking.md)). It keeps its power ahead of its needs, putting plants behind its HQ, and keeps one engineer team at home for repairs ([ADR 0029](adr/0029-power-grid-and-engineers.md)). When a siege targets your barracks or factory, its engineers follow the wave and go in once the objective is weak, and the wave holds its fire on it so it can be taken. It doesn't build walls, but it breaks through yours ([ADR 0030](adr/0030-walls-gates-and-ai-capture.md)). Its engineers ride to sieges in an APC and get out right beside the objective ([ADR 0031](adr/0031-apc-transport.md)). Once it has two tanks it adds one artillery piece, which goes with its waves and shells from range ([ADR 0032](adr/0032-grid-fog-and-artillery.md)).
 
 ## Design questions still open
 

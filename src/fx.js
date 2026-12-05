@@ -38,6 +38,64 @@ export function muzzleLight(pos, power = 1) {
   slot.l.position.copy(pos); slot.t = 0.06 * power; slot.k = power;
 }
 
+/* ---------- scorch marks (ADR 0036): dark blotches where big explosions land, one instanced draw call. Each mark's
+   opacity rides in its instance colour (r), so it can fade on its own; g varies the ragged edge ---------- */
+const DMAX = 120, DLIFE = 75;
+const scorchMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  vertexShader: 'varying vec2 vUv; varying vec2 vC; void main(){ vUv = uv; vC = instanceColor.rg; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'varying vec2 vUv; varying vec2 vC; void main(){ vec2 q = vUv - 0.5; float d = length(q) * 2.0; float th = atan(q.y, q.x); float edge = 0.86 + 0.07 * sin(th * 5.0 + vC.y * 40.0) + 0.05 * sin(th * 11.0 + vC.y * 17.0); float a = smoothstep(edge, edge * 0.35, d) * vC.x * 0.78; gl_FragColor = vec4(mix(vec3(0.05, 0.045, 0.04), vec3(0.16, 0.12, 0.08), smoothstep(0.2, 0.9, d)), a); }',
+});
+const scorchMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), scorchMat, DMAX);
+scorchMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scorchMesh.frustumCulled = false; scorchMesh.count = 0; scorchMesh.renderOrder = 1;
+scorchMesh.setColorAt(0, new THREE.Color(0, 0, 0)); scene.add(scorchMesh);
+const scorches = []; let scorchDirty = false;
+export function scorch(x, z, r) {
+  // lie on the ground: tilt to the slope from two height samples
+  const y = groundY(x, z), nx = groundY(x - 1, z) - groundY(x + 1, z), nz = groundY(x, z - 1) - groundY(x, z + 1);
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y + 0.06, z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx / 2, 1, nz / 2).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28)), new THREE.Vector3(r * 2, 1, r * 2));
+  scorches.push({ m, t: 0, seed: Math.random() }); if (scorches.length > DMAX) scorches.shift();
+  scorchDirty = true;
+}
+const _col = new THREE.Color();
+function updateScorch(dt) {
+  if (!scorches.length && !scorchDirty) return;
+  for (let i = scorches.length - 1; i >= 0; i--) { scorches[i].t += dt; if (scorches[i].t > DLIFE) scorches.splice(i, 1); }
+  scorches.forEach((d, i) => { scorchMesh.setMatrixAt(i, d.m); scorchMesh.setColorAt(i, _col.setRGB(Math.min(1, (DLIFE - d.t) / 20), d.seed, 0)); });
+  scorchMesh.count = scorches.length; scorchMesh.instanceMatrix.needsUpdate = true; if (scorchMesh.instanceColor) scorchMesh.instanceColor.needsUpdate = true;
+  scorchDirty = false;
+}
+
+/* ---------- rubble (ADR 0036): broken concrete where a structure stood, one instanced draw call ---------- */
+const RMAX = 700, RLIFE = 150;
+const rubbleMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), RMAX);
+rubbleMesh.castShadow = true; rubbleMesh.receiveShadow = true; rubbleMesh.frustumCulled = false; rubbleMesh.count = 0;
+rubbleMesh.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(rubbleMesh);
+const piles = [];
+export function rubble(x, z, r) {
+  const n = Math.round(clamp(r * 3.2, 3, 28)), chunks = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r * 0.85, cx = x + Math.sin(a) * d, cz = z + Math.cos(a) * d;
+    const s = (0.35 + Math.random() * 0.9) * Math.min(1.6, 0.5 + r * 0.18), hy = (1 - d / (r + 0.01)) * r * 0.18;
+    chunks.push({ p: new THREE.Vector3(cx, groundY(cx, cz) + s * 0.3 + hy, cz), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3)),
+      s: new THREE.Vector3(s, s * (0.4 + Math.random() * 0.5), s * (0.6 + Math.random() * 0.6)), c: new THREE.Color().setHSL(0.08, 0.06, 0.32 + Math.random() * 0.25) });
+  }
+  piles.push({ chunks, t: 0 }); while (piles.reduce((k, p) => k + p.chunks.length, 0) > RMAX) piles.shift();
+  scorch(x, z, r * 1.3);
+}
+function updateRubble(dt) {
+  if (!piles.length && !rubbleMesh.count) return;
+  let i = 0;
+  for (let k = piles.length - 1; k >= 0; k--) { piles[k].t += dt; if (piles[k].t > RLIFE) piles.splice(k, 1); }
+  for (const p of piles) {
+    const sink = Math.max(0, p.t - (RLIFE - 6)) * 0.5;   // the last six seconds it settles into the ground
+    for (const c of p.chunks) { _v.copy(c.p); _v.y -= sink; _m.compose(_v, c.q, c.s); rubbleMesh.setMatrixAt(i, _m); rubbleMesh.setColorAt(i, c.c); i++; }
+  }
+  rubbleMesh.count = i; rubbleMesh.instanceMatrix.needsUpdate = true; if (rubbleMesh.instanceColor) rubbleMesh.instanceColor.needsUpdate = true;
+}
+
+export const fxStats = () => ({ scorch: scorches.length, rubble: piles.length, chunks: rubbleMesh.count });
+
 /* ---------- pooled puffs for explosions, smoke, dust ---------- */
 const SPH = new THREE.SphereGeometry(1, 10, 8);
 const pool = [];
@@ -60,6 +118,7 @@ export function explosion(pos, size = 1) {
   puff('dust', new THREE.Vector3(pos.x, groundY(pos.x, pos.z) + 0.3, pos.z), 1.8 * size, 0.9, new THREE.Vector3(0, 0.4, 0));
   spark(pos, 10 + size * 8, 9 * size);
   muzzleLight(pos, 4 * size);
+  if (size >= 0.85 && pos.y - groundY(pos.x, pos.z) < 3) scorch(pos.x, pos.z, 1.2 + size * 1.3 + Math.random() * 0.6);   // shells, artillery, wrecks leave a mark
   sound(pos, 'boom', size);
 }
 export function smoke(pos, size = 1) { puff('smoke', pos, size, 2.2, new THREE.Vector3((Math.random() - 0.5) * 0.5, 1.6, (Math.random() - 0.5) * 0.5)); }
@@ -85,6 +144,7 @@ ping.visible = false; scene.add(ping); let pingT = 0;
 export function doPing(x, z, col = 0x8dffb0) { ping.position.set(x, groundY(x, z) + 0.3, z); ping.material.color.setHex(col); pingT = 1; ping.visible = true; }
 
 export function updateFx(dt) {
+  updateScorch(dt); updateRubble(dt);
   // tracers
   let n = 0;
   for (let i = tracers.length - 1; i >= 0; i--) { const t = tracers[i]; t.t += TSPEED * dt; if (t.t - t.streak > t.len) tracers.splice(i, 1); }

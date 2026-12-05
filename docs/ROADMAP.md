@@ -121,9 +121,9 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | Fixed 30 Hz timestep with interpolation | M | Supersedes ADR 0013. Unblocks replays and saves. |
 | **Settings menu** | S | ✅ Sensitivity, invert Y, shadow quality, render scale, volume, all stored in localStorage. Opens from the start screen and on pause; controller-navigable ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | **More audio** | M | ✅ Engines, ambience, short voice lines ("Unit ready", "Base under attack"). Builds on the layered gunfire from v0.3 ([ADR 0021](adr/0021-weapon-feel.md)). Shipped: four engine voices on the nearest vehicles, wind by camera height, a distant-battle rumble, spoken alerts through the browser's speech, all procedural ([ADR 0035](adr/0035-soundscape.md)) |
-| Control rebinding and sensitivity | S | 🟡 Sensitivity per device and invert Y shipped with Settings. Button and key remapping still to do. |
+| **Control rebinding and sensitivity** | S | 🟡 Sensitivity per device and invert Y shipped with Settings. Keyboard rebinding shipped: 18 actions, swaps on a clash, kept with the settings ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)). Controller button remapping still to do (#52). |
 | **Alerts** | S | ✅ Minimap pings, and the space bar jumps to the last alert. Shipped: located alerts for attacks, losses, units ready and squads under fire; Space or a click on the toast jumps there, again for older ones ([ADR 0033](adr/0033-settings-and-alerts.md)) |
-| Hit decals, rubble, better deaths | M | Visual feedback. |
+| **Hit decals, rubble, better deaths** | M | ✅ Visual feedback. Shipped: scorch marks where shells land, rubble where structures fall (one draw call each), soldiers falling away from the hit or thrown by blasts, tank turrets popping ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)) |
 
 ## v0.7 — Content ⚪
 
@@ -167,7 +167,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 17 | ~~The map ran out of ore around minute 12–15~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
 | 18 | Player-vs-AI match length hasn't been measured | — | Unknown | Release checklist: time a real match |
 | 19 | The first-person weapon can clip into walls and rocks when you stand right against them (no separate viewmodel pass) | `player.js` | Cosmetic | v0.6: render the viewmodel in its own pass |
-| 20 | No control rebinding or sensitivity settings for any device | — | Medium for accessibility | v0.6 settings |
+| 20 | ~~No control rebinding or sensitivity settings for any device~~ | — | — | ✅ Sensitivity and invert Y in v0.6 (ADR 0033); keyboard rebinding in 0.6.0-alpha.4 (ADR 0036). Controller remapping is #52 |
 | 21 | Touch box-select needs the Box select toggle; there's no two-finger box gesture | `touch.js` | Low | Revisit after playtests on phones |
 | 22 | Touch and controller haven't been tested on real devices, only emulated | — | Unknown | Release checklist: play one match on a phone and with a controller |
 | 23 | ~~Aiming down sights didn't line the sights up with the crosshair~~ | `player.js` | — | ✅ Fixed in 0.3.1 |
@@ -199,6 +199,8 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 49 | Sight isn't blocked by hills or trees (the fog grid has no line-of-sight occlusion) | `fog.js` | Medium | v0.7, with new maps |
 | 50 | The AI uses artillery lightly (8–14 shells a match) and never places spotters on purpose | `ai.js` | Low | v0.7, with AI personalities |
 | 51 | Voice lines use the browser's speech synthesis, so the voice varies by system (and some have none); there's no positional (stereo) audio | `soundscape.js` | Low | A recorded voice pack and panning, if assets are added |
+| 52 | Controller buttons can't be remapped (only keys can) | `input.js` | Low | v0.7, with a controller layout picker |
+| 53 | Scorch marks and rubble ignore fog, so one made out of sight shows dimly under the shroud | `fx.js` | Low | Stamp them only where the player's side can see, or reveal them when scouted |
 
 ## Risks
 
@@ -215,7 +217,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | Metric | Target | Current |
 |---|---|---|
 | Frame rate (1080p, integrated GPU, 150 units) | ≥ 50 fps | Not yet measured (CI renders in software) |
-| Draw calls at the population cap | < 1,500 now, < 400 after instancing | Estimated about 1,700 with both sides at the cap (6 per soldier since v0.3) |
+| Draw calls at the population cap | < 400 after instancing | ✅ 47 with about 190 units on the field (v0.6 instancing, ADR 0034) |
 | Game JavaScript | < 250 KB unminified | About 130 KB |
 | Time to playable on broadband | < 3 s | Three.js is 1.27 MB raw (258 KB gzipped) plus about 130 KB of game code |
 | AI-vs-AI match length | 10–25 min game time | ✅ median 16.3 min, 92 of 96 on target, blue 55 / red 41 (v0.4.0 fast soak, with scouting, flanking and repair) |

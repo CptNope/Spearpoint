@@ -1,10 +1,10 @@
 // Creating, damaging and destroying units, vehicles and buildings.
-import { THREE, V, fwd, rgt, rand, dxz } from './engine.js';
+import { THREE, V, fwd, rgt, rand, dxz, wrapA } from './engine.js';
 import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, WALL, TRANSPORT, upgradeCostFor } from './config.js';
 import { G } from './state.js';
 import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, cutOffNow, navVersion } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
-import { explosion, sound } from './fx.js';
+import { explosion, sound, rubble } from './fx.js';
 import { toast, alert } from './hud.js';
 
 let UID = 0, SID = 0, BID = 0;
@@ -57,8 +57,11 @@ export function dmgMult(src) {
 }
 
 /* ---------- damage ---------- */
-export function damage(t, amount, src) {
+// `at`: where a shell or rocket burst, for hits that come from a blast rather than a bullet (ADR 0036)
+export function damage(t, amount, src, at) {
   if (!t.alive) return;
+  const f = at || (src && (src.p || (src.isBuilding ? src : null)));
+  if (f && !t.isBuilding) t.hitFrom = { x: f.x, z: f.z, blast: !!at, t: G.time };
   const mine = t === G.P;
   t.hp -= amount * (mine ? 0.7 : 1);
   t.lastHit = G.time; if (t.kind === 'inf') t.flinch = 1;
@@ -71,6 +74,7 @@ export function damage(t, amount, src) {
 }
 export function kill(u, src) {
   u.alive = false; u.hp = 0; u.dead = 0; u.tgt = null; u.path = null;
+  deathPose(u);
   if (src === G.P) { G.stats.kills++; toast('You took down ' + u.name, 'good'); }
   if (u.team === 0) G.stats.lost++;
   if (u.kind === 'veh') explosion(V(u.p.x, u.p.y + 1.2, u.p.z), u.type === 'tank' ? 1.4 : 1);
@@ -82,6 +86,26 @@ export function kill(u, src) {
   }
   if (!sq.units.some(x => x.alive)) { sq.dead = true; sq.sel = false; if (sq.team === 0) alert(sq.call + (u.kind === 'veh' ? ' destroyed' : ' squad lost'), 'bad', u.p.x, u.p.z, ['Unit lost', 6]); }
   if (u === G.P) { G.switchT = 1.4; toast(u.name + ' is down', 'bad'); }
+}
+
+// How a body goes down (ADR 0036). Soldiers fall away from whatever killed them, turning to fall on their back or front,
+// whichever is the smaller turn; a blast throws them clear. A tank killed by a blast may lose its turret.
+function deathPose(u) {
+  const h = u.hitFrom && G.time - u.hitFrom.t < 0.5 ? u.hitFrom : null;
+  if (u.kind === 'inf') {
+    const away = h ? Math.atan2(u.p.x - h.x, u.p.z - h.z) : u.h + Math.PI + rand(-0.6, 0.6);
+    const back = wrapA(away + Math.PI - u.h), front = wrapA(away - u.h);
+    u.die = Math.abs(back) <= Math.abs(front) ? { h: u.h + back, dir: -1 } : { h: u.h + front, dir: 1 };
+    u.die.roll = rand(-0.25, 0.25);
+    if (h && h.blast) {
+      const d = Math.hypot(u.p.x - h.x, u.p.z - h.z), k = Math.max(0.35, 1 - d / 7), sp = rand(3, 6) * k;
+      u.die.toss = { vx: Math.sin(away) * sp, vz: Math.cos(away) * sp, vy: rand(3.5, 6) * k + 1.5 };
+      u.die.toss.T = 2 * u.die.toss.vy / 16;   // airtime under the 16 m/s² gravity the pose uses
+      u.die.roll = rand(-0.9, 0.9);
+    }
+  } else if (u.type === 'tank' && (h ? h.blast : true) && Math.random() < 0.6) {
+    u.die = { pop: { vy: rand(5, 8), rx: rand(-0.5, 0.5), rz: rand(-0.5, 0.5), dx: rand(-0.6, 0.6), dz: rand(-0.8, 0.2) } };
+  } else u.die = { jolt: rand(0.25, 0.5), tilt: rand(-0.12, 0.12) };
 }
 
 /* ---------- transports (ADR 0031) ---------- */
@@ -225,9 +249,10 @@ export function destroyBuilding(b, src, sold) {
   // refund queued items
   for (const q of b.queue) if (q.paid) G.players[b.team].credits += q.cost;
   b.queue.length = 0;
-  if (!sold && b.B.wall) { explosion(V(b.x, b.y + 1, b.z), b.B.gate ? 1.2 : 0.6); checkDefeat(b.team); return; }   // walls fall quietly
+  if (!sold && b.B.wall) { explosion(V(b.x, b.y + 1, b.z), b.B.gate ? 1.2 : 0.6); rubble(b.x, b.z, b.B.gate ? 2.2 : 1.4); checkDefeat(b.team); return; }   // walls fall quietly
   if (!sold) {
     for (let i = 0; i < 4; i++) setTimeout(() => explosion(V(b.x + rand(-b.r, b.r) * 0.6, b.y + rand(1, b.B.h), b.z + rand(-b.r, b.r) * 0.6), 1.2 + b.r * 0.12), i * 220);
+    setTimeout(() => rubble(b.x, b.z, b.r), 1300);   // the pile shows as the shell of the building sinks (ADR 0036)
     if (b.team === 1) G.stats.destroyed++;
     alert((b.team ? 'Enemy ' : 'Our ') + b.B.name.toLowerCase() + ' destroyed', b.team ? 'good' : 'bad', b.x, b.z, b.team ? ['Enemy structure destroyed', 6] : ['Structure lost', 6, true]);
   }

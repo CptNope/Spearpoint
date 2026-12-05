@@ -445,8 +445,8 @@ function updateProjectiles(dt) {
     if (pr.W.proj === 'rocket') { pr.trail -= dt; if (pr.trail <= 0) { pr.trail = 0.04; smoke(pr.m.position.clone(), 0.35); } }
     if (pr.t >= pr.len) {
       dropMesh(pr.m); G.projectiles.splice(i, 1);
-      if (pr.hitT && pr.hitT.alive) damage(pr.hitT, pr.dmg, pr.src);
       const sp = pr.W.splash || 0;
+      if (pr.hitT && pr.hitT.alive) damage(pr.hitT, pr.dmg, pr.src, sp ? pr.to : null);
       explosion(pr.to, pr.W.arc ? 1.7 : pr.W.proj === 'shell' ? 0.9 : 0.6);
       if (sp && pr.W.splashBld) for (const b of G.buildings) {   // artillery splash reaches structures too
         if (!b.alive || b.team === pr.team || b === pr.hitT) continue;
@@ -455,7 +455,7 @@ function updateProjectiles(dt) {
       suppressAt(pr.to, (pr.W.splash || 1.5) * 2, pr.W.sup, pr.src);
       if (sp) for (const e of G.units) {
         if (!e.alive || e.team === pr.team || e === pr.hitT) continue;
-        const d = e.p.distanceTo(pr.to); if (d < sp) damage(e, pr.base * 0.5 * (1 - d / sp) * pr.W.vs[tclass(e)], pr.src);
+        const d = e.p.distanceTo(pr.to); if (d < sp) damage(e, pr.base * 0.5 * (1 - d / sp) * pr.W.vs[tclass(e)], pr.src, pr.to);
       }
     }
   }
@@ -664,9 +664,35 @@ export function syncUnit(u, dt) {
     g.visible = !(u === G.P && G.mode === 'fp' && G.trans > 0.55 && u.kind === 'inf') && (u.team === 0 || u.seen || (!!G.P && dxz(u.p, G.P.p) < 95));
   } else {
     u.dead += dt; m.ring.visible = false; if (m.fl) m.fl.visible = false; m.ant.visible = false;
-    if (u.kind === 'inf') { g.rotation.x = -Math.min(1, u.dead * 2.2) * Math.PI / 2 * 0.97; if (u.dead > 6) g.position.y -= (u.dead - 6) * 0.7; }
-    else { if (!u.burnt) { u.burnt = true; detach(g, burnt); } g.traverse(o => { if (o.isMesh && o.material.color && !o.userData.burnt) { o.material = burnt(o.material); o.userData.burnt = true; } }); if (u.dead < 5 && Math.random() < dt * 6) smoke(V(u.p.x, u.p.y + 2, u.p.z), 1.2); if (u.dead > 9) g.position.y -= (u.dead - 9) * 0.5; }
+    if (u.kind === 'inf') deathPoseInf(u, g, dt);
+    else { deathPoseVeh(u, m, g); if (!u.burnt) { u.burnt = true; detach(g, burnt); } g.traverse(o => { if (o.isMesh && o.material.color && !o.userData.burnt) { o.material = burnt(o.material); o.userData.burnt = true; } }); if (u.dead < 5 && Math.random() < dt * 6) smoke(V(u.p.x, u.p.y + 2, u.p.z), 1.2); if (u.dead > 9) g.position.y -= (u.dead - 9) * 0.5; }
     if (u.dead > (u.kind === 'veh' ? 13 : 8) && !u.gone) { u.gone = true; g.parent && g.parent.remove(g); }
+  }
+}
+// soldiers going down (ADR 0036): turn into the fall, drop on back or front, or get thrown by a blast
+function deathPoseInf(u, g, dt) {
+  const d = u.die || { h: u.h, dir: -1, roll: 0 };
+  u.h += wrapA(d.h - u.h) * (1 - Math.exp(-16 * dt)); g.rotation.y = u.h;
+  let k = Math.min(1, u.dead * 2.2), y0 = u.p.y;
+  if (d.toss) {
+    const t = Math.min(u.dead, d.toss.T), x = u.p.x + d.toss.vx * t, z = u.p.z + d.toss.vz * t;
+    k = Math.min(1, u.dead / d.toss.T);
+    const gy = groundY(x, z); y0 = gy;
+    g.position.set(x, lerp(u.p.y, gy, t / d.toss.T) + Math.max(0, d.toss.vy * t - 8 * t * t), z);
+    if (u.dead >= d.toss.T && !d.toss.landed) { d.toss.landed = true; dust(V(x, gy + 0.2, z), 0.5); }
+  }
+  g.rotation.x = d.dir * k * Math.PI / 2 * 0.97; g.rotation.z = d.roll * k;
+  if (u.dead > 6) g.position.y = y0 - (u.dead - 6) * 0.7;
+}
+// vehicles: a jolt as it brews up, and sometimes a tank's turret goes up and comes down askew
+function deathPoseVeh(u, m, g) {
+  const d = u.die; if (!d) return;
+  if (d.jolt) { const t = u.dead; g.position.y += Math.max(0, Math.sin(Math.min(1, t * 2.5) * Math.PI)) * d.jolt; g.rotation.z = d.tilt * Math.min(1, t * 3); }
+  if (d.pop && m.turret) {
+    if (d.pop.y0 === undefined) { d.pop.y0 = m.turret.position.y; d.pop.x0 = m.turret.position.x; d.pop.z0 = m.turret.position.z; }
+    const T = 2 * d.pop.vy / 16, t = Math.min(u.dead, T), f = t / T;
+    m.turret.position.set(d.pop.x0 + d.pop.dx * f, d.pop.y0 + Math.max(0, d.pop.vy * t - 8 * t * t), d.pop.z0 + d.pop.dz * f);
+    m.turret.rotation.x = d.pop.rx * f; m.turret.rotation.z = d.pop.rz * f;
   }
 }
 function buildingVisual(b, dt) {

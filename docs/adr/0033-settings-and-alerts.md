@@ -1,6 +1,6 @@
 # ADR 0033: Settings kept in the browser, opened by pausing; alerts you can jump to
 
-- **Status:** Accepted, extended by [ADR 0035](0035-soundscape.md) (sound settings, voice lines on alerts)
+- **Status:** Accepted, extended by [ADR 0035](0035-soundscape.md) (sound settings, voice lines on alerts) and [ADR 0036](0036-key-rebinding-and-battle-feedback.md) (keyboard bindings)
 - **Date:** 2026-12-05
 - **Area:** UI
 

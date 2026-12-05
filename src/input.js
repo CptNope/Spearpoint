@@ -3,6 +3,7 @@ import { renderer, camera, scene, clamp, fwd, rgt, V } from './engine.js';
 import { G, mineSquads, selectedSquads, listOrder, groupSquads } from './state.js';
 import { BUILDINGS, ECON, ENGINEER, WALL } from './config.js';
 import { S as SET, pitchSign } from './settings.js';
+import { is, ACTIONS } from './bindings.js';
 import { rayGround, raySph, groundY, oreAt, EDGE } from './world.js';
 import { canPlace, placeBuilding, destroyBuilding, sealedOff, unload } from './entities.js';
 import { enqueue, cancelQueue, clearGoal, isEng, capturable } from './sim.js';
@@ -201,11 +202,11 @@ export function bindInput(callbacks) {
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase(), num = /^Digit[1-9]$/.test(e.code) ? +e.code[5] : 0;   // by key position, so it works on any layout
     if (G.started) setDevice('kbm');
-    if (['tab', ' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+    if (['tab', ' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) || (G.started && ACTIONS.some(a => is(e, a[0])))) e.preventDefault();
     K[k] = true; K.ctrl = e.ctrlKey || e.metaKey;
     if (e.repeat || !G.started || G.over) return;
-    if (k === 'p') { G.paused = !G.paused; return; }
-    if (k === 'm') { G.muted = !G.muted; toast(G.muted ? 'Sound off' : 'Sound on'); return; }
+    if (is(e, 'pause')) { G.paused = !G.paused; return; }
+    if (is(e, 'mute')) { G.muted = !G.muted; toast(G.muted ? 'Sound off' : 'Sound on'); return; }
     if (G.paused) return;
     if (G.mode === 'cmd') {
       if (k === 'escape') { if (G.placing) cancelPlacing(); else clearSel(); }
@@ -215,16 +216,16 @@ export function bindInput(callbacks) {
         if (!e.shiftKey) clearSel(); G.selB = null; list.forEach(s => (s.sel = true));
         const now = performance.now(); if (numTap.k === num && now - numTap.t < 400) centerOn(list); numTap = { k: num, t: now };
       }
-      else if (k === 'f' || k === 'tab') { const s = selectedSquads()[0] || mineSquads(0).find(q => q.type !== 'veh') || mineSquads(0)[0]; if (s && s.leader) possess(s.leader); }
-      else if (k === ' ') { if (!nextAlert()) centerOn(selectedSquads().length ? selectedSquads() : mineSquads(0)); }   // alerts first (ADR 0033)
-      else if (k === 'h') selectedSquads().forEach(s => { s.order = null; s.queue = []; s.post = null; s.units.forEach(clearGoal); });
-      else if (k === 'home') { const hq = G.buildings.find(b => b.alive && b.team === 0 && b.type === 'hq'); if (hq) { G.cmd.x = hq.x; G.cmd.z = hq.z; } }
+      else if (is(e, 'interact') || is(e, 'command')) { const s = selectedSquads()[0] || mineSquads(0).find(q => q.type !== 'veh') || mineSquads(0)[0]; if (s && s.leader) possess(s.leader); }
+      else if (is(e, 'alert')) { if (!nextAlert()) centerOn(selectedSquads().length ? selectedSquads() : mineSquads(0)); }   // alerts first (ADR 0033)
+      else if (is(e, 'halt')) selectedSquads().forEach(s => { s.order = null; s.queue = []; s.post = null; s.units.forEach(clearGoal); });
+      else if (is(e, 'home')) { const hq = G.buildings.find(b => b.alive && b.team === 0 && b.type === 'hq'); if (hq) { G.cmd.x = hq.x; G.cmd.z = hq.z; } }
     } else {
-      if (k === 'tab' || k === 'escape') { if (k === 'tab') toCommand(); }
-      else if (k === 'v') { G.mode = G.mode === 'fp' ? 'tp' : 'fp'; callbacks.startTrans(); }
-      else if (k === 'r' && G.P && G.P.alive) startReload(G.P);
-      else if (k === 'g') toggleFollow(); else if (k === 't') sendSquad(); else if (k === 'f') interact();
-      else if (k === 'q') cycleUnit(-1); else if (k === 'e') cycleUnit(1);
+      if (is(e, 'command') || k === 'escape') { if (is(e, 'command')) toCommand(); }
+      else if (is(e, 'view')) { G.mode = G.mode === 'fp' ? 'tp' : 'fp'; callbacks.startTrans(); }
+      else if (is(e, 'reload') && G.P && G.P.alive) startReload(G.P);
+      else if (is(e, 'follow')) toggleFollow(); else if (is(e, 'send')) sendSquad(); else if (is(e, 'interact')) interact();
+      else if (is(e, 'prev')) cycleUnit(-1); else if (is(e, 'next')) cycleUnit(1);
       else if (num) { const s = numbered(num)[0]; if (s && s.leader) possess(s.leader); }
     }
   });

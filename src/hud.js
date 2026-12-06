@@ -70,14 +70,15 @@ const sqLabel = s => s.type === 'veh' ? s.units[0].V.name : SQUADS[s.type].name;
 /* ---------- slow HUD (5 Hz) ---------- */
 let lastCard = '', lastArmy = '', lastBuild = '', lastHelp = '';
 // the keyboard hints read the current bindings (ADR 0036)
+const pk = a => `<kbd>${padLabel(a)}</kbd>`, stick = side => ((side === 'L') !== !!SET.southpaw ? 'LS' : 'RS');   // with southpaw, the right stick moves
 const kb = a => `<kbd>${label(a)}</kbd>`, move = () => ['forward', 'left', 'back', 'right'].map(label).join('').length === 4 ? `<kbd>${['forward', 'left', 'back', 'right'].map(label).join('')}</kbd>` : ['forward', 'left', 'back', 'right'].map(kb).join('');
 const HELP = {
   cmd: () => `<kbd>Left-click</kbd> select · drag box · <kbd>Right-click</kbd> move, attack, harvest or set rally · <kbd>Ctrl</kbd>+right attack-move · <kbd>Shift</kbd>+right queue · <kbd>Alt</kbd>+<kbd>1–9</kbd> save group · <kbd>Double-click</kbd>/${kb('interact')} take control · ${move()} pan · ${kb('prev')}${kb('next')} rotate · ${kb('alert')} alerts`,
   direct: () => `${move()} move or drive · <kbd>Click</kbd> fire · <kbd>Right</kbd> aim · ${kb('reload')} reload · ${kb('view')} view · ${kb('send')} send squad · ${kb('follow')} follow/hold · ${kb('prev')}${kb('next')} switch soldier · ${kb('command')} command`,
   place: () => '<kbd>Left-click</kbd> place · <kbd>Shift</kbd>+click place another · <kbd>Right-click</kbd> or <kbd>Esc</kbd> cancel',
-  'cmd-pad': () => '<kbd>LS</kbd> cursor · <kbd>RS</kbd> pan · <kbd>D-pad</kbd> zoom/rotate · <kbd>A</kbd> select (hold to box) · <kbd>X</kbd> order · <kbd>RT</kbd>+<kbd>X</kbd> attack-move · <kbd>Y</kbd> take control · <kbd>LB</kbd><kbd>RB</kbd> groups · <kbd>B</kbd> clear',
-  'direct-pad': () => '<kbd>LS</kbd> move (click to sprint) · <kbd>RS</kbd> look · <kbd>RT</kbd> fire · <kbd>LT</kbd> aim · <kbd>X</kbd> reload · <kbd>Y</kbd> view · <kbd>LB</kbd><kbd>RB</kbd> switch soldier · <kbd>Up</kbd> send squad · <kbd>Down</kbd> follow/hold · <kbd>B</kbd> command',
-  'place-pad': () => '<kbd>A</kbd> place · <kbd>B</kbd> cancel',
+  'cmd-pad': () => `<kbd>${stick('L')}</kbd> cursor · <kbd>${stick('R')}</kbd> pan · ${pk('p_zoomIn')}${pk('p_zoomOut')} zoom · ${pk('p_rotL')}${pk('p_rotR')} rotate · ${pk('p_select')} select (hold to box) · ${pk('p_order')} order · ${pk('p_attack')}+${pk('p_order')} attack-move · ${pk('p_take')} take control · ${pk('p_prevGroup')}${pk('p_nextGroup')} squads · ${pk('p_clear')} clear`,
+  'direct-pad': () => `<kbd>${stick('L')}</kbd> move (${pk('p_sprint')} sprint) · <kbd>${stick('R')}</kbd> look · ${pk('p_fire')} fire · ${pk('p_aim')} aim · ${pk('p_reload')} reload · ${pk('p_view')} view · ${pk('p_prev')}${pk('p_next')} switch soldier · ${pk('p_send')} send squad · ${pk('p_follow')} follow/hold · ${pk('p_command')} command`,
+  'place-pad': () => `${pk('p_select')} place · ${pk('p_clear')} cancel`,
 };
 export function hudSlow() {
   const pl = G.players[0];
@@ -185,7 +186,8 @@ import { upgradeCost as upCost } from './entities.js';
 import { interactTarget, artyAim } from './player.js';
 import { fogMinimap } from './fog.js';
 import { sound } from './fx.js';
-import { label } from './bindings.js';
+import { label, padLabel } from './bindings.js';
+import { S as SET } from './settings.js';
 import { say } from './soundscape.js';
 import { upgradeEffects, researchEffects, repairEffects, placePowerText } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own

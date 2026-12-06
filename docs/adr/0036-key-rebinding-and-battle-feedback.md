@@ -1,6 +1,6 @@
 # ADR 0036: Keyboard rebinding, and battle feedback (scorch marks, rubble, deaths)
 
-- **Status:** Accepted
+- **Status:** Accepted, extended by [ADR 0040](0040-controller-remapping.md) (controller buttons)
 - **Date:** 2026-12-05
 - **Area:** Input, rendering
 - **Extends:** [ADR 0033](0033-settings-and-alerts.md) (the settings panel holds the bindings)

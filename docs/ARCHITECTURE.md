@@ -16,7 +16,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/instancing.js` | Instanced unit drawing: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034) |
 | `src/skirmish.js` | The skirmish setup: the start-screen panel, the saved choice, URL overrides, and each AI side's plan (`aiParams`), fire and income factors (ADR 0038) |
 | `src/rng.js` | The simulation's seeded random generator (sfc32): `R()`, `rr(lo, hi)`, seed and state for saves (ADR 0037) |
-| `src/bindings.js` | Keyboard bindings: the 18 actions and their default keys, `is(e, action)` and `down(action)` for handlers, key names for the HUD, binding with swaps on a clash (ADR 0036) |
+| `src/bindings.js` | Keyboard and controller bindings: 18 keyboard actions (`is`, `down`) and 25 controller actions (`btn`), names for the HUD (Xbox or PlayStation), binding with swaps on a clash, the southpaw translation `phys` (ADR 0036, ADR 0040) |
 | `src/soundscape.js` | Continuous audio: four engine voices on the nearest vehicles, wind, the distant-battle rumble, and spoken announcements (ADR 0035) |
 | `src/state.js` | The shared state object `G`, small selectors, and power accounting (`powerOf`, `supplyOf`) |
 | `src/models.js` | Merged vertex-coloured models for soldiers (and their first-person rigs), vehicles; buildings and placement ghosts ([ADR 0020](adr/0020-merged-vertex-colour-models.md)) |

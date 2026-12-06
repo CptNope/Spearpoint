@@ -121,7 +121,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Fixed 30 Hz timestep with interpolation** | M | ✅ Supersedes ADR 0013. Shipped with a seeded simulation: the same seed plays the same match, drawn or not ([ADR 0037](adr/0037-fixed-timestep-and-seeded-simulation.md)). Unblocks replays and saves. |
 | **Settings menu** | S | ✅ Sensitivity, invert Y, shadow quality, render scale, volume, all stored in localStorage. Opens from the start screen and on pause; controller-navigable ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | **More audio** | M | ✅ Engines, ambience, short voice lines ("Unit ready", "Base under attack"). Builds on the layered gunfire from v0.3 ([ADR 0021](adr/0021-weapon-feel.md)). Shipped: four engine voices on the nearest vehicles, wind by camera height, a distant-battle rumble, spoken alerts through the browser's speech, all procedural ([ADR 0035](adr/0035-soundscape.md)) |
-| **Control rebinding and sensitivity** | S | ✅ Sensitivity per device and invert Y shipped with Settings. Keyboard rebinding shipped: 18 actions, swaps on a clash, kept with the settings ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)). Controller button remapping moved to v0.7 (#52). |
+| **Control rebinding and sensitivity** | S | ✅ Sensitivity per device and invert Y shipped with Settings. Keyboard rebinding shipped: 18 actions, swaps on a clash, kept with the settings ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)). Controller button remapping followed in v0.7 ([ADR 0040](adr/0040-controller-remapping.md)). |
 | **Alerts** | S | ✅ Minimap pings, and the space bar jumps to the last alert. Shipped: located alerts for attacks, losses, units ready and squads under fire; Space or a click on the toast jumps there, again for older ones ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | **Hit decals, rubble, better deaths** | M | ✅ Visual feedback. Shipped: scorch marks where shells land, rubble where structures fall (one draw call each), soldiers falling away from the hit or thrown by blasts, tank turrets popping ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)) |
 
@@ -134,7 +134,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Difficulty** | S | ✅ Easy, Normal, Hard, Brutal: how often the AI thinks, when it attacks, its fire rate against you and its income, each stated on screen |
 | **Two more maps: a river crossing and a mountain pass** | L | ✅ A winding river crossed at three fords, and a ridge cut by three passes; impassable water and cliffs on the nav grid; chosen on the setup screen ([ADR 0039](adr/0039-maps-river-and-pass.md)) |
 | 1v2 | L | Needs three teams in fog, nav maps, defeat and the HUD, and a map that seats three |
-| Controller button remapping | S | Known issue #52 |
+| **Controller button remapping** | S | ✅ 25 actions, swaps on a clash, Start and panel navigation fixed so you can't lock yourself out, a southpaw stick swap, PlayStation names ([ADR 0040](adr/0040-controller-remapping.md)) |
 
 ## v1.0 — Release ⚪
 
@@ -161,10 +161,10 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 4 | ~~Enemy structures are visible in 3D before they're scouted~~ | `sim.js` / ADR 0014 | — | ✅ Fixed in v0.5: unknown enemy structures aren't drawn (ADR 0032) |
 | 5 | ~~Followers stand in front of you in first person after you turn in place~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
 | 6 | ~~AI shots ignore cover once a target is chosen~~ | `sim.js` `fireAt` | — | ✅ Fixed in v0.4: cover cuts AI hit chance by 35% |
-| 7 | Harvesters jostle at a shared refinery dock | `sim.js` separation | Low: a little lost income | v0.4: dock queue |
+| 7 | Harvesters jostle at a shared refinery dock | `sim.js` separation | Low: a little lost income | Later: a dock queue |
 | 8 | The 4 m nav grid closes narrow gaps between trees | `world.js` | Low: some odd detours | Revisit with bigger maps |
-| 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | Not covered by the siege work; v0.4 AI flanking |
-| 10 | No settings (sensitivity, invert Y, graphics) | — | Medium for accessibility | v0.6 |
+| 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | Later, with smarter AI raids |
+| 10 | ~~No settings (sensitivity, invert Y, graphics)~~ | — | — | ✅ Fixed in v0.6 (ADR 0033) |
 | 11 | Pointer lock can be refused in embedded viewers | `input.js` | Low: drag-to-look fallback exists | Document only |
 | 12 | ~~Selling has no confirmation~~ | `input.js` | — | ✅ Fixed in 0.2.2 (two clicks) |
 | 13 | ~~No touch support~~ | — | — | ✅ Touch and controller support in v0.3 |
@@ -173,14 +173,14 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 16 | ~~The AI never researches~~ | `ai.js` | — | ✅ Fixed in 0.2.2 (`res:` build-order steps) |
 | 17 | ~~The map ran out of ore around minute 12–15~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
 | 18 | Player-vs-AI match length hasn't been measured | — | Unknown | Release checklist: time a real match |
-| 19 | The first-person weapon can clip into walls and rocks when you stand right against them (no separate viewmodel pass) | `player.js` | Cosmetic | v0.6: render the viewmodel in its own pass |
+| 19 | The first-person weapon can clip into walls and rocks when you stand right against them (no separate viewmodel pass) | `player.js` | Cosmetic | With the viewmodel pass (#26) |
 | 20 | ~~No control rebinding or sensitivity settings for any device~~ | — | — | ✅ Sensitivity and invert Y in v0.6 (ADR 0033); keyboard rebinding in 0.6.0-alpha.4 (ADR 0036). Controller remapping is #52 |
 | 21 | Touch box-select needs the Box select toggle; there's no two-finger box gesture | `touch.js` | Low | Revisit after playtests on phones |
 | 22 | Touch and controller haven't been tested on real devices, only emulated | — | Unknown | Release checklist: play one match on a phone and with a controller |
 | 23 | ~~Aiming down sights didn't line the sights up with the crosshair~~ | `player.js` | — | ✅ Fixed in 0.3.1 |
 | 24 | ~~Tracers passing the camera drew as wide slabs~~ | `fx.js` | — | ✅ Fixed in 0.3.1 |
 | 25 | ~~The touch command card clipped its hint on short screens~~ | `css/style.css` | — | ✅ Fixed in 0.3.1 |
-| 26 | In first person, the upper arms of the shared rig show at the screen edges when aiming down sights | `models.js`, `player.js` | Cosmetic | v0.6, with the separate viewmodel pass (#19) |
+| 26 | In first person, the upper arms of the shared rig show at the screen edges when aiming down sights | `models.js`, `player.js` | Cosmetic | Later: render the viewmodel in its own pass |
 | 27 | ~~The AI knows where every enemy structure is without scouting~~ | `ai.js` | — | ✅ Fixed in v0.4: AI scouting |
 | 28 | ~~Match randomness isn't seeded, so a single soak match can't be replayed exactly~~ | — | — | ✅ Fixed in 0.6.0: `?seed=N` replays a match (ADR 0037) |
 | 29 | Attack-move now passes structures with rifles instead of halting: players who relied on rifles stopping at buildings will notice | `sim.js` | Low | Watch playtest feedback; an attack order still targets a building |
@@ -188,25 +188,25 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 31 | ~~A harvester could loop a few metres short of a crowded dock, freezing that side's income~~ | `sim.js`, `world.js` | — | ✅ Fixed in v0.4: final approach to tight targets |
 | 32 | ~~The map wasn't mirrored: red's base sat 10 m higher~~ | `world.js` | — | ✅ Fixed in v0.4 (ADR 0026) |
 | 33 | Units don't steer around each other, only push apart, so crowds still jam briefly in narrow gaps (about 100 unit-seconds blocked per benchmark run) | `sim.js` `separate` | Low | Local avoidance (velocity obstacles) if playtests show jams |
-| 34 | The AI doesn't use cover on purpose: only pinned soldiers seek it | `sim.js` | Low | v0.4 squad stances (defensive) |
+| 34 | The AI doesn't use cover on purpose: only pinned soldiers seek it | `sim.js` | Low | Later: cover-seeking for defensive stances |
 | 35 | ~~The number keys selected squads in creation order while the army list numbered them by type~~ | `input.js`, `hud.js` | — | ✅ Fixed in v0.4: both use `listOrder()` |
 | 36 | ~~`node --check` on a plain `.js` file here exits 0 even on a syntax error (no package.json, so Node guesses the module type)~~ | tooling | — | ✅ CI already copies files to `.mjs`; CONTRIBUTING now says to check the same way |
 | 37 | On a phone, the armory's command card shows about one research button at a time and has to be scrolled | `css/style.css` | Low | A compact touch layout for long cards |
 | 38 | Queued orders and control groups are keyboard and mouse only; touch and controller can't queue or save groups yet | `touch.js`, `gamepad.js` | Low | Touch: long-press with two fingers to queue; controller: hold RB |
 | 39 | ~~Tank and AT team buttons always looked locked ("Needs … level 2") even after the upgrade, though clicking them worked~~ | `hud.js` | — | ✅ Fixed in v0.4: the card and the queue share `canEnqueue()` |
 | 40 | ~~A defensive squad whose chase ended by reaching the enemy's last position stayed there instead of returning~~ | `sim.js` | — | ✅ Fixed in v0.4 |
-| 41 | The AI's scout heads for the mirror of its own base first, which is where your HQ starts. That's what a human would guess on a mirrored map, but it never has to search | `ai.js` | Low | Revisit with more maps (v0.7) |
+| 41 | The AI's scout heads for the mirror of its own base first, which is where your HQ starts. That's what a human would guess on a mirrored map, but it never has to search | `ai.js` | Low | Still true on all three maps (each is mirrored): scout the likeliest spots in turn |
 | 42 | ~~The AI never uses engineers to capture, only to repair~~ | `ai.js` | — | ✅ Fixed in v0.5: engineers follow sieges and capture the objective (6 of 24 matches) |
 | 43 | ~~An engineer you control can't capture~~ | `player.js` | — | ✅ Fixed in v0.5: F (controller A, touch Capture) |
 | 44 | Two of 48 AI-vs-AI matches ended under 10 minutes (shortest 8:12), after one side lost an early fight; the previous minimum was 9:45. Not linked to power | `ai.js` | Low | Watch in the next soak batches |
-| 45 | The AI never builds walls or gates; it only breaks through yours | `ai.js` | Low | v0.7, with AI personalities |
+| 45 | The AI never builds walls or gates; it only breaks through yours | `ai.js` | Low | Not covered by personalities (ADR 0038); a Turtle that walls in is the natural fit |
 | 46 | When breaching, the AI breaks the wall segment most directly on its way, not the weakest one (it ignores a gate that would fall sooner) | `ai.js` | Low | Revisit after playtests |
 | 47 | Passengers can't fire from an APC (no firing ports) | `sim.js` | Low | Decide after playtests |
-| 48 | The AI uses its APC only to carry engineers, never to ferry infantry into an assault | `ai.js` | Low | v0.7, with AI personalities |
-| 49 | Sight isn't blocked by hills or trees (the fog grid has no line-of-sight occlusion) | `fog.js` | Medium | v0.7, with new maps |
-| 50 | The AI uses artillery lightly (8–14 shells a match) and never places spotters on purpose | `ai.js` | Low | v0.7, with AI personalities |
+| 48 | The AI uses its APC only to carry engineers, never to ferry infantry into an assault | `ai.js` | Low | Not covered by personalities (ADR 0038); a Rusher that rides in is the natural fit |
+| 49 | Sight isn't blocked by hills or trees (the fog grid has no line-of-sight occlusion) | `fog.js` | Medium | Next: height-aware sight on the fog grid, with #57 |
+| 50 | The AI uses artillery lightly (8–14 shells a match) and never places spotters on purpose | `ai.js` | Low | Not covered by personalities (ADR 0038); a Tech commander with spotters is the natural fit |
 | 51 | Voice lines use the browser's speech synthesis, so the voice varies by system (and some have none); there's no positional (stereo) audio | `soundscape.js` | Low | A recorded voice pack and panning, if assets are added |
-| 52 | Controller buttons can't be remapped (only keys can) | `input.js` | Low | v0.7, with a controller layout picker |
+| 52 | ~~Controller buttons can't be remapped (only keys can)~~ | — | — | ✅ Fixed in 0.7.0-alpha.3 (ADR 0040) |
 | 53 | Scorch marks and rubble ignore fog, so one made out of sight shows dimly under the shroud | `fx.js` | Low | Stamp them only where the player's side can see, or reveal them when scouted |
 | 54 | Determinism holds within one browser engine; `Math.sin`, `Math.atan2` and friends may differ in the last bit between engines, so the same seed can drift between, say, Chrome and Firefox | `sim.js`, `ai.js` | Low until multiplayer | Replace transcendental calls in the simulation with fixed implementations before co-op |
 | 55 | ~~Since the fixed tick, sieges got slower: 16 of 24 soak matches in 10–25 minutes, median 21.6~~ | `sim.js` | — | ✅ Fixed in 0.6.1: harvesters drove home with partial loads (they checked for mining before braking). Now 24 of 24, median 15.3; fire rates unchanged |

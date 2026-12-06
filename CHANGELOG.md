@@ -5,7 +5,25 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.7: 1v2 and controller remapping.
+- Rest of v0.7: 1v2. Next up: terrain that blocks sight (#49, #57).
+
+## [0.7.0-alpha.3] — 2026-12-06
+
+Controller remapping (ADR 0040).
+
+### Added
+- **Controller remapping:** a Controller section in Settings for all 25 controller actions, grouped by command view, field and everywhere.
+  - **Binding:** pick a row (click it, or press A on it), then press the new button. A button another action uses in the same view swaps the two.
+  - **Can't lock yourself out:** Start always pauses and cancels a pending binding, and the d-pad, A and B always work the settings panel.
+- **Southpaw:** an option that swaps the controller sticks, so you move with the right and look with the left. The stick clicks swap too, so sprint stays on the stick you move with.
+- **PlayStation names:** ✕ ○ □ △, L1 and R2 on PlayStation controllers, in Settings and the help line.
+- `tests/pad_remap_test.py`: 13 checks.
+
+### Changed
+- **The help line** builds its controller hints from your current buttons and stick layout.
+- **The settings panel** can be worked with a controller from the start screen too.
+- **Roadmap tidy-up:** shipped known issues are closed, and plans that pointed at past milestones are retargeted.
+
 
 ## [0.7.0-alpha.2] — 2026-12-06
 

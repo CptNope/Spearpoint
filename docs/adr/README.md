@@ -43,6 +43,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0037](0037-fixed-timestep-and-seeded-simulation.md) | A fixed 30 Hz timestep with interpolated drawing, and a seeded simulation | Simulation | Accepted |
 | [0038](0038-skirmish-setup-and-ai-personalities.md) | Skirmish setup, AI personalities and difficulty | AI, game flow | Accepted |
 | [0039](0039-maps-river-and-pass.md) | Three maps: a river with fords and a mountain pass join the valley | World, game flow | Accepted |
+| [0040](0040-controller-remapping.md) | Controller button remapping and a southpaw layout | Input | Accepted |
 
 ## How the decisions connect
 
@@ -76,6 +77,7 @@ flowchart LR
       A0033 --> A0034[0034 Instanced units]
       A0033 --> A0035[0035 Soundscape]
       A0033 --> A0036[0036 Rebinding, battle feedback]
+      A0036 --> A0040[0040 Controller remapping]
       A0024 --> A0030
     end
     subgraph Quality

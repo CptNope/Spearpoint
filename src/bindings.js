@@ -54,3 +54,43 @@ export function bind(a, c) {
   return clash ? `${keyName(c)} was ${clash[1].toLowerCase()}: that's now ${keyName(was)}` : '';
 }
 export function resetKeys() { S.keys = {}; save(); }
+
+/* ---------- controller buttons (ADR 0040) ---------- */
+// Standard-mapping button numbers. Start (9) is reserved: it pauses, so the settings panel can always be reached, and
+// while paused the d-pad, A and B always navigate it whatever is bound, so a bad binding can't lock you out.
+export const PB = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+// [action, label, default button, view]. The same button can mean different things in the command view and the field
+export const PAD_ACTIONS = [
+  ['p_select', 'Select (hold to box)', PB.A, 'command'], ['p_order', 'Order', PB.X, 'command'], ['p_take', 'Take control', PB.Y, 'command'],
+  ['p_clear', 'Clear / cancel', PB.B, 'command'], ['p_halt', 'Halt', PB.LT, 'command'], ['p_attack', 'Attack-move (hold with Order)', PB.RT, 'command'],
+  ['p_prevGroup', 'Previous squad', PB.LB, 'command'], ['p_nextGroup', 'Next squad', PB.RB, 'command'], ['p_alert', 'Jump to alert', PB.LS, 'command'],
+  ['p_zoomIn', 'Zoom in', PB.UP, 'command'], ['p_zoomOut', 'Zoom out', PB.DOWN, 'command'], ['p_rotL', 'Rotate left', PB.LEFT, 'command'], ['p_rotR', 'Rotate right', PB.RIGHT, 'command'],
+  ['p_fire', 'Fire', PB.RT, 'field'], ['p_aim', 'Aim', PB.LT, 'field'], ['p_reload', 'Reload', PB.X, 'field'], ['p_view', 'First / third person', PB.Y, 'field'],
+  ['p_command', 'Command view', PB.B, 'field'], ['p_interact', 'Interact (board, capture, repair)', PB.A, 'field'], ['p_sprint', 'Sprint (click the stick)', PB.LS, 'field'],
+  ['p_prev', 'Previous soldier', PB.LB, 'field'], ['p_next', 'Next soldier', PB.RB, 'field'], ['p_send', 'Send squad', PB.UP, 'field'], ['p_follow', 'Squad follows / holds', PB.DOWN, 'field'],
+  ['p_mute', 'Mute', PB.BACK, 'both'],
+];
+const PDEF = Object.fromEntries(PAD_ACTIONS.map(a => [a[0], a[2]]));
+export const btn = a => (S.pad && S.pad[a] !== undefined ? S.pad[a] : PDEF[a]);
+// what a button is called: Xbox names, or PlayStation symbols when the controller says it's one
+const XB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right'];
+const PS = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right'];
+let family = 'xbox';
+export function setPadFamily(id) { family = /playstation|dualsense|dualshock|054c/i.test(id || '') ? 'ps' : 'xbox'; }
+export const btnName = i => ((family === 'ps' ? PS : XB)[i] || `Button ${i}`);
+// southpaw swaps the stick clicks along with the sticks, so sprint stays on the stick you move with. Bindings are kept
+// as the standard layout's buttons; phys() turns one into the physical button (it's its own inverse)
+export const phys = i => (S.southpaw && (i === PB.LS || i === PB.RS) ? (i === PB.LS ? PB.RS : PB.LS) : i);
+export const padLabel = a => btnName(phys(btn(a)));
+// bind an action to a button; a clash in the same view swaps the two. Returns a message
+export function bindPad(a, b) {
+  if (b === PB.START) return `${btnName(b)} can't be bound: it pauses`;
+  const me = PAD_ACTIONS.find(x => x[0] === a), pad = { ...(S.pad || {}) };
+  const clash = PAD_ACTIONS.find(x => x[0] !== a && btn(x[0]) === b && (x[3] === 'both' || me[3] === 'both' || x[3] === me[3]));
+  const was = btn(a);
+  pad[a] = b;
+  if (clash) pad[clash[0]] = was;
+  S.pad = pad; save();
+  return clash ? `${btnName(phys(b))} was ${clash[1].toLowerCase()}: that's now ${btnName(phys(was))}` : '';
+}
+export function resetPad() { S.pad = {}; S.southpaw = false; save(); }

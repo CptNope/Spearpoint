@@ -5,7 +5,19 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- v0.7: a balance pass for the slower sieges (#55), then two more maps, skirmish setup and AI difficulty.
+- v0.7: two more maps, skirmish setup, AI personalities and difficulty, controller remapping.
+
+## [0.6.1] — 2026-12-05
+
+### Fixed
+- **Harvesters bringing home partial loads (#55):**
+  - **What happened:** a harvester that reached the ore still rolling slowed below the mining speed during the tick, read as "not mining" and drove home with about 50 ore instead of 300. Since the fixed 30 Hz tick this happened on most trips, income fell by almost half, and AI-vs-AI matches dragged (16 of 24 on target, median 21.6, some over 50 minutes).
+  - **Now:** a harvester in ore with room waits until it has stopped.
+  - **Result:** 24 of 24 soak matches on target, median 15.3 minutes, blue 11 and red 13.
+- **ADR 0037:** it now records the real cause; fire rates weren't it, and stay at their listed values.
+
+### Added
+- `tests/economy_test.py`: 5 checks on full harvester loads and income.
 
 ## [0.6.0] — 2026-12-05
 

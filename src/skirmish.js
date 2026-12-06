@@ -11,6 +11,8 @@ export const SETUP = { map: 'valley', vs: '1v1', diff: 'normal', ai: 'balanced',
 const valid = { map: v => v in MAPS, vs: v => v === '1v1' || v === '1v2', diff: v => v in DIFFICULTY, ai: v => v in PERSONALITIES || v === 'random', credits: v => START_CREDITS.some(c => c[0] === v) };
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in SETUP) if (valid[k](s[k])) SETUP[k] = s[k]; } catch (e) { /* defaults */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SETUP)); } catch (e) { /* not kept */ } };
+// a loaded game's map and mode become the remembered setup, so Play again and the start screen match it (ADR 0044)
+export function rememberSetup(map, vs) { SETUP.map = map; SETUP.vs = vs; save(); }
 
 const QS = new URLSearchParams(location.search);
 const q = (k, team) => QS.get(k + team) ?? QS.get(k);

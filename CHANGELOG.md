@@ -5,7 +5,19 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- v1.0: save and load, a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
+- v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
+
+## [1.0.0-alpha.1] — 2026-12-06
+
+Save and load (ADR 0044).
+
+### Added
+- **Saving:** three save slots in the pause panel (**P**). Each shows the map, mode, difficulty, game time and when it was saved.
+- **Loading:** from the pause panel or the start screen's saved-games list; **Continue** on the start screen loads the most recent save.
+- **Autosave:** every 3 minutes of game time, into its own slot.
+- **Exact continuation:** a save is the whole match, including the AI commanders' plans, both sides' fog, shells in flight, control groups and the soldier you were driving. A loaded game carries on exactly as it would have.
+- **Errors:** a save the browser refuses (storage full or disabled) says so.
+- `?load=slot` and `?haltAt=N` for tests.
 
 ## [0.7.1] — 2026-12-06
 

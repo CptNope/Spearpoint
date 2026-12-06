@@ -742,6 +742,9 @@ function buildingVisual(b, dt) {
 
 // vehicles near one of their own finished factories slowly repair (free; the structure repair toggle will cost credits)
 let repT = 0;
+// for save and load (ADR 0044): the simulation's own timers
+export const simTimers = () => ({ spotT, oreT, repT });
+export function setSimTimers(t) { ({ spotT, oreT, repT } = t); }
 function repairVehicles(dt) {
   repT -= dt; if (repT > 0) return; repT = 0.5;
   for (const u of G.units) {

@@ -23,6 +23,8 @@ stateDiagram-v2
 | **P** | Pause or resume. Pausing opens the settings: look sensitivity for mouse, controller and touch, invert Y, shadows, render scale, volume, engines and ambience, voice announcements and keyboard bindings ([below](#rebinding-keys)). They're kept for next time; **Settings** on the start screen opens them too |
 | **M** | Mute or unmute |
 
+**Saving:** the pause panel (**P**) has three save slots: **Save** writes the match to a slot, **Load** goes back to it. The game also autosaves every 3 minutes. The start screen lists your saves, and **Continue** loads the most recent one ([ADR 0044](adr/0044-save-and-load.md)).
+
 ### Rebinding keys
 
 Every key in the tables below can be moved: open **Settings** (on the start screen, or press **P** in a match), scroll to **Keyboard**, click an action and press the new key. **Escape** cancels.

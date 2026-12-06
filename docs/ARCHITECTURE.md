@@ -15,6 +15,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced unit drawing: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034) |
 | `src/skirmish.js` | The skirmish setup: the start-screen panel, the saved choice, URL overrides, and each AI side's plan (`aiParams`), fire and income factors (ADR 0038) |
+| `src/save.js` | Save and load: the whole-match snapshot and its encoding (ids for references, keys for config), `restore`, the slots in localStorage and the save rows in the pause panel and start screen (ADR 0044) |
 | `src/rng.js` | The simulation's seeded random generator (sfc32): `R()`, `rr(lo, hi)`, seed and state for saves (ADR 0037) |
 | `src/bindings.js` | Keyboard and controller bindings: 18 keyboard actions (`is`, `down`) and 25 controller actions (`btn`), names for the HUD (Xbox or PlayStation), binding with swaps on a clash, the southpaw translation `phys` (ADR 0036, ADR 0040) |
 | `src/soundscape.js` | Continuous audio: four engine voices on the nearest vehicles, wind, the distant-battle rumble, and spoken announcements (ADR 0035) |
@@ -229,6 +230,7 @@ The last device used sets a class on `<body>` that switches HUD hints, the touch
 | Add a HUD panel | Markup in `index.html`, styles in `css/style.css`, render in `hudSlow()` or `hudFast()` | Use `pointerdown` delegation for buttons ([ADR 0012](adr/0012-dom-hud.md)); controller cursor and touch then work automatically |
 | Add a command | An action in `input.js` | Bind it for keys (`input.js`), the controller (`gamepad.js`) and touch (`touch.js`), and list it in CONTROLS.md |
 | Change a soldier's look or weapon | `WEAPON` / `bodyGeo` in `models.js` (muzzle points are used by the sim) | Check first person (the viewmodel uses the same rig; `HIP` and `ADS` offsets are in `player.js`) |
+| Add simulation state | Keep it on units, squads, structures or `G` if you can; anything module-level needs a getter and setter in `src/save.js` | `python3 tests/save_test.py` (a loaded game must match the original) |
 | Record a decision | Copy `docs/adr/0000-template.md` | Add it to the ADR index and its diagram |
 
 ## Rendering budget
@@ -274,6 +276,8 @@ The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They s
 | `?vs=1v2` | Two allied enemy commanders (ADR 0042); per-side AI options as `?ai2=` `?diff2=` |
 | `?map=valley` / `river` / `pass` | The map for one match (ADR 0039); otherwise the one saved by the setup panel |
 | `?diff=` `?ai=` `?credits=` | Skirmish setup for one match; per side with `?ai0=` `?ai1=` `?diff0=` `?diff1=` (ADR 0038) |
+| `?load=1` / `2` / `3` / `auto` | Loads that save instead of starting a match; the address is then tidied (ADR 0044) |
+| `?haltAt=N` | Freezes the match on exactly tick N |
 | `?seed=N` | Seeds the match, so the same seed plays the same AI-vs-AI match again; `G.seed` shows the current one ([ADR 0037](adr/0037-fixed-timestep-and-seeded-simulation.md)) |
 
 `window.__spearpoint` exposes the state object `G`. `window.__spearpointDebug` holds helpers for the tests and the screenshot script:

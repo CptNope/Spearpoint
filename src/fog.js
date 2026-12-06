@@ -16,6 +16,7 @@ export function visibleTo(team, x, z, r = 0) {
   if (r > 0) for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const q = fIdx(x + dx * 0.8, z + dz * 0.8); if (q >= 0 && V[q]) return true; }
   return false;
 }
+export const fogArrays = () => ({ vis, explored });   // for save and load (ADR 0044)
 export const exploredBy = (team, x, z) => { const k = fIdx(x, z); return k >= 0 && explored[side(team)][k] > 0; };
 
 // how far a unit or structure sees

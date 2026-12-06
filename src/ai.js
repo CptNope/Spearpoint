@@ -9,6 +9,8 @@ import { enqueue, meets, capturable } from './sim.js';
 import { ORE, POINTS, reachable } from './world.js';
 
 let T = 1, S = null, A = AI;   // A: this commander's plan, from its personality and difficulty (ADR 0038)
+// the commanders' state, for save and load (ADR 0044)
+export const aiStates = () => STATES;
 const STATES = Array.from({ length: TEAMS }, () => ({ think: 3, waveN: 0, nextWave: A.firstWaveAt, extraTowers: 0, milT: 0, siege: null }));
 // engineers aren't army: they stay home and repair (ADR 0029)
 const isArmy = s => s.team === T && !s.dead && s.type !== 'eng' && !(s.type === 'veh' && (s.units[0].type === 'harvester' || s.units[0].type === 'apc'));   // the APC is the engineers' taxi
@@ -84,7 +86,7 @@ function tryBuild(pl, mine, anchor) {
 
 export function aiTick(dt, team = 1) {
   T = team; S = STATES[team];
-  if (!S.A) { S.A = aiParams(T); S.nextWave = S.A.firstWaveAt; }
+  if (!S.A) { S.A = aiParams(T); if (!S.planned) { S.nextWave = S.A.firstWaveAt; S.planned = true; } }   // a loaded game keeps its wave timing
   A = S.A;
   const pl = G.players[T]; if (pl.defeated || G.players.every(q => !foe(q.team, T) || q.defeated)) return;
   military(dt);

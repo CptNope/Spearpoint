@@ -2,7 +2,7 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.6.0-alpha.4 · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.6.0 · keyboard and mouse, controller, or touch · no build step
 
 ![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
 
@@ -102,7 +102,7 @@ flowchart LR
 | [Balance](docs/BALANCE.md) | Generated DPS, time-to-kill and harvester income tables, known balance problems with options, and the balance log |
 | [Controls](docs/CONTROLS.md) | Every input in every mode, for keyboard and mouse, controller and touch |
 | [Architecture](docs/ARCHITECTURE.md) | Module map, entity model, frame loop, unit decision flow, navigation, rendering budget, a "where to change what" cookbook |
-| [Decision records](docs/adr/README.md) | 36 ADRs with a relationship diagram and a template |
+| [Decision records](docs/adr/README.md) | 37 ADRs with a relationship diagram and a template |
 | [Roadmap](docs/ROADMAP.md) | Now/next/later, milestones with acceptance criteria, dependencies, **known issues**, risks, targets |
 | [Testing](docs/TESTING.md) | Smoke test, AI-vs-AI soak test, release checklist |
 | [Contributing](CONTRIBUTING.md) | Workflow and definition of done |

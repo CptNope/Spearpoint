@@ -1,6 +1,6 @@
 # ADR 0013: Variable timestep capped at 50 ms, with a speed multiplier
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0037](0037-fixed-timestep-and-seeded-simulation.md) (fixed 30 Hz tick, seeded simulation)
 - **Date:** 2026-12-03
 - **Area:** Simulation
 

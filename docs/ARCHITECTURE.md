@@ -14,6 +14,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/fog.js` | Grid fog of war: each side's 4 m visibility grid, `visibleTo`, the fog texture on the ground and the minimap shroud (ADR 0032) |
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced unit drawing: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034) |
+| `src/rng.js` | The simulation's seeded random generator (sfc32): `R()`, `rr(lo, hi)`, seed and state for saves (ADR 0037) |
 | `src/bindings.js` | Keyboard bindings: the 18 actions and their default keys, `is(e, action)` and `down(action)` for handlers, key names for the HUD, binding with swaps on a clash (ADR 0036) |
 | `src/soundscape.js` | Continuous audio: four engine voices on the nearest vehicles, wind, the distant-battle rumble, and spoken announcements (ADR 0035) |
 | `src/state.js` | The shared state object `G`, small selectors, and power accounting (`powerOf`, `supplyOf`) |
@@ -106,18 +107,22 @@ sequenceDiagram
     participant AI as ai.js
     participant Cam as camera rig
     participant R as renderer + HUD
-    RAF->>In: command-view pan, possessed unit input & firing
-    loop SPEED times (default 1)
-        RAF->>Sim: unit AI → separation → mesh sync → buildings → projectiles → capture → spotting → ore
+    RAF->>In: command-view pan
+    loop while a whole 1/30 s tick is banked (frame time × speed)
+        RAF->>Sim: remember poses → possessed unit input & firing
+        RAF->>Sim: unit AI → separation → buildings → projectiles → capture → spotting → ore → the dead
         RAF->>AI: enemy commander tick (and blue with ?auto)
         RAF->>RAF: check victory / defeat
     end
+    RAF->>Sim: renderSync: draw units, buildings, shells part of the way to the next tick
     RAF->>Cam: target pose for the current mode, fly-to blend, FOV, shadow follow
     RAF->>R: fx update, WebGL render, overlay canvas
     RAF->>R: HUD panels at 5 Hz, crosshair + minimap every frame
 ```
 
-`dt` is capped at 50 ms and the sim runs `?speed` times per frame ([ADR 0013](adr/0013-variable-timestep.md)). Pause stops the simulation but keeps rendering.
+The simulation always steps exactly 1/30 s. Each frame banks its time (times `?speed`) and spends it in whole ticks, then draws everything interpolated between the last two ticks. A frame more than 0.1 s behind drops the rest, so a slow machine plays in slow motion. Pause stops the ticks but keeps drawing ([ADR 0037](adr/0037-fixed-timestep-and-seeded-simulation.md)).
+
+**Nothing drawn may change the match.** Anything random that affects the outcome draws from the seeded generator in `rng.js` (`R()`, `rr(lo, hi)`); visual randomness uses `Math.random`. Drawing code (`renderSync`, `syncUnit`, `buildingVisual`, death poses) only writes to meshes and its own visual fields. `tests/determinism_test.py` checks both.
 
 ## How a unit decides what to do
 
@@ -260,9 +265,10 @@ The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They s
 
 | URL option | Effect |
 |---|---|
-| `?speed=N` | Runs the simulation N times per frame (1–16) |
+| `?speed=N` | Runs the simulation N times faster (1–16) |
 | `?auto=1` | The AI also plays blue, which gives a hands-off AI-vs-AI match for balance testing |
-| `?fast=1` | Draws nothing and steps a fixed 50 ms per tick, with speed up to 64: a whole AI-vs-AI match takes seconds ([ADR 0023](adr/0023-fast-soak-runs.md)) |
+| `?fast=1` | Draws nothing and steps whole 1/30 s ticks, up to 64 per frame: a whole AI-vs-AI match takes seconds ([ADR 0023](adr/0023-fast-soak-runs.md)) |
+| `?seed=N` | Seeds the match, so the same seed plays the same AI-vs-AI match again; `G.seed` shows the current one ([ADR 0037](adr/0037-fixed-timestep-and-seeded-simulation.md)) |
 
 `window.__spearpoint` exposes the state object `G`. `window.__spearpointDebug` holds helpers for the tests and the screenshot script:
 
@@ -270,11 +276,13 @@ The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They s
 |---|---|
 | `project(x, y, z)` | World position to screen coordinates |
 | `padCursor` | The controller's virtual cursor |
-| `step(dt, n)` | Advances a frozen world by `n` fixed frames: player, simulation and effects, without the AI commander |
+| `step(dt, n)` | Advances a frozen world by `n` ticks (default 1/30 s each): player, simulation, drawing and effects, without the AI commander |
 | `spawnSquad`, `spawnVehicle`, `placeBuilding`, `possess`, `syncUnit`, `groundY` | Stage a scene by hand |
 | `POINTS` | Capture points, including their marker meshes |
 | `vm` | The live first-person `HIP` and `ADS` offset tables, for tuning the sight picture from the console |
 
 Setting `G.aiDebug = [{}, {}]` before a match makes each commander publish its siege phase and the siege itself (`G.aiDebug[team].sg`), and log siege events to `G.aiLog`.
+
+`G.tick` counts simulation ticks, and `G.haltAt = N` freezes the match on exactly tick N, for comparing runs.
 
 Two state flags exist for the screenshot script. `G.frozen = true` stops the world without showing the pause label. `G.photo = { pos, look, fov }` replaces the camera with a free one. Neither is reachable from normal play. See [TESTING.md](TESTING.md).

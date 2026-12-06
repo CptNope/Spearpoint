@@ -1,5 +1,6 @@
 // Enemy commander: economy, build order, production, upgrades, defence and attack waves.
-import { rand, dxz, clamp } from './engine.js';
+import { dxz, clamp } from './engine.js';
+import { R, rr } from './rng.js';
 import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER } from './config.js';
 import { G, pop } from './state.js';
 import { canPlace, placeBuilding, upgradeCost, unload } from './entities.js';
@@ -16,20 +17,20 @@ function findSpot(type, anchor) {
   if (type === 'refinery') {
     const fields = ORE.filter(f => f.amt > 1500 && !G.buildings.some(b => b.alive && b.type === 'refinery' && dxz(b, f) < 30)).sort((a, b) => dxz(a, anchor) - dxz(b, anchor));
     for (const f of fields.slice(0, 2)) for (let k = 0; k < 40; k++) {
-      const a = Math.atan2(anchor.x - f.x, anchor.z - f.z) + rand(-1.2, 1.2), d = f.r + B.r + rand(3, 9);
+      const a = Math.atan2(anchor.x - f.x, anchor.z - f.z) + rr(-1.2, 1.2), d = f.r + B.r + rr(3, 9);
       const x = f.x + Math.sin(a) * d, z = f.z + Math.cos(a) * d; if (!canPlace(T, type, x, z)) return { x, z };
     }
     return null;
   }
   // power plants go behind the HQ, away from the front, when there's room
   if (type === 'power') for (let k = 0; k < 40; k++) {
-    const a = toC + Math.PI + rand(-1.3, 1.3), d = rand(16, 36);
+    const a = toC + Math.PI + rr(-1.3, 1.3), d = rr(16, 36);
     const x = anchor.x + Math.sin(a) * d, z = anchor.z + Math.cos(a) * d;
     if (!canPlace(T, type, x, z)) return { x, z };
   }
   const tower = type === 'gtower' || type === 'ctower';
   for (let k = 0; k < 80; k++) {
-    const a = toC + rand(-1, 1) * (tower ? 1.1 : 2.2), d = tower ? rand(28, 48) : rand(16, 40);
+    const a = toC + rr(-1, 1) * (tower ? 1.1 : 2.2), d = tower ? rr(28, 48) : rr(16, 40);
     const x = anchor.x + Math.sin(a) * d, z = anchor.z + Math.cos(a) * d;
     if (!canPlace(T, type, x, z)) return { x, z };
   }
@@ -47,7 +48,7 @@ function tryBuild(pl, mine, anchor) {
   }
   if (!next) {
     if (pl.credits > 2400 && have('refinery') < 3) next = 'refinery';
-    else if (pl.credits > 2000 && S.extraTowers < 6 && !dominant(T)) { next = Math.random() < 0.5 ? 'gtower' : 'ctower'; S.extraTowers++; }
+    else if (pl.credits > 2000 && S.extraTowers < 6 && !dominant(T)) { next = R() < 0.5 ? 'gtower' : 'ctower'; S.extraTowers++; }
   }
   // power (ADR 0029): a plant comes first when we're short (a plant was lost or damaged), or when the next
   // structure would leave us short. Only finished structures count, and only one is built at a time
@@ -102,13 +103,13 @@ export function aiTick(dt, team = 1) {
   const tanks = G.units.filter(u => u.alive && u.team === T && u.type === 'tank').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'tank').length, 0);
   const wantTank = meets(T, VEHICLES.tank.req) && tanks < infSquads * AI.tanksPerInfantry && !!idle('factory');
   const br = idle('barracks');
-  if (br && infSquads < AI.maxInfantrySquads + Math.min(S.waveN, AI.infantryCapGrowth) && (infSquads < (wantTank ? 2 : 3) || (!wantTank && pl.credits > 360 + reserve))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && Math.random() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
+  if (br && infSquads < AI.maxInfantrySquads + Math.min(S.waveN, AI.infantryCapGrowth) && (infSquads < (wantTank ? 2 : 3) || (!wantTank && pl.credits > 360 + reserve))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && R() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
   const fa = idle('factory');
   // artillery (ADR 0032): one once there are two tanks; it shells towers from outside their range
   const arty = G.units.filter(u => u.alive && u.team === T && u.type === 'arty').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'arty').length, 0);
   if (fa && meets(T, VEHICLES.arty.req) && tanks >= 2 && arty < AI.artyMax && pl.credits > VEHICLES.arty.cost + reserve) enqueue(fa, 'veh', 'arty');
   // the first two tanks jump the build-order queue, otherwise saving and tank priority deadlock each other
-  if (fa && pl.credits > (wantTank ? VEHICLES.tank.cost + (tanks < 2 ? 0 : reserve) : 1100 + reserve)) { if (meets(T, VEHICLES.tank.req)) enqueue(fa, 'veh', Math.random() < 0.75 ? 'tank' : 'scout'); else if (Math.random() < 0.35) enqueue(fa, 'veh', 'scout'); }
+  if (fa && pl.credits > (wantTank ? VEHICLES.tank.cost + (tanks < 2 ? 0 : reserve) : 1100 + reserve)) { if (meets(T, VEHICLES.tank.req)) enqueue(fa, 'veh', R() < 0.75 ? 'tank' : 'scout'); else if (R() < 0.35) enqueue(fa, 'veh', 'scout'); }
 
   // engineers (ADR 0029): one team once there's an armory; it repairs damaged structures with no enemy near, and waits by the HQ
   const engs = G.squads.filter(s => s.team === T && !s.dead && s.type === 'eng');
@@ -136,7 +137,7 @@ export function aiTick(dt, team = 1) {
       // not yet riding and still far off: get in the APC if it's free
       if (apc && !apc.cargo && !go && dxz(s.leader.p, obj) > 70 && (!s.order || s.order.type !== 'board')) { s.order = { type: 'board', tgt: apc }; continue; }
       if (s.order && s.order.type === 'board' && apc && !apc.cargo && !go) continue;
-      if (sg.phase === 'gather' || obj.hp > obj.maxhp * AI.captureSendAt) { if (!s.order || s.order.type !== 'move') s.order = { type: 'move', x: sg.rallies[0].x + rand(-5, 5), z: sg.rallies[0].z + rand(-5, 5) }; }
+      if (sg.phase === 'gather' || obj.hp > obj.maxhp * AI.captureSendAt) { if (!s.order || s.order.type !== 'move') s.order = { type: 'move', x: sg.rallies[0].x + rr(-5, 5), z: sg.rallies[0].z + rr(-5, 5) }; }
       else {
         if (!s.order || s.order.type !== 'capture' || s.order.tgt !== obj) { s.order = { type: 'capture', tgt: obj }; note(`engineers sent to capture ${obj.type} at ${Math.round(obj.hp / obj.maxhp * 100)}%`); }
         if (dxz(s.leader.p, obj) - obj.r < AI.spareWithin && obj.hp < obj.maxhp * (ENGINEER.captureBelow + 0.1)) obj.spare = { team: T, until: G.time + AI.thinkEvery * 2 };
@@ -239,8 +240,8 @@ function breachFor(t, rally) {
   return best;
 }
 const note = msg => { if (G.aiDebug) (G.aiLog = G.aiLog || []).push(`${Math.round(G.time)} T${T} ${msg}`); };
-function leaveSiege(s, stage) { s.wave = false; s.retreat = true; s.order = { type: 'move', x: stage.x + rand(-12, 12), z: stage.z + rand(-12, 12) }; }
-const toFactory = (s, f) => { s.order = { type: 'move', x: f.x + rand(-12, 12), z: f.z + rand(-12, 12) }; };
+function leaveSiege(s, stage) { s.wave = false; s.retreat = true; s.order = { type: 'move', x: stage.x + rr(-12, 12), z: stage.z + rr(-12, 12) }; }
+const toFactory = (s, f) => { s.order = { type: 'move', x: f.x + rr(-12, 12), z: f.z + rr(-12, 12) }; };
 
 // scouting: while no enemy HQ, barracks or factory is known, one squad goes looking. A scout car if there is one
 // (the factory builds one), else a rifle squad. It tries the mirror of our own base first, since the map is
@@ -259,7 +260,7 @@ function scoutTick(army, stage, mine, anchor) {
   if (!sc.order) {
     const pts = S.scoutPts || (S.scoutPts = [{ x: -anchor.x, z: -anchor.z }, ...mine.map(b => ({ x: -b.x, z: -b.z })), ...POINTS.map(p => ({ x: p.x, z: p.z }))]);
     const p = pts[(S.scoutI = (S.scoutI || 0) + 1) % pts.length];
-    sc.order = { type: 'move', x: clamp(p.x + rand(-15, 15), -180, 180), z: clamp(p.z + rand(-15, 15), -180, 180) };
+    sc.order = { type: 'move', x: clamp(p.x + rr(-15, 15), -180, 180), z: clamp(p.z + rr(-15, 15), -180, 180) };
   }
 }
 function military(dt) {
@@ -276,7 +277,7 @@ function military(dt) {
   // defence: an enemy near the base pulls in nearby squads that aren't on a siege
   let threat = null;
   for (const u of G.units) if (u.alive && u.team !== T && mine.some(b => dxz(b, u.p) < AI.defendRadius + b.r)) { threat = u; break; }
-  if (threat) for (const s of army) if (!s.wave && !s.scouting && s.leader && dxz(s.leader.p, threat.p) < 160 && (!s.order || s.order.type !== 'amove' || dxz(s.order, threat.p) > 25)) s.order = { type: 'amove', x: threat.p.x + rand(-5, 5), z: threat.p.z + rand(-5, 5) };
+  if (threat) for (const s of army) if (!s.wave && !s.scouting && s.leader && dxz(s.leader.p, threat.p) < 160 && (!s.order || s.order.type !== 'amove' || dxz(s.order, threat.p) > 25)) s.order = { type: 'amove', x: threat.p.x + rr(-5, 5), z: threat.p.z + rr(-5, 5) };
 
   // siege: launch, gather, assault
   let sg = S.siege;
@@ -288,7 +289,7 @@ function military(dt) {
   }
   const atStage = army.filter(s => !s.wave && !s.raid && !s.scouting && s.leader && ready(s) && (!s.order || s.retreat) && dxz(s.leader.p, stage) < 70);
   const rallyOf = (sg, s) => sg.rallies[s.prong || 0];
-  const toRally = (sg, s) => { const r = rallyOf(sg, s); s.order = { type: 'move', x: r.x + rand(-10, 10), z: r.z + rand(-10, 10) }; };
+  const toRally = (sg, s) => { const r = rallyOf(sg, s); s.order = { type: 'move', x: r.x + rr(-10, 10), z: r.z + rr(-10, 10) }; };
   if (!sg) {
     const size = Math.min(AI.waveMax, AI.waveBase + S.waveN * AI.waveGrowth), strong = dominant(T);
     const available = army.filter(s => !s.raid && !s.scouting && s.leader && ready(s)).length;   // a dominant AI still waits for most of its army
@@ -297,8 +298,8 @@ function military(dt) {
       if (obj) {
         const rallies = [rallyFor(obj, stage)];
         // flanking: sometimes a second prong comes in on an approach swung round the objective (ADR 0028)
-        if (atStage.length >= 4 && Math.random() < AI.flankChance) {
-          const d = dxz(obj, stage), a0 = Math.atan2(stage.x - obj.x, stage.z - obj.z) + (Math.random() < 0.5 ? -1 : 1) * AI.flankAngle;
+        if (atStage.length >= 4 && R() < AI.flankChance) {
+          const d = dxz(obj, stage), a0 = Math.atan2(stage.x - obj.x, stage.z - obj.z) + (R() < 0.5 ? -1 : 1) * AI.flankAngle;
           const r2 = rallyFor(obj, { x: obj.x + Math.sin(a0) * d, z: obj.z + Math.cos(a0) * d });
           if (dxz(r2, rallies[0]) > 35 && Math.abs(r2.x) < 200 && Math.abs(r2.z) < 200) rallies.push(r2);
         }
@@ -347,7 +348,7 @@ function military(dt) {
           const k = s.prong || 0, tgt = tg[k] || tg[0], ch = changed[k];
           const heavy = s.type === 'veh' || s.type === 'at';   // tanks and rockets break structures; rifles screen them
           if (heavy) { if (ch || !s.order || s.order.tgt !== tgt) s.order = { type: 'attack', tgt }; }
-          else if (!lead && (ch || !s.order || s.order.type !== 'amove')) s.order = { type: 'amove', x: tgt.x + rand(-6, 6), z: tgt.z + rand(-6, 6) };
+          else if (!lead && (ch || !s.order || s.order.type !== 'amove')) s.order = { type: 'amove', x: tgt.x + rr(-6, 6), z: tgt.z + rr(-6, 6) };
         }
       }
     }
@@ -361,9 +362,9 @@ function military(dt) {
   for (const s of army) {
     if (s.order || s.wave || s.scouting || !s.leader) continue;
     const pts = POINTS.filter(p => p.own !== T).sort((a, b) => dxz(a, s.leader.p) - dxz(b, s.leader.p));
-    if (raiders < 2 && pts.length && s.type !== 'veh' && healthy(s)) { s.raid = true; raiders++; const p = pts[0]; s.order = { type: 'amove', x: p.x + rand(-4, 4), z: p.z + rand(-4, 4) }; continue; }
-    if (s.raid) { if (pts.length) { const p = pts[0]; s.order = { type: 'amove', x: p.x + rand(-4, 4), z: p.z + rand(-4, 4) }; } continue; }
+    if (raiders < 2 && pts.length && s.type !== 'veh' && healthy(s)) { s.raid = true; raiders++; const p = pts[0]; s.order = { type: 'amove', x: p.x + rr(-4, 4), z: p.z + rr(-4, 4) }; continue; }
+    if (s.raid) { if (pts.length) { const p = pts[0]; s.order = { type: 'amove', x: p.x + rr(-4, 4), z: p.z + rr(-4, 4) }; } continue; }
     if (s.type === 'veh' && factory && !ready(s)) { if (dxz(s.leader.p, factory) > ECON.repairRange) toFactory(s, factory); continue; }   // damaged vehicles wait at the factory
-    if (dxz(s.leader.p, stage) > 14) s.order = { type: 'move', x: stage.x + rand(-12, 12), z: stage.z + rand(-12, 12) };
+    if (dxz(s.leader.p, stage) > 14) s.order = { type: 'move', x: stage.x + rr(-12, 12), z: stage.z + rr(-12, 12) };
   }
 }

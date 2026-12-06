@@ -2,6 +2,7 @@
 import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp, TAU } from './engine.js';
 import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI, ENGINEER, TRANSPORT } from './config.js';
 import { G, pop, powerOf, supplyOf } from './state.js';
+import { R, rr } from './rng.js';
 import { stamp, visibleTo, refreshFogTexture } from './fog.js';
 import { detach } from './instancing.js';
 import { say } from './soundscape.js';
@@ -38,7 +39,7 @@ function follow(u, dt, arrive = 1.2) {
   if (u.repath > 1.5) {
     if (df > u.lastD - 0.8) {
       u.stuck++; G.nav.stuck++;
-      if (u.kind === 'veh') { u.backT = 1.1; u.backDir = Math.random() < 0.5 ? -1 : 1; }   // back off and turn before replanning
+      if (u.kind === 'veh') { u.backT = 1.1; u.backDir = R() < 0.5 ? -1 : 1; }   // back off and turn before replanning
       u.path = navPath(u, fin.x, fin.z) || u.path; u.pi = 0;
       if (u.stuck > (u.kind === 'veh' ? 6 : 4)) { G.nav.giveUps++; u.path = null; u.gaveUp = true; return null; }
     } else u.stuck = 0;
@@ -275,7 +276,7 @@ function harvesterAI(u, dt) {
   if (u.hs === 'toField') {
     if (!u.field || u.field.amt < ECON.fieldLow) u.field = pickField(u);
     if (!u.field) { brake(u, dt); return; }
-    if (!u.spot || u.spotField !== u.field) { const a = Math.random() * 6.283, d = Math.random() * (u.field.r - 3); u.spot = { x: u.field.x + Math.cos(a) * d, z: u.field.z + Math.sin(a) * d }; u.spotField = u.field; clearGoal(u); }
+    if (!u.spot || u.spotField !== u.field) { const a = R() * 6.283, d = R() * (u.field.r - 3); u.spot = { x: u.field.x + Math.cos(a) * d, z: u.field.z + Math.sin(a) * d }; u.spotField = u.field; clearGoal(u); }
     if (!u.goal) setGoal(u, u.spot.x, u.spot.z);
     const st = follow(u, dt, 2);
     if (st) driveVeh(u, st[0], st[1], st[2], dt); else { brake(u, dt); clearGoal(u); u.hs = 'mine'; }
@@ -343,7 +344,7 @@ function combat(u, dt) {
   // hold fire: no shooting unless the squad was ordered to attack something (an ambush waits for your word)
   if (u.sq.stance === 'hold' && u !== G.P && !(u.sq.order && u.sq.order.type === 'attack')) { u.tgt = null; return; }
   u.scan -= dt;
-  if (u.scan <= 0) { u.scan = 0.35 + Math.random() * 0.2; u.tgt = findTarget(u, u.p, W, u.team); }
+  if (u.scan <= 0) { u.scan = 0.35 + R() * 0.2; u.tgt = findTarget(u, u.p, W, u.team); }
   const t = u.tgt, isVeh = u.kind === 'veh';
   let want = isVeh ? u.h : (u.spd > 0.2 ? u.mh : u.h);
   if (t) {
@@ -402,21 +403,21 @@ function findCover(u) {
 // hit-chance formula is mirrored in tools/gen-docs.mjs (hitChance) for the DPS tables, keep them in sync (ADR 0016/0018)
 export function fireAt(u, t, d) {
   const W = u.W;
-  u.cool = W.rof * rand(0.95, 1.25) * (u.team && !G.auto ? AI.fireHandicap : 1) * (pinned(u) ? COMBAT.pinnedFire : 1);
+  u.cool = carry(u.cool) + W.rof * rr(0.95, 1.25) * (u.team && !G.auto ? AI.fireHandicap : 1) * (pinned(u) ? COMBAT.pinnedFire : 1);
   if (W.mag < 900 && --u.mag <= 0) { if (W.reload > 0) u.rl = W.reload; else u.mag = W.mag; }
   const moving = u.spd > 0.4, cls = tclass(t);
   let ch = W.acc * (1 - 0.45 * d / W.range) * (moving ? 0.7 : 1) * (t === G.P ? 0.55 : 1) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1);
   if (t.kind === 'inf' && inCover(t, u.isBuilding ? u : u.p)) ch *= 1 - COMBAT.coverReduce;
   ch = Math.min(0.95, ch);
   if (W.arc) {   // shells scatter with distance; a shell landing on the target hits it, the rest is splash
-    const tp = tpos3(t), sc = d * W.scatter * Math.sqrt(Math.random()), a = Math.random() * TAU;
+    const tp = tpos3(t), sc = d * W.scatter * Math.sqrt(R()), a = R() * TAU;
     const x = tp.x + Math.cos(a) * sc, z = tp.z + Math.sin(a) * sc, to = V(x, groundY(x, z) + 0.2, z);
     const onIt = t.isBuilding ? Math.hypot(t.x - x, t.z - z) < t.r : Math.hypot(t.p.x - x, t.p.z - z) < (t.kind === 'veh' ? t.radius : 0.8);
-    launch(u, W, muzzle(u), to, onIt ? t : null, W.dmg * W.vs[cls] * dmgMult(u) * rand(0.9, 1.1)); return;
+    launch(u, W, muzzle(u), to, onIt ? t : null, W.dmg * W.vs[cls] * dmgMult(u) * rr(0.9, 1.1)); return;
   }
-  const hit = Math.random() < ch, from = muzzle(u), to = aimPoint(t);
-  if (!hit) { to.x += rand(-1.8, 1.8); to.y += rand(-1, 1.4); to.z += rand(-1.8, 1.8); }
-  const dmg = W.dmg * W.vs[cls] * dmgMult(u) * rand(0.85, 1.15);
+  const hit = R() < ch, from = muzzle(u), to = aimPoint(t);
+  if (!hit) { to.x += rr(-1.8, 1.8); to.y += rr(-1, 1.4); to.z += rr(-1.8, 1.8); }
+  const dmg = W.dmg * W.vs[cls] * dmgMult(u) * rr(0.85, 1.15);
   launch(u, W, from, to, hit ? t : null, dmg);
 }
 // shared by AI and player: tracer or projectile
@@ -436,12 +437,16 @@ export function launch(u, W, from, to, hitT, dmg) {
     else if (Math.random() < 0.35) impact(V(to.x, groundY(to.x, to.z) + 0.05, to.z), 'ground');
   }
 }
+// where a projectile is `t` metres along its flight (a howitzer shell follows a parabola)
+function placeProj(pr, t) {
+  pr.m.position.copy(pr.from).addScaledVector(pr.dir, Math.min(t, pr.len));
+  if (pr.W.arc) { const f = Math.min(1, t / pr.len); pr.m.position.y += 4 * pr.len * 0.3 * f * (1 - f); }
+}
 function updateProjectiles(dt) {
   for (let i = G.projectiles.length - 1; i >= 0; i--) {
     const pr = G.projectiles[i];
     pr.t += pr.speed * dt;
-    pr.m.position.copy(pr.from).addScaledVector(pr.dir, Math.min(pr.t, pr.len));
-    if (pr.W.arc) { const f = Math.min(1, pr.t / pr.len); pr.m.position.y += 4 * pr.len * 0.3 * f * (1 - f); }   // a howitzer shell's parabola
+    placeProj(pr, pr.t);
     if (pr.W.proj === 'rocket') { pr.trail -= dt; if (pr.trail <= 0) { pr.trail = 0.04; smoke(pr.m.position.clone(), 0.35); } }
     if (pr.t >= pr.len) {
       dropMesh(pr.m); G.projectiles.splice(i, 1);
@@ -503,11 +508,11 @@ function buildingTick(b, dt) {
       const tp = tpos3(b.tgt), want = Math.atan2(tp.x - b.x, tp.z - b.z);
       b.h += clamp(wrapA(want - b.h), -3 * dt, 3 * dt);
       if (Math.abs(wrapA(want - b.h)) < 0.1 && b.cool <= 0) {
-        b.cool = W.rof * rand(0.95, 1.15);
+        b.cool = carry(b.cool) + W.rof * rr(0.95, 1.15);
         const d = tdist(b, b.tgt), cls = tclass(b.tgt);
         const ch = Math.min(0.95, W.acc * (1 - 0.4 * d / W.range) * (cls === 'veh' ? 1.25 : cls === 'bld' ? 1.8 : 1) * (b.tgt === G.P ? 0.6 : 1));
-        const hit = Math.random() < ch, to = aimPoint(b.tgt); if (!hit) { to.x += rand(-2, 2); to.z += rand(-2, 2); to.y += rand(-1, 1); }
-        launch(b, W, muzzle(b), to, hit ? b.tgt : null, W.dmg * W.vs[cls] * dmgMult(b) * rand(0.9, 1.1));
+        const hit = R() < ch, to = aimPoint(b.tgt); if (!hit) { to.x += rr(-2, 2); to.z += rr(-2, 2); to.y += rr(-1, 1); }
+        launch(b, W, muzzle(b), to, hit ? b.tgt : null, W.dmg * W.vs[cls] * dmgMult(b) * rr(0.9, 1.1));
       }
     }
     if (b.m.head) b.m.head.rotation.y = b.h - b.rot;
@@ -517,7 +522,7 @@ function complete(b, q) {
   const pl = G.players[b.team];
   if (q.kind === 'squad' || q.kind === 'veh') {
     const sq = q.kind === 'squad' ? spawnSquad(b.team, q.key, b.exit.x, b.exit.z, b.rot) : spawnVehicle(b.team, q.key, b.exit.x, b.exit.z, b.rot);
-    if (q.key !== 'harvester') sq.order = { type: 'move', x: b.rally.x + rand(-4, 4), z: b.rally.z + rand(-4, 4) };
+    if (q.key !== 'harvester') sq.order = { type: 'move', x: b.rally.x + rr(-4, 4), z: b.rally.z + rr(-4, 4) };
     if (b.team === 0) alert((q.kind === 'squad' ? SQUADS[q.key].name : VEHICLES[q.key].name) + ' ready: ' + sq.call, 'good', b.x, b.z, ['Unit ready', 4]);
     sq.fresh = true;
   } else if (q.kind === 'upgrade') {
@@ -641,18 +646,25 @@ function animateSoldier(u, m, dt) {
   m.rig.rotation.y = lerp(0.35, 0, u.ready);
   m.rig.position.z = -u.recoil * 0.06;
 }
-export function syncUnit(u, dt) {
+export function syncUnit(u, dt, alpha = 1) {
   const m = u.m, g = m.g;
-  g.position.set(u.p.x, u.p.y, u.p.z); g.rotation.y = u.h;
+  let x = u.p.x, y = u.p.y, z = u.p.z, h = u.h, th = u.th;
+  // between ticks: part of the way from the last tick's pose (not across a jump, like leaving an APC)
+  if (alpha < 1 && u.alive && u.qx !== undefined && Math.abs(x - u.qx) + Math.abs(z - u.qz) < 8) {
+    x = lerp(u.qx, x, alpha); y = lerp(u.qy, y, alpha); z = lerp(u.qz, z, alpha);
+    h = u.qh + wrapA(h - u.qh) * alpha; th = u.qth + wrapA(th - u.qth) * alpha;
+  }
+  (u.rp || (u.rp = V())).set(x, y, z);   // where it's drawn: the camera and HUD follow this
+  g.position.set(x, y, z); g.rotation.y = h;
   if (u.alive) {
     if (u.kind === 'inf') animateSoldier(u, m, dt);
     else {
       // follow terrain pitch
-      const [fx, fz] = fwd(u.h), L = 2;
-      const yf = groundY(u.p.x + fx * L, u.p.z + fz * L), yb = groundY(u.p.x - fx * L, u.p.z - fz * L);
+      const [fx, fz] = fwd(h), L = 2;
+      const yf = groundY(x + fx * L, z + fz * L), yb = groundY(x - fx * L, z - fz * L);
       g.rotation.x = -Math.atan2(yf - yb, 2 * L); g.position.y = (yf + yb) / 2;
       for (const w of m.wheels) w.rotation.x += u.vel * dt * 1.8;
-      if (m.turret) m.turret.rotation.y = u.th - u.h;
+      if (m.turret) m.turret.rotation.y = th - h;
       if (m.barrel) m.barrel.rotation.x = -u.pitch;
       if (m.fill) m.fill.scale.y = Math.max(0.01, u.carry / ECON.harvesterLoad);
       if (u.hp < u.maxhp * 0.35 && Math.random() < dt * 3) smoke(V(u.p.x, u.p.y + 2, u.p.z), 0.7);
@@ -663,34 +675,34 @@ export function syncUnit(u, dt) {
     u.flash -= dt;
     g.visible = !(u === G.P && G.mode === 'fp' && G.trans > 0.55 && u.kind === 'inf') && (u.team === 0 || u.seen || (!!G.P && dxz(u.p, G.P.p) < 95));
   } else {
-    u.dead += dt; m.ring.visible = false; if (m.fl) m.fl.visible = false; m.ant.visible = false;
+    u.vd = (u.vd || 0) + dt; m.ring.visible = false; if (m.fl) m.fl.visible = false; m.ant.visible = false;
     if (u.kind === 'inf') deathPoseInf(u, g, dt);
-    else { deathPoseVeh(u, m, g); if (!u.burnt) { u.burnt = true; detach(g, burnt); } g.traverse(o => { if (o.isMesh && o.material.color && !o.userData.burnt) { o.material = burnt(o.material); o.userData.burnt = true; } }); if (u.dead < 5 && Math.random() < dt * 6) smoke(V(u.p.x, u.p.y + 2, u.p.z), 1.2); if (u.dead > 9) g.position.y -= (u.dead - 9) * 0.5; }
-    if (u.dead > (u.kind === 'veh' ? 13 : 8) && !u.gone) { u.gone = true; g.parent && g.parent.remove(g); }
+    else { deathPoseVeh(u, m, g); if (!u.burnt) { u.burnt = true; detach(g, burnt); } g.traverse(o => { if (o.isMesh && o.material.color && !o.userData.burnt) { o.material = burnt(o.material); o.userData.burnt = true; } }); if (u.vd < 5 && Math.random() < dt * 6) smoke(V(u.p.x, u.p.y + 2, u.p.z), 1.2); if (u.vd > 9) g.position.y -= (u.vd - 9) * 0.5; }
   }
 }
 // soldiers going down (ADR 0036): turn into the fall, drop on back or front, or get thrown by a blast
 function deathPoseInf(u, g, dt) {
   const d = u.die || { h: u.h, dir: -1, roll: 0 };
-  u.h += wrapA(d.h - u.h) * (1 - Math.exp(-16 * dt)); g.rotation.y = u.h;
-  let k = Math.min(1, u.dead * 2.2), y0 = u.p.y;
+  if (u.vh === undefined) u.vh = u.h;   // the pose turns its own copy: the unit's heading is simulation state (ADR 0037)
+  u.vh += wrapA(d.h - u.vh) * (1 - Math.exp(-16 * dt)); g.rotation.y = u.vh;
+  let k = Math.min(1, u.vd * 2.2), y0 = u.p.y;
   if (d.toss) {
-    const t = Math.min(u.dead, d.toss.T), x = u.p.x + d.toss.vx * t, z = u.p.z + d.toss.vz * t;
-    k = Math.min(1, u.dead / d.toss.T);
+    const t = Math.min(u.vd, d.toss.T), x = u.p.x + d.toss.vx * t, z = u.p.z + d.toss.vz * t;
+    k = Math.min(1, u.vd / d.toss.T);
     const gy = groundY(x, z); y0 = gy;
     g.position.set(x, lerp(u.p.y, gy, t / d.toss.T) + Math.max(0, d.toss.vy * t - 8 * t * t), z);
-    if (u.dead >= d.toss.T && !d.toss.landed) { d.toss.landed = true; dust(V(x, gy + 0.2, z), 0.5); }
+    if (u.vd >= d.toss.T && !d.toss.landed) { d.toss.landed = true; dust(V(x, gy + 0.2, z), 0.5); }
   }
   g.rotation.x = d.dir * k * Math.PI / 2 * 0.97; g.rotation.z = d.roll * k;
-  if (u.dead > 6) g.position.y = y0 - (u.dead - 6) * 0.7;
+  if (u.vd > 6) g.position.y = y0 - (u.vd - 6) * 0.7;
 }
 // vehicles: a jolt as it brews up, and sometimes a tank's turret goes up and comes down askew
 function deathPoseVeh(u, m, g) {
   const d = u.die; if (!d) return;
-  if (d.jolt) { const t = u.dead; g.position.y += Math.max(0, Math.sin(Math.min(1, t * 2.5) * Math.PI)) * d.jolt; g.rotation.z = d.tilt * Math.min(1, t * 3); }
+  if (d.jolt) { const t = u.vd; g.position.y += Math.max(0, Math.sin(Math.min(1, t * 2.5) * Math.PI)) * d.jolt; g.rotation.z = d.tilt * Math.min(1, t * 3); }
   if (d.pop && m.turret) {
     if (d.pop.y0 === undefined) { d.pop.y0 = m.turret.position.y; d.pop.x0 = m.turret.position.x; d.pop.z0 = m.turret.position.z; }
-    const T = 2 * d.pop.vy / 16, t = Math.min(u.dead, T), f = t / T;
+    const T = 2 * d.pop.vy / 16, t = Math.min(u.vd, T), f = t / T;
     m.turret.position.set(d.pop.x0 + d.pop.dx * f, d.pop.y0 + Math.max(0, d.pop.vy * t - 8 * t * t), d.pop.z0 + d.pop.dz * f);
     m.turret.rotation.x = d.pop.rx * f; m.turret.rotation.z = d.pop.rz * f;
   }
@@ -708,7 +720,7 @@ function buildingVisual(b, dt) {
   }
   if (m.glow && b.alive) { const on = supplyOf(b) / (b.B.supply * (b.B.lvlPower ? b.B.lvlPower[b.lvl - 1] : 1)); m.glow.material.color.setHex(on >= 1 ? 0x7fe3ff : on > 0 ? 0x3c7a8c : 0x1d2a30); }
   if (b.alive && b.built >= 1 && b.hp < b.maxhp * 0.4) { b.smokeT -= dt; if (b.smokeT <= 0) { b.smokeT = 0.25; smoke(V(b.x + rand(-b.r, b.r) * 0.5, b.y + b.B.h, b.z + rand(-b.r, b.r) * 0.5), 1.4); } }
-  if (!b.alive) { b.dead += dt; m.g.position.y = b.y - b.dead * (b.sold ? 2 : 1.4); if (b.dead > 6 && !b.gone) { b.gone = true; m.g.parent && m.g.parent.remove(m.g); } }
+  if (!b.alive) { b.vd = (b.vd || 0) + dt; m.g.position.y = b.y - b.vd * (b.sold ? 2 : 1.4); }
 }
 
 // vehicles near one of their own finished factories slowly repair (free; the structure repair toggle will cost credits)
@@ -720,21 +732,40 @@ function repairVehicles(dt) {
     if (G.buildings.some(b => b.alive && b.team === u.team && b.type === 'factory' && b.built >= 1 && dxz(b, u.p) < ECON.repairRange + b.r)) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * ECON.repairRate * 0.5);
   }
 }
+/* ---------- fixed timestep (ADR 0037) ---------- */
+// sim() runs at a fixed 30 Hz. Before each tick, remember where everything was, so a frame drawn between two ticks can
+// place it part of the way along (renderSync)
+export const TICK = 1 / 30;
+export function snapshot() {
+  for (const u of G.units) { u.qx = u.p.x; u.qy = u.p.y; u.qz = u.p.z; u.qh = u.h; u.qth = u.th; }
+  for (const pr of G.projectiles) pr.qt = pr.t;
+}
+// once per drawn frame: units, buildings and shells placed `alpha` of the way from the last tick to the current one.
+// dt is the frame's own time, for animation only; nothing here may change the outcome of the match
+// a weapon that came off cooldown part-way through a tick keeps the remainder, so fire rates hold exactly at 30 Hz
+// instead of rounding up to whole ticks (a 0.1 s machine gun would otherwise fire every 0.133 s); a weapon that has sat
+// idle starts from zero, so it can't bank shots
+export const carry = cool => (cool > -TICK ? cool : 0);
+export function renderSync(alpha, dt) {
+  for (const u of G.units) syncUnit(u, dt, alpha);
+  for (const b of G.buildings) buildingVisual(b, dt);
+  for (const pr of G.projectiles) placeProj(pr, pr.qt === undefined ? pr.t : lerp(pr.qt, pr.t, alpha));
+}
 export function sim(dt) {
-  G.time += dt;
+  G.time += dt; G.tick = (G.tick || 0) + 1;
   for (const u of G.units) if (u.sup && G.time - u.supT > COMBAT.supDelay) u.sup = Math.max(0, u.sup - COMBAT.supDecay * dt);
   for (const sq of G.squads) if (sq.stance && !sq.dead && !sq.inApc) stanceTick(sq, dt);
   for (const u of G.units) if (u.alive && u !== G.P) unitAI(u, dt);
   if (G.P && G.P.alive && G.P.kind === 'veh' && G.P.type === 'harvester') harvestTick(G.P, dt);
   separate();
   for (const u of G.units) { if (u.alive && u.path && u !== G.P && u.px !== undefined && Math.hypot(u.p.x - u.px, u.p.z - u.pz) < u.speed * dt * 0.15) G.nav.blocked += dt; u.px = u.p.x; u.pz = u.p.z; }
-  for (const u of G.units) syncUnit(u, dt);
+  for (const u of G.units) if (!u.alive) { u.dead += dt; if (u.dead > (u.kind === 'veh' ? 13 : 8) && !u.gone) { u.gone = true; u.m.g.parent && u.m.g.parent.remove(u.m.g); } }
   repairVehicles(dt);
   engineerTick(dt);
   transportTick();
   powerTick();
   if (G.units.length > 300 || G.time % 5 < dt) G.units = G.units.filter(u => !u.gone);
-  for (const b of G.buildings) { if (b.alive) { if (b.B.weapon && !b.weaponBase) b.weaponBase = WEAPON_OF(b); buildingTick(b, dt); } buildingVisual(b, dt); }
+  for (const b of G.buildings) { if (b.alive) { if (b.B.weapon && !b.weaponBase) b.weaponBase = WEAPON_OF(b); buildingTick(b, dt); } else { b.dead += dt; if (b.dead > 6 && !b.gone) { b.gone = true; b.m.g.parent && b.m.g.parent.remove(b.m.g); } } }
   G.buildings = G.buildings.filter(b => !b.gone);
   updateProjectiles(dt);
   capture(dt);

@@ -2,6 +2,7 @@
 import { THREE, V, fwd, rgt, rand, dxz, wrapA } from './engine.js';
 import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, WALL, TRANSPORT, upgradeCostFor } from './config.js';
 import { G } from './state.js';
+import { R, rr } from './rng.js';
 import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, cutOffNow, navVersion } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
 import { explosion, sound, rubble } from './fx.js';
@@ -12,13 +13,13 @@ const res = team => G.players[team].research;
 
 /* ---------- units ---------- */
 function baseUnit(sq, x, z, h) {
-  return { id: UID++, sq, team: sq.team, p: V(x, groundY(x, z), z), h, mh: h, th: h, pitch: 0, spd: 0, vel: 0, tgt: null, scan: Math.random() * 0.4, cool: 0, rl: 0,
+  return { id: UID++, sq, team: sq.team, p: V(x, groundY(x, z), z), h, mh: h, th: h, pitch: 0, spd: 0, vel: 0, tgt: null, scan: R() * 0.4, cool: 0, rl: 0,
     alive: true, dead: 0, walk: Math.random() * 6, flash: 0, seen: false, gone: false, path: null, pi: 0, stuck: 0, lastD: 1e9, repath: 0 };
 }
 // stance: your squads only (aggressive / defensive / hold); the AI keeps its own logic, so soak results stay comparable
 function newSquad(team, type, call) {
   const pl = G.players[team], k = call ? 0 : pl.callIdx++;
-  const sq = { id: SID++, team, type, call: call || CALLS[team][k % 16] + (k >= 16 ? ' ' + (1 + (k / 16 | 0)) : ''), units: [], leader: null, order: null, queue: [], post: null, stance: team === 0 && !G.auto ? 'defensive' : null, hold: null, follow: true, sel: false, dead: false, think: 0.5 + Math.random() * 2, role: null };
+  const sq = { id: SID++, team, type, call: call || CALLS[team][k % 16] + (k >= 16 ? ' ' + (1 + (k / 16 | 0)) : ''), units: [], leader: null, order: null, queue: [], post: null, stance: team === 0 && !G.auto ? 'defensive' : null, hold: null, follow: true, sel: false, dead: false, think: 0.5 + R() * 2, role: null };
   G.squads.push(sq);
   return sq;
 }
@@ -133,7 +134,7 @@ export function unload(apc, bail) {
     G.units.push(u);
   });
   apc.cargo = null; sq.inApc = null; sq.order = null; sq.hold = null; sq.post = { x: apc.p.x, z: apc.p.z };
-  if (bail) for (const u of al) { u.hp -= u.maxhp * TRANSPORT.bailDamage * (0.6 + Math.random() * 0.8); if (u.hp <= 0) kill(u); }
+  if (bail) for (const u of al) { u.hp -= u.maxhp * TRANSPORT.bailDamage * (0.6 + R() * 0.8); if (u.hp <= 0) kill(u); }
   if (sq.team === 0) toast(bail ? `${sq.call} bailed out of the burning ${apc.name}` : `${sq.call} unloaded`, bail ? 'bad' : '');
   return sq;
 }
@@ -150,7 +151,7 @@ export function placeBuilding(team, type, x, z, instant, rot0) {
   const [fx, fz] = fwd(rot);
   b.exit = { x: x + fx * (B.r + 4), z: z + fz * (B.r + 4) };
   if (type === 'refinery') b.dock = { x: x + fx * (B.r + 1.5), z: z + fz * (B.r + 1.5) };
-  b.rally = { x: x + fx * (B.r + 14) + rand(-3, 3), z: z + fz * (B.r + 14) };
+  b.rally = { x: x + fx * (B.r + 14) + rr(-3, 3), z: z + fz * (B.r + 14) };
   G.buildings.push(b);
   syncBuilding(b);
   if (instant) finishBuilding(b, true);

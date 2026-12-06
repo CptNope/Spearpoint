@@ -12,6 +12,7 @@ import { placeBuilding, spawnSquad, spawnVehicle, damage, destroyBuilding } from
 import { sim, syncUnit, snapshot, renderSync, TICK } from './sim.js';
 import { seedRng } from './rng.js';
 import { buildSetup, startMatch, describeEnemy, rememberSetup } from './skirmish.js';
+import { initCodex } from './codex.js';
 import { read, restore, save, describe, buildSaves, latest, load } from './save.js';
 import { aiTick } from './ai.js';
 import { playerUpdate, updateCamera, startTrans, possess, VM_OFFSETS, updateArtyMark } from './player.js';
@@ -30,6 +31,7 @@ buildWorld();
 buildMinimapBg();
 initFog();
 applySettings();
+initCodex();   // the encyclopedia (ADR 0045): from the start screen or the pause panel
 // settings panel (ADR 0033): from the start screen, or whenever the game is paused (P, the touch Pause button, Start)
 {
   const el = document.querySelector('#settings');

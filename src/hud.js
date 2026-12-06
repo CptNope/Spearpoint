@@ -66,6 +66,9 @@ function statusOf(s) {
   return 'Holding';
 }
 const sqLabel = s => s.type === 'veh' ? s.units[0].V.name : SQUADS[s.type].name;
+// the encyclopedia entry for a squad or structure, behind a small "?" in the card's header (ADR 0045)
+const vehKey = V => Object.keys(VEHICLES).find(k => VEHICLES[k] === V);
+const infoBtn = (id, name) => `<button class="info" data-codex="${id}" title="About the ${esc(name)}" aria-label="About the ${esc(name)} in the encyclopedia">?</button>`;
 
 /* ---------- slow HUD (5 Hz) ---------- */
 let lastCard = '', lastArmy = '', lastBuild = '', lastHelp = '';
@@ -140,7 +143,7 @@ function cardHTML() {
     const mine = b.team === 0, B = b.B, hp = Math.round(b.hp / b.maxhp * 100);
     const full = B.supply ? B.supply * (B.lvlPower ? B.lvlPower[b.lvl - 1] : 1) : 0, sup = supplyOf(b);
     const ptag = B.supply ? `<span class="tag pw">+${Math.round(b.built < 1 ? full : sup)} power${b.built < 1 ? ' when built' : sup < full ? ' (damaged: half output)' : ''}</span>` : B.draw ? `<span class="tag">−${B.draw} power</span>` : '';
-    let h = `<div class="ch"><h3>${mine ? '' : 'Enemy '}${B.name}</h3><span class="tag">Level ${b.lvl}</span><span class="tag">${fmt(b.hp)} / ${fmt(b.maxhp)}</span>${ptag}</div><div class="hp big"><b style="width:${hp}%"></b></div>`;
+    let h = `<div class="ch"><h3>${mine ? '' : 'Enemy '}${B.name}</h3><span class="tag">Level ${b.lvl}</span><span class="tag">${fmt(b.hp)} / ${fmt(b.maxhp)}</span>${ptag}${infoBtn('bld-' + b.type, B.name)}</div><div class="hp big"><b style="width:${hp}%"></b></div>`;
     if (!mine) return h + '<p class="tip">Select squads, then right-click this structure to attack it.</p>';
     if (b.built < 1) return h + `<p class="tip">Under construction · ${Math.floor(b.built * 100)}%</p>`;
     const acts = [];
@@ -165,7 +168,7 @@ function cardHTML() {
   const sel = selectedSquads();
   if (sel.length === 1) {
     const s = sel[0], al = s.units.filter(u => u.alive);
-    let h = `<div class="ch"><h3>${esc(s.call)}</h3><span class="tag">${esc(sqLabel(s))}</span><span class="tag">${esc(status(s))}</span></div>`;
+    let h = `<div class="ch"><h3>${esc(s.call)}</h3><span class="tag">${esc(sqLabel(s))}</span><span class="tag">${esc(status(s))}</span>${infoBtn(s.type === 'veh' ? 'veh-' + vehKey(s.units[0].V) : 'sq-' + s.type, sqLabel(s))}</div>`;
     h += `<div class="units">${al.map(u => `<button class="un" data-u="${u.id}"><span class="nm">${esc(u.kind === 'inf' ? u.I.name : u.V.name)}${u === s.leader && al.length > 1 ? '<em>Lead</em>' : ''}</span><span class="hp"><b style="width:${Math.round(u.hp / u.maxhp * 100)}%"></b></span></button>`).join('')}</div>`;
     const u0 = al[0];
     // transports (ADR 0031)

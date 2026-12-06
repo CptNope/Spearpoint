@@ -93,7 +93,7 @@ async def main():
         r = await page.evaluate(f"() => {{ {JS} D.step(0.05, 300); return [EB.team, E.order && E.order.type, E.units.filter(u => u.alive).length] }}")
         check(r == [1, 'capture', 2], f'engineers wait beside it while it is above 50% ({r})')
         await page.wait_for_timeout(500)
-        st = await page.evaluate("() => document.querySelector('#card .tag:last-child').textContent")
+        st = await page.evaluate("() => document.querySelector('#card .ch .tag:last-of-type').textContent")
         check('Waiting to capture (' in st, f'status shows the wait ({st!r})')
         r = await page.evaluate(f"() => {{ {JS} EB.hp = EB.maxhp * 0.45; D.step(0.05, 20); return [EB.team, E.units.filter(u => u.alive).length, G.stats.captured, G.players[0].power.draw] }}")
         check(r[:3] == [0, 1, 1], f'below 50% one engineer goes in and the barracks is ours ({r[:3]})')

@@ -7,6 +7,25 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.2] — 2026-12-06
+
+The in-game encyclopedia (ADR 0045).
+
+### Added
+- **The encyclopedia:** every squad, vehicle, structure and research, plus nine short rules (winning, ore, capture points, power, suppression and cover, sight, upgrades and repair, building, taking control).
+- **Each entry shows:**
+  - what it's for, and its cost, build time, health, speed, sight, range and requirements
+  - damage per second against infantry, vehicles and structures, as bars
+  - for squads, the soldiers in them
+  - for structures, what each upgrade level changes
+  - for research, exactly what it changes
+- **Always current:** every number is worked out from the game's own tables, so it can't go out of date.
+- **Opening it:** from the start screen or the pause panel, or with the **?** on the command card, which opens the selected unit's or structure's entry and pauses until you close it.
+- **Moving around:** arrow keys or the d-pad move through entries and tabs; Esc or B closes.
+
+### Changed
+- The damage-per-second maths moved from the doc generator into `effects.js`, shared by the game and the docs.
+
 ## [1.0.0-alpha.1] — 2026-12-06
 
 Save and load (ADR 0044).

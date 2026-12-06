@@ -75,3 +75,15 @@ export function placePowerText(type, power) {
   const left = power.supply - power.draw - B.draw;
   return left >= 0 ? `Uses ${B.draw} power: ${left} spare after it.` : `Uses ${B.draw} power: you'd be ${-left} short, and every structure would run at ${Math.round(POWER.short * 100)}% speed. Build a power plant first.`;
 }
+
+/* ---------- combat maths (mirrors sim.js fireAt), shared by the encyclopedia and tools/gen-docs.mjs ---------- */
+// average hit chance at a given range fraction against a stationary target of a class (inf, veh, bld)
+export const hitChance = (W, cls, rangeFrac = 0.5) => Math.min(0.95, W.acc * (1 - 0.45 * rangeFrac) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1));
+// sustained damage per second including reloads
+export function dps(W, cls, rangeFrac) {
+  const cyc = W.mag >= 900 || W.reload === 0 ? W.rof * 1.1 : (W.mag * W.rof * 1.1 + W.reload) / W.mag;
+  return (W.dmg * W.vs[cls] * hitChance(W, cls, rangeFrac)) / cyc;
+}
+export const squadDps = (roster, cls) => roster.reduce((a, role) => a + dps(WEAPONS[INFANTRY[role].weapon], cls), 0);
+// a squad's leader has 15% more health (entities.js)
+export const squadHp = roster => roster.reduce((a, role, i) => a + INFANTRY[role].hp * (i === 0 ? 1.15 : 1), 0);

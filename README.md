@@ -2,7 +2,7 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.2 · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.3 · keyboard and mouse, controller, or touch · no build step
 
 ![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
 
@@ -61,6 +61,8 @@ A base-building real-time strategy game in the browser, built with Three.js. Har
 | **Pathfinding** | Size-aware routes on a 2 m clearance grid: tanks only take gaps they fit, and placement rules keep bases drivable. |
 | **Fog of war** | Each side sees only what its units see. Unexplored ground is dark, ground out of sight is dimmed, and enemy structures appear once you find them. Scout cars see furthest, and artillery shells whatever your side has spotted from up to 150 m. |
 | **Enemy commander** | Follows a build order, expands, upgrades, raids capture points and defends its base. It scouts your base before attacking, then attacks in sieges: the wave masses out of tower range (sometimes in two prongs), tanks lead the push on the towers guarding your HQ, barracks or factory, and broken squads fall back to regroup. It repairs between waves, captures weakened structures with engineers, and breaks through walls. |
+| **Learn and look up** | A guided tutorial match (ten steps from moving the view to winning a fight), and an encyclopedia of every unit, structure, research and rule with numbers from the game's own tables. |
+| **Save and load** | Three save slots and an autosave; Continue picks up the latest, exactly where it was. |
 | **Win** | Destroy or capture the enemy's HQ, barracks and vehicle factory (the HQ can only be destroyed). |
 
 ## Quick controls
@@ -103,7 +105,7 @@ flowchart LR
 | [Balance](docs/BALANCE.md) | Generated DPS, time-to-kill and harvester income tables, known balance problems with options, and the balance log |
 | [Controls](docs/CONTROLS.md) | Every input in every mode, for keyboard and mouse, controller and touch |
 | [Architecture](docs/ARCHITECTURE.md) | Module map, entity model, frame loop, unit decision flow, navigation, rendering budget, a "where to change what" cookbook |
-| [Decision records](docs/adr/README.md) | 45 ADRs with a relationship diagram and a template |
+| [Decision records](docs/adr/README.md) | 46 ADRs with a relationship diagram and a template |
 | [Roadmap](docs/ROADMAP.md) | Now/next/later, milestones with acceptance criteria, dependencies, **known issues**, risks, targets |
 | [Testing](docs/TESTING.md) | Smoke test, AI-vs-AI soak test, release checklist |
 | [Contributing](CONTRIBUTING.md) | Workflow and definition of done |

@@ -13,6 +13,7 @@ import { sim, syncUnit, snapshot, renderSync, TICK } from './sim.js';
 import { seedRng } from './rng.js';
 import { buildSetup, startMatch, describeEnemy, rememberSetup } from './skirmish.js';
 import { initCodex } from './codex.js';
+import { TUTORIAL, TUTORIAL_URL, setupTutorial, initTutorial, tutorialFrame } from './tutorial.js';
 import { read, restore, save, describe, buildSaves, latest, load } from './save.js';
 import { aiTick } from './ai.js';
 import { playerUpdate, updateCamera, startTrans, possess, VM_OFFSETS, updateArtyMark } from './player.js';
@@ -47,7 +48,7 @@ initCodex();   // the encyclopedia (ADR 0045): from the start screen or the paus
     el.classList.toggle('gone', !open);
     document.querySelector('#setT').textContent = G.started ? 'Paused' : 'Settings';
     document.querySelector('#setClose').textContent = G.started ? 'Resume' : 'Close';
-    if (open) { if (document.pointerLockElement) document.exitPointerLock(); buildPanel(el); buildSaves(el.querySelector('.saves'), G.started && !G.over); }   // save or load mid-match (ADR 0044)
+    if (open) { if (document.pointerLockElement) document.exitPointerLock(); buildPanel(el); buildSaves(el.querySelector('.saves'), G.started && !G.over && !G.tutorial); }   // save or load mid-match (ADR 0044)
   }, 100);
 }
 
@@ -66,6 +67,7 @@ function setupBase(team) {
 // a saved game (ADR 0044): ?load=slot restores it into the freshly built world instead of setting up the bases
 const LOADED = (() => { const slot = new URLSearchParams(location.search).get('load'); return slot ? read(slot) : null; })();
 if (LOADED) restore(LOADED); else for (let t = 0; t < TEAMS; t++) setupBase(t);
+if (TUTORIAL && !LOADED) setupTutorial();   // the tutorial (ADR 0046): no enemy commander, an enemy team on point C
 for (const u of G.units) syncUnit(u, 0);
 
 function cmdPan(dt) {
@@ -94,11 +96,18 @@ $('#deploy').addEventListener('click', () => {
   $('#start').classList.add('gone'); document.body.classList.add('playing');
   G.started = true; initAudio();
   const b = MAP.bases[0]; Object.assign(G.cmd, { x: b.x, z: b.z + 22, yaw: 0, dist: 95 }); startTrans();
+  if (TUTORIAL) return;   // the tutorial's first steps are selecting Alpha and looking around
   const s = G.squads.find(q => q.team === 0 && q.type === 'rifle'); if (s) s.sel = true;
   toast('Build up, harvest ore, and destroy the enemy HQ, barracks and factory.');
 });
 // play again: a fresh match with the same setup (and not the save this page was loaded from)
-$('#again').addEventListener('click', () => { const q = new URLSearchParams(location.search); q.delete('load'); location.search = q.toString(); });
+$('#again').addEventListener('click', () => {
+  if (TUTORIAL) { location.search = ''; return; }   // after the tutorial: a skirmish with the remembered setup
+  const q = new URLSearchParams(location.search); q.delete('load'); location.search = q.toString();
+});
+$('#tutorialBtn').addEventListener('click', () => { location.search = TUTORIAL_URL; });
+// the tutorial starts straight away, without the start screen
+if (TUTORIAL && !LOADED) { initTutorial(); $('#deploy').click(); }
 // a loaded game skips the start screen and carries on where it was saved
 if (LOADED) {
   $('#start').classList.add('gone'); document.body.classList.add('playing');
@@ -128,11 +137,11 @@ if (QS.has('haltAt')) G.haltAt = +QS.get('haltAt');   // tests: stop on an exact
 function tick() {
   snapshot();
   playerUpdate(TICK, K);
-  sim(TICK); for (let t = 1; t < TEAMS; t++) aiTick(TICK, t); if (AUTO) aiTick(TICK, 0);
+  sim(TICK); if (!G.tutorial) for (let t = 1; t < TEAMS; t++) aiTick(TICK, t); if (AUTO) aiTick(TICK, 0);
   checkEnd();
   if (G.haltAt && G.tick >= G.haltAt) G.frozen = true;   // tests stop on an exact tick
   // autosave every three minutes of play (not while the AI plays both sides)
-  if (!AUTO && !G.over && G.time - autoT >= 180) { autoT = G.time; const r = save('auto'); if (r.ok) toast('Autosaved'); }
+  if (!AUTO && !G.tutorial && !G.over && G.time - autoT >= 180) { autoT = G.time; const r = save('auto'); if (r.ok) toast('Autosaved'); }
 }
 let last = performance.now(), hudT = 0, acc = 0;
 function loop(now) {
@@ -157,6 +166,7 @@ function loop(now) {
   if (FAST) { updateFx(live ? dt : 0); return; }   // keeps effect pools from growing; nothing is drawn
   // draw part of the way between the last two ticks; frozen or paused, draw the latest state as it is
   renderSync(live ? Math.min(1, acc / TICK) : 1, live ? dt : 0);
+  tutorialFrame(now / 1000);
   updateCamera(dt);
   updateFx(live ? dt : 0);
   setFogStrength(G.mode === 'cmd' ? 1 : 0.4);   // lighter fog when you see through a soldier's eyes

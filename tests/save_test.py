@@ -53,7 +53,7 @@ async def main():
 
         # ---------- the menus ----------
         browser, page, errors = await open_game(p, '?map=pass')
-        r = await page.evaluate("() => [document.querySelector('#startSaves').textContent.trim(), document.querySelector('#continue').classList.contains('gone')]")
+        r = await page.evaluate("() => [document.querySelector('#startSaves').textContent.trim(), getComputedStyle(document.querySelector('#continue')).display === 'none']")
         check(r == ['', True], f'with no saves, the start screen lists none and offers no Continue ({r})')
         await page.click('#deploy')
         await page.wait_for_function('() => window.__spearpoint.started')
@@ -70,7 +70,7 @@ async def main():
         # the start screen lists it and offers Continue
         await page.goto('http://spearpoint.test/index.html')
         await page.wait_for_function('() => !!window.__spearpoint')
-        r = await page.evaluate("() => [[...document.querySelectorAll('#startSaves .saverow')].map(r => r.dataset.slot), document.querySelector('#continue').classList.contains('gone')]")
+        r = await page.evaluate("() => [[...document.querySelectorAll('#startSaves .saverow')].map(r => r.dataset.slot), getComputedStyle(document.querySelector('#continue')).display === 'none']")
         check(r == [['2'], False], f'the start screen lists the save and offers Continue ({r})')
         async with page.expect_navigation():
             await page.click('#continue')

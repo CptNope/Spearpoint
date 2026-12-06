@@ -311,6 +311,11 @@ export function drawMini() {
     for (const off of [0, 0.5]) { const k = ((age + off) % 1); mc.globalAlpha = 1 - k; mc.beginPath(); mc.arc(a, b, 6 + k * 26, 0, TAU); mc.stroke(); }
     mc.globalAlpha = 1;
   }
+  if (G.objective) {   // the tutorial's objective (ADR 0046): a pulsing gold ring
+    const [a, b] = w2m(G.objective.x, G.objective.z, S), k = (performance.now() / 1000) % 1.2 / 1.2;
+    mc.strokeStyle = '#ffcf5a'; mc.lineWidth = 3; mc.globalAlpha = 1; mc.beginPath(); mc.arc(a, b, 9, 0, TAU); mc.stroke();
+    mc.globalAlpha = 1 - k; mc.beginPath(); mc.arc(a, b, 9 + k * 16, 0, TAU); mc.stroke(); mc.globalAlpha = 1;
+  }
   if (G.P && G.P.alive) { const [a, b] = w2m(G.P.p.x, G.P.p.z, S); mc.strokeStyle = '#ffcf5a'; mc.lineWidth = 2.5; mc.beginPath(); mc.arc(a, b, 7, 0, TAU); mc.stroke(); mc.beginPath(); mc.moveTo(a, b); mc.lineTo(a + Math.sin(G.yaw) * 16, b - Math.cos(G.yaw) * 16); mc.stroke(); }
   else { const c = G.cmd, [a, b] = w2m(c.x, c.z, S), r = c.dist * 0.9 / SIZE * S; mc.save(); mc.translate(a, b); mc.rotate(-c.yaw); mc.strokeStyle = 'rgba(255,255,255,.75)'; mc.lineWidth = 2; mc.strokeRect(-r * 0.8, -r * 0.6, r * 1.6, r * 1.2); mc.restore(); }
 }

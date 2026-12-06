@@ -10,7 +10,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `css/style.css` | All HUD styling |
 | `src/config.js` | **Every tuning number**: weapons, units, squads, vehicles, buildings, upgrades, research, economy, AI build order |
 | `src/engine.js` | Renderer, scene, camera, sky, lights, math helpers, material cache |
-| `src/world.js` | Heightfield, scenery, ore fields, capture points, obstacles, nav grid + A* (a clearance map per team, so gates open for one side), ray queries |
+| `src/world.js` | Heightfield and map shapes (river, ridge) with impassable ground, water, scenery, ore fields, capture points, obstacles, nav grid + A* (a clearance map per team, so gates open for one side), ray queries |
 | `src/fog.js` | Grid fog of war: each side's 4 m visibility grid, `visibleTo`, the fog texture on the ground and the minimap shroud (ADR 0032) |
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced unit drawing: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034) |
@@ -269,6 +269,7 @@ The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They s
 | `?speed=N` | Runs the simulation N times faster (1–16) |
 | `?auto=1` | The AI also plays blue, which gives a hands-off AI-vs-AI match for balance testing |
 | `?fast=1` | Draws nothing and steps whole 1/30 s ticks, up to 64 per frame: a whole AI-vs-AI match takes seconds ([ADR 0023](adr/0023-fast-soak-runs.md)) |
+| `?map=valley` / `river` / `pass` | The map for one match (ADR 0039); otherwise the one saved by the setup panel |
 | `?diff=` `?ai=` `?credits=` | Skirmish setup for one match; per side with `?ai0=` `?ai1=` `?diff0=` `?diff1=` (ADR 0038) |
 | `?seed=N` | Seeds the match, so the same seed plays the same AI-vs-AI match again; `G.seed` shows the current one ([ADR 0037](adr/0037-fixed-timestep-and-seeded-simulation.md)) |
 

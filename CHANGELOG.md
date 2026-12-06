@@ -5,7 +5,22 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.7: two more maps with map choice, 1v2, controller remapping.
+- Rest of v0.7: 1v2 and controller remapping.
+
+## [0.7.0-alpha.2] — 2026-12-06
+
+Two new maps (ADR 0039).
+
+### Added
+- **River crossing:** a river winds across the middle. It's crossed only at three shallow fords, with a capture point on each.
+- **Mountain pass:** a rugged, snow-capped ridge splits the map. It's crossed at a narrow central pass and two wider flank passes, with a capture point in each.
+- **Map choice:** on the skirmish setup panel. Picking a different map reloads the page onto it. `?map=` picks one for one match.
+- **Impassable ground:** deep water and cliffs. Paths go around them, structures can't be placed on them, and a unit you drive stops at the edge.
+- `tests/maps_test.py`: 23 checks.
+
+### Changed
+- **The end screen** names the map.
+
 
 ## [0.7.0-alpha.1] — 2026-12-06
 

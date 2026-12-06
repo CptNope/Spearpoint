@@ -16,9 +16,43 @@ const FLAT = [
   ...MAP.bases.map(b => ({ x: b.x, z: b.z, r: 72 })),
   ...MAP.points.map(p => ({ x: p.x, z: p.z, r: 24 })),
 ].map(f => ({ ...f, h: raw(f.x, f.z) }));
+/* ---------- map shapes (ADR 0039): a river with fords, or a ridge with passes, laid over the hills ---------- */
+// the centre line: a gentle S-bend through the middle, odd in x, so the map stays point-symmetric. The config's
+// capture points sit on it at the crossings
+export const midZ = x => MAP.terrain === 'pass' ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);
+export const WATER = MAP.terrain === 'river' ? -2.5 : null;   // the river's surface
+const FORDS = [[-110, 9], [0, 9], [110, 9]];                  // x, half-width of the shallow crossing
+const PASSES = [[-128, 15], [0, 7], [128, 15]];               // x, half-width of the pass floor: the middle one is narrow
+const RIDGE = 26;
+// 1 on a crossing, 0 away from every crossing, with an 8 m shoulder
+function gap(x, list) { let g = 0; for (const [cx, w] of list) g = Math.max(g, 1 - smooth(clamp((Math.abs(x - cx) - w) / 8, 0, 1))); return g; }
+// an uneven crest and flanks (even in x, so the two halves still mirror): peaks of about 20–34 m, 4–12 m of crest
+const ridgeAt = (x, z) => {
+  const top = RIDGE + 6 * Math.cos(x * 0.071) * Math.cos(x * 0.023) + 2.5 * Math.cos(x * 0.19), half = 8 + 4 * Math.cos(x * 0.045);
+  const dz = Math.abs(z - midZ(x)), rough = 1 + 0.12 * Math.cos(x * 0.33) * Math.cos(dz * 0.41);
+  return top * rough * (1 - smooth(clamp((dz - half) / 26, 0, 1))) * (1 - gap(x, PASSES));
+};
+function shape(x, z, h) {
+  if (MAP.terrain === 'river') {
+    const dz = Math.abs(z - midZ(x));
+    h = lerp(h, h * 0.25 + 2, 1 - smooth(clamp((dz - 40) / 20, 0, 1)));   // low, gentle banks along the corridor
+    const bed = lerp(-5.5, WATER - 0.35, gap(x, FORDS));                   // deep channel; a shallow ford at each crossing
+    return lerp(h, bed, 1 - smooth(clamp((dz - 11) / 10, 0, 1)));
+  }
+  if (MAP.terrain === 'pass') return h + ridgeAt(x, z);
+  return h;
+}
+// ground no unit can stand on: deep water, or the ridge's slopes and crest. Marked on the nav grid once, and checked
+// when a unit you drive moves (ADR 0039)
+export function terrainBlocked(x, z) {
+  if (MAP.terrain === 'river') return Math.abs(z - midZ(x)) < 22 && hgt(x, z) < WATER - 0.6;   // only the channel: low ground elsewhere is dry
+  if (MAP.terrain === 'pass') return ridgeAt(x, z) > 3.5;
+  return false;
+}
 export function hgt(x, z) {
   let h = raw(x, z);
   for (const f of FLAT) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r) h = lerp(f.h, h, smooth(clamp((d - f.r * 0.55) / (f.r * 0.45), 0, 1))); }
+  h = shape(x, z, h);
   const e = Math.max(Math.abs(x), Math.abs(z));
   if (e > HALF - 30) h += (e - (HALF - 30)) * 0.8;
   return h;
@@ -32,10 +66,14 @@ export function groundY(x, z) {
   return u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
 }
 const cGrass = new THREE.Color(0x6f8045), cDry = new THREE.Color(0x98914f), cHigh = new THREE.Color(0xbc9c69), cDirt = new THREE.Color(0xa7875a), cOre = new THREE.Color(0x8a6a3a);
+const cBed = new THREE.Color(0x2b5a66), cFord = new THREE.Color(0xcbb98a), cSand = new THREE.Color(0xb7a57a), cRock = new THREE.Color(0x7d7468), cSnow = new THREE.Color(0xe9ecef);
 export function groundColor(x, z, h, out) {
   const n = Math.sin(x * 0.3) * Math.cos(z * 0.27) * 0.5 + Math.sin(x * 0.07 + z * 0.05) * 0.5;
   out.copy(cGrass).lerp(cDry, clamp((h + 5) / 14 + n * 0.22, 0, 1));
   if (h > 7) out.lerp(cHigh, clamp((h - 7) / 7, 0, 1));
+  // the river: a teal channel, pale gravel on the fords (shallow enough to see through), sand on the banks
+  if (WATER !== null && h < WATER + 1.2) out.lerp(h < WATER - 0.6 ? cBed : h < WATER ? cFord : cSand, h < WATER - 0.6 ? clamp((WATER - h) / 2, 0.5, 1) : 0.75);
+  if (MAP.terrain === 'pass') { const r = ridgeAt(x, z); if (r > 2) out.lerp(cRock, clamp((r - 2) / 6, 0, 0.9)); if (h > 24) out.lerp(cSnow, clamp((h - 24) / 5, 0, 1)); }
   for (const f of FLAT) { const d = Math.hypot(x - f.x, z - f.z), rr = f.r * (f.r > 50 ? 0.5 : 0.6); if (d < rr) out.lerp(cDirt, 0.7 * (1 - d / rr)); }
   for (const o of MAP.ore) { const d = Math.hypot(x - o.x, z - o.z); if (d < 16) out.lerp(cOre, 0.8 * (1 - d / 16)); }
   const e = Math.max(Math.abs(x), Math.abs(z));
@@ -78,13 +116,15 @@ export function eachObs(x, z, fn) {
 export const NC = 2, NN = Math.round(SIZE / NC);
 // Gates (ADR 0030) block only the other team, so each team gets its own clearance map: CLRT[t] treats the other
 // team's gates as blocked and its own as open. CLR points at the map of the team being planned for (use(team)).
-const NCELL = NN * NN, BLOCK = new Int16Array(NCELL), GATE = [new Int16Array(NCELL), new Int16Array(NCELL)];
+const NCELL = NN * NN, TB = new Uint8Array(NCELL), BLOCK = new Int16Array(NCELL), GATE = [new Int16Array(NCELL), new Int16Array(NCELL)];
 const CLRT = [new Float32Array(NCELL), new Float32Array(NCELL)];
 let CLR = CLRT[0], curT = 0;
 const nIdx = (x, z) => { const i = Math.floor((x + HALF) / NC), j = Math.floor((z + HALF) / NC); return i < 0 || j < 0 || i >= NN || j >= NN ? -1 : j * NN + i; };
 const cellX = i => (i % NN) * NC - HALF + NC / 2, cellZ = i => Math.floor(i / NN) * NC - HALF + NC / 2;
-for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const x = cellX(j * NN + i), z = cellZ(j * NN + i); if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) BLOCK[j * NN + i] = 1; }
+for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const x = cellX(j * NN + i), z = cellZ(j * NN + i); if (Math.abs(x) > EDGE || Math.abs(z) > EDGE || terrainBlocked(x, z)) BLOCK[j * NN + i] = TB[j * NN + i] = 1; }
 let dirty = true;
+// impassable ground and the map edge, at nav resolution: a cheap check for units moved by hand (ADR 0039)
+export const groundBlocked = (x, z) => { const k = nIdx(x, z); return k < 0 || TB[k] === 1; };
 function navMark(o, d) {
   // every cell whose square the obstacle's circle overlaps
   const i0 = Math.floor((o.x - o.r + HALF) / NC), i1 = Math.floor((o.x + o.r + HALF) / NC), j0 = Math.floor((o.z - o.r + HALF) / NC), j1 = Math.floor((o.z + o.r + HALF) / NC);
@@ -295,6 +335,7 @@ function inst(geo, mat, list, fn, shadow = true) {
 }
 function clearSpot(x, z, pad) {
   if (Math.abs(x) > EDGE - 6 || Math.abs(z) > EDGE - 6) return false;
+  if (terrainBlocked(x, z) || (WATER !== null && hgt(x, z) < WATER + 0.8)) return false;
   for (const f of FLAT) if (Math.hypot(x - f.x, z - f.z) < f.r * (f.r > 50 ? 0.85 : 1) + pad) return false;
   for (const f of ORE) if (Math.hypot(x - f.x, z - f.z) < f.r + 6) return false;
   for (const o of OBS) if (Math.hypot(x - o.x, z - o.z) < o.r + 3) return false;
@@ -321,16 +362,25 @@ export function buildWorld() {
     sh.holes.push(new THREE.Path([new THREE.Vector2(-H2, -H2), new THREE.Vector2(-H2, H2), new THREE.Vector2(H2, H2), new THREE.Vector2(H2, -H2)]));
     const outer = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), flat(0xb39566)); outer.position.y = 9; scene.add(outer); }
 
+  // the river's surface: a strip that follows the channel, so low ground elsewhere never floods
+  if (WATER !== null) {
+    const wg = new THREE.PlaneGeometry(SIZE, 64, SEG, 8).rotateX(-Math.PI / 2), wp = wg.attributes.position;
+    for (let i = 0; i < wp.count; i++) { const x = wp.getX(i); wp.setZ(i, wp.getZ(i) + midZ(x)); wp.setY(i, WATER); }
+    wg.computeVertexNormals();
+    const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x4a7f8c, transparent: true, opacity: 0.68, roughness: 0.2, metalness: 0.15, depthWrite: false }));
+    water.renderOrder = 1; water.receiveShadow = true; scene.add(water);
+  }
+
   // trees & rocks (seeded, so every match has the same map)
   const rocks = [];
   // every tree and rock comes as a pair mirrored through the centre, like the terrain
   const tree = (x, z, s, r) => { trees.push({ x, z, s, r }); addObs(x, z, 0.9 * s, groundY(x, z) + 6.6 * s, null, 'tree'); };
   const rock = (x, z, s, r) => { rocks.push({ x, z, s, r }); addObs(x, z, s * 0.95, groundY(x, z) + s * 1.05); };
-  for (let k = 0; k < 17; k++) {
+  for (let k = 0; k < MAP.woods; k++) {
     const cx = rnd() * SIZE * 0.86 - SIZE * 0.43, cz = rnd() * SIZE * 0.86 - SIZE * 0.43, n = 3 + rnd() * 9 | 0;
     for (let m = 0; m < n; m++) { const a = rnd() * TAU, d = rnd() * 16, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, s = 0.8 + rnd() * 0.7, r = rnd() * TAU; if (clearSpot(x, z, 4) && clearSpot(-x, -z, 4)) { tree(x, z, s, r); tree(-x, -z, s, r + Math.PI); } }
   }
-  for (let k = 0; k < 35; k++) { const x = rnd() * SIZE * 0.88 - SIZE * 0.44, z = rnd() * SIZE * 0.88 - SIZE * 0.44, s = 0.7 + rnd() * 1.5, r = rnd() * TAU; if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { rock(x, z, s, r); rock(-x, -z, s, r + Math.PI); } }
+  for (let k = 0; k < MAP.rocks; k++) { const x = rnd() * SIZE * 0.88 - SIZE * 0.44, z = rnd() * SIZE * 0.88 - SIZE * 0.44, s = 0.7 + rnd() * 1.5, r = rnd() * TAU; if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { rock(x, z, s, r); rock(-x, -z, s, r + Math.PI); } }
   // rocks around the capture points: A's mirror onto C, and B's onto itself
   const ringRocks = (p, n, a0) => { for (let k = 0; k < n; k++) { const a = a0 + k / 4 * TAU, d = 13.5 + rnd() * 2, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, s = 1.5 + rnd() * 0.6, r = rnd() * TAU; rock(x, z, s, r); rock(-x, -z, s, r + Math.PI); } };
   ringRocks(POINTS[0], 4, 0.4); ringRocks(POINTS[1], 2, 1.4);
@@ -344,7 +394,7 @@ export function buildWorld() {
     }
   };
   POINTS.forEach(p => { arc(p.x, p.z - 7, Math.PI); arc(p.x, p.z + 7, 0); });
-  for (const [x, z] of [[40, -70], [-70, -50], [130, -80], [-20, -110]]) if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { arc(x, z, Math.PI); arc(-x, -z, 0); }
+  for (const [x, z] of MAP.bags) if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { arc(x, z, Math.PI); arc(-x, -z, 0); }
   inst(new THREE.BoxGeometry(0.95, 0.36, 0.5).translate(0, 0.18, 0), flat(0x9c8a62), bags, t => { dummy.position.set(t.x, groundY(t.x, t.z) + t.y, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(1); });
   const placeTree = t => { dummy.position.set(t.x, groundY(t.x, t.z) - 0.1, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(t.s); };
   inst(new THREE.CylinderGeometry(0.22, 0.32, 1.8, 5).translate(0, 0.9, 0), flat(0x5b4330), trees, placeTree);

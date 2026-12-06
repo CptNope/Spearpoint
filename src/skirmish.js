@@ -2,13 +2,13 @@
 // screen and kept for the next match. The URL can set any of them for one match (tests, soak runs):
 //   ?diff=hard  ?ai=rusher  ?credits=5000   and per team for AI-vs-AI: ?ai0=turtle&ai1=tech  ?diff0=easy
 // 'random' picks a personality when the match starts; it's revealed at the end
-import { AI, PERSONALITIES, DIFFICULTY, START_CREDITS } from './config.js';
+import { AI, PERSONALITIES, DIFFICULTY, START_CREDITS, MAPS, MAP_KEY } from './config.js';
 import { G } from './state.js';
 import { R } from './rng.js';
 
 const KEY = 'spearpoint.skirmish.v1';
-export const SETUP = { diff: 'normal', ai: 'balanced', credits: 2000 };
-const valid = { diff: v => v in DIFFICULTY, ai: v => v in PERSONALITIES || v === 'random', credits: v => START_CREDITS.some(c => c[0] === v) };
+export const SETUP = { map: 'valley', diff: 'normal', ai: 'balanced', credits: 2000 };
+const valid = { map: v => v in MAPS, diff: v => v in DIFFICULTY, ai: v => v in PERSONALITIES || v === 'random', credits: v => START_CREDITS.some(c => c[0] === v) };
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in SETUP) if (valid[k](s[k])) SETUP[k] = s[k]; } catch (e) { /* defaults */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SETUP)); } catch (e) { /* not kept */ } };
 
@@ -47,6 +47,7 @@ export function describeEnemy() {
 
 /* ---------- the panel on the start screen ---------- */
 const ROWS = [
+  ['map', 'Map', Object.entries(MAPS).map(([k, m]) => [k, m.name, m.blurb])],
   ['diff', 'Difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name, d.blurb])],
   ['ai', 'Enemy commander', [...Object.entries(PERSONALITIES).map(([k, p]) => [k, p.name, p.blurb]), ['random', 'Random', 'One of the four, revealed when the match ends.']]],
   ['credits', 'Starting credits', START_CREDITS.map(([v, n]) => [v, n, `${v.toLocaleString('en-US')} credits each.`])],
@@ -62,6 +63,9 @@ export function buildSetup(el) {
   el.addEventListener('click', e => {
     const b = e.target.closest('button[data-k]'); if (!b) return;
     const k = b.dataset.k; SETUP[k] = k === 'credits' ? +b.dataset.v : b.dataset.v; save(); show();
+    // the world is built from the map once, at load: a different map means a fresh page (unless the URL fixes it)
+    if (k === 'map' && SETUP.map !== MAP_KEY && !QS.has('map')) { el.classList.add('loading'); location.reload(); }
   });
+  if (QS.has('map')) SETUP.map = MAP_KEY;
   show();
 }

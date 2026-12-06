@@ -1,6 +1,6 @@
 # ADR 0026: A point-symmetric map, and the enemy handicap only against humans
 
-- **Status:** Accepted
+- **Status:** Accepted, extended by [ADR 0039](0039-maps-river-and-pass.md) (every map is point-symmetric)
 - **Date:** 2026-12-04
 - **Area:** Gameplay
 

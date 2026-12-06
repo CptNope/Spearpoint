@@ -7,7 +7,7 @@ import { fireFactor, incomeFactor } from './skirmish.js';
 import { stamp, visibleTo, refreshFogTexture } from './fog.js';
 import { detach } from './instancing.js';
 import { say } from './soundscape.js';
-import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt } from './world.js';
+import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt, groundBlocked, terrainBlocked } from './world.js';
 import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
 import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
 import { MUZZLE, SHOULDER_Y, HIP_Y } from './models.js';
@@ -593,6 +593,13 @@ function separate() {
   }
   for (const a of A) {
     eachObs(a.p.x, a.p.z, o => { if (o.gate === a.team) return; const dx = a.p.x - o.x, dz = a.p.z - o.z, d = Math.hypot(dx, dz), m = o.r + a.radius; if (d < m && d > 1e-4) { a.p.x = o.x + dx / d * m; a.p.z = o.z + dz / d * m; if (a.kind === 'veh') a.vel *= 0.9; } });
+    // water and cliffs (ADR 0039): paths avoid them, but a unit you drive can push into them; slide along the edge instead
+    // (the unit you drive gets the exact edge; everyone else follows paths through clear 2 m nav cells)
+    const stop = a === G.P ? terrainBlocked : groundBlocked;
+    if (a.qx !== undefined && stop(a.p.x, a.p.z) && !stop(a.qx, a.qz)) {
+      if (!stop(a.qx, a.p.z)) a.p.x = a.qx; else if (!stop(a.p.x, a.qz)) a.p.z = a.qz; else { a.p.x = a.qx; a.p.z = a.qz; }
+      if (a.kind === 'veh') a.vel *= 0.3;
+    }
     a.p.x = clamp(a.p.x, -EDGE, EDGE); a.p.z = clamp(a.p.z, -EDGE, EDGE); a.p.y = groundY(a.p.x, a.p.z);
   }
 }

@@ -25,6 +25,8 @@ stateDiagram-v2
 
 **Saving:** the pause panel (**P**) has three save slots: **Save** writes the match to a slot, **Load** goes back to it. The game also autosaves every 3 minutes. The start screen lists your saves, and **Continue** loads the most recent one ([ADR 0044](adr/0044-save-and-load.md)).
 
+**Encyclopedia:** **Encyclopedia** on the start screen or in the pause panel, or the **?** in the command card's header for whatever is selected (the match pauses until you close it). Arrow keys or the d-pad: up and down through the entries, left and right through the tabs; Page Up and Page Down or the right stick scroll; **Esc**, **P**, **B** or **Start** close it ([ADR 0045](adr/0045-encyclopedia-from-config.md)).
+
 ### Rebinding keys
 
 Every key in the tables below can be moved: open **Settings** (on the start screen, or press **P** in a match), scroll to **Keyboard**, click an action and press the new key. **Escape** cancels.

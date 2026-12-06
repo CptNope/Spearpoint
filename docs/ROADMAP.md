@@ -143,7 +143,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 |---|---|---|
 | **Save and load** | M | ✅ Three slots and an autosave every 3 minutes; save from the pause panel, load there or from the start screen, **Continue** for the latest. A whole-match snapshot, so a loaded game carries on tick for tick as the original would have ([ADR 0044](adr/0044-save-and-load.md)) |
 | **Tutorial mission** | M | ⚪ A short guided match: build, train, take control of a soldier, capture a point, win |
-| **In-game encyclopedia** | S | ⚪ Units, structures and research with their stats, built from `config.js` |
+| **In-game encyclopedia** | S | ✅ 31 entries in four tabs (units, structures, research, how it works), every number worked out from `config.js`, firepower bars; from the start screen, the pause panel, or the **?** on the command card ([ADR 0045](adr/0045-encyclopedia-from-config.md)) |
 | **Release checklist** | S | ⚪ The [manual checklist](TESTING.md#manual-checklist-before-a-release) on real hardware: a timed human match, 1v2 by hand, a phone and a controller |
 
 (Touch controls shipped early, in v0.3.)

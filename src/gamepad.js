@@ -5,6 +5,7 @@ import { G, mineSquads, selectedSquads } from './state.js';
 import { EDGE } from './world.js';
 import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, aimFriction, startTrans, interact } from './player.js';
 import { S as SET, pitchSign, padNav, takePadPress } from './settings.js';
+import { nav as codexNav, scroll as codexScroll, close as codexClose } from './codex.js';
 import { btn, setPadFamily, phys } from './bindings.js';
 import { setDevice, clickAt, commandAt, boxSelect, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn, selectSquad } from './input.js';
 import { toast, nextAlert } from './hud.js';
@@ -47,6 +48,14 @@ export function pollGamepad(dt) {
   // a controller binding is waiting in the settings panel: the next new press is the answer
   const first = now.findIndex((v, i) => v && !prev[i]);
   if (first >= 0 && takePadPress(first)) { prev = now; return; }
+  // the encyclopedia is open: the d-pad moves through entries and tabs, the right stick scrolls, B or Start closes
+  if (G.codexOpen) {
+    if (pressed(BTN.UP)) codexNav('up'); if (pressed(BTN.DOWN)) codexNav('down');
+    if (pressed(BTN.LEFT)) codexNav('left'); if (pressed(BTN.RIGHT)) codexNav('right');
+    if (ry) codexScroll(ry * 900 * dt);
+    if (pressed(BTN.B) || pressed(BTN.START)) codexClose();
+    prev = now; return;
+  }
   // the settings panel is open (paused, or from the start screen): the d-pad moves, A presses, B closes
   if (G.paused || ($('#settings') && !$('#settings').classList.contains('gone'))) {
     if (pressed(BTN.UP)) padNav('up'); if (pressed(BTN.DOWN)) padNav('down');

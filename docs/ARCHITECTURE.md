@@ -15,6 +15,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced unit drawing: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034) |
 | `src/skirmish.js` | The skirmish setup: the start-screen panel, the saved choice, URL overrides, and each AI side's plan (`aiParams`), fire and income factors (ADR 0038) |
+| `src/codex.js` | The encyclopedia: `entries()` works out 31 entries from config (plain data), the panel, keyboard and controller navigation, opening from the command card's **?** (ADR 0045) |
 | `src/save.js` | Save and load: the whole-match snapshot and its encoding (ids for references, keys for config), `restore`, the slots in localStorage and the save rows in the pause panel and start screen (ADR 0044) |
 | `src/rng.js` | The simulation's seeded random generator (sfc32): `R()`, `rr(lo, hi)`, seed and state for saves (ADR 0037) |
 | `src/bindings.js` | Keyboard and controller bindings: 18 keyboard actions (`is`, `down`) and 25 controller actions (`btn`), names for the HUD (Xbox or PlayStation), binding with swaps on a clash, the southpaw translation `phys` (ADR 0036, ADR 0040) |
@@ -224,6 +225,7 @@ The last device used sets a class on `<body>` that switches HUD hints, the touch
 | Add a vehicle | `VEHICLES` (+ weapon) in config, a branch in `makeVehicle`, the key in the factory's `builds` | Check the possession camera heights in `player.js` |
 | Add a structure | `BUILDINGS` + `BUILD_MENU` in config, a branch in `makeBuilding` | Behaviour goes in `buildingTick` (`sim.js`); the AI uses it once it's in `AI.buildOrder` |
 | Add research | `RESEARCH` in config, its effect where the stat is read (for example `dmgMult` in `entities.js`) | The HUD lists it automatically |
+| Describe a unit or structure for players | Its `ABOUT` line in `src/codex.js` (a new squad, vehicle or structure needs one); numbers come from config on their own | `python3 tests/codex_test.py` |
 | Change the AI build order | `AI.buildOrder` (`'up:x'` means upgrade) | Soak test |
 | Change what an upgrade or research does | The numbers in `BUILDINGS` / `RESEARCH` (config); the button text and the docs follow on their own. A new kind of effect needs a case in `src/effects.js` | `python3 tests/orders_test.py` and `node tools/gen-docs.mjs` |
 | Change how the AI attacks | Siege numbers in `AI` (config); objective, rally and target choice in `military()` (`ai.js`) | `python3 tests/ai_vs_ai.py --runs 12` and compare the spread ([ADR 0022](adr/0022-ai-siege.md)) |

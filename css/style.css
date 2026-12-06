@@ -238,3 +238,49 @@ body.dev-touch .panel.collapsed h2::after{content:" \25BE"}
 @media(max-width:1100px){#help{display:none!important}#card{width:min(520px,calc(100% - 300px));left:calc(50% - 100px)}}
 @media(max-width:760px){.ctl{grid-template-columns:1fr}#army{width:200px}#res{width:200px}#build{width:160px}#mini,#mini canvas{width:140px;height:140px}#card{left:12px;transform:none;width:calc(100% - 180px)}}
 @media(prefers-reduced-motion:reduce){#toasts .t{transition:none}}
+
+/* encyclopedia (ADR 0045) */
+#codex{z-index:8}
+#codex .card{max-width:960px;display:flex;flex-direction:column;max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px)}
+.cxhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.cxhead h1{margin:0;font-size:clamp(26px,4vw,40px)}
+.cxhead .ghost{padding:8px 18px;min-height:40px}
+.cxtabs{align-self:flex-start;margin-bottom:14px}
+.cxbody{display:grid;grid-template-columns:200px 1fr;gap:20px;min-height:0;flex:1}
+.cxnav{overflow:auto;display:flex;flex-direction:column;gap:2px;padding-right:4px}
+.cxnav h3,.cxdetail h3{margin:12px 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.cxnav h3:first-child{margin-top:0}
+.cxnav button{text-align:left;background:transparent;border:1px solid transparent;border-radius:6px;padding:7px 10px;font:600 15px 'Chakra Petch',sans-serif;color:#c9d1d9;min-height:36px}
+.cxnav button:hover{background:rgba(255,255,255,.06)}
+.cxnav button.on{background:rgba(255,207,90,.12);border-color:rgba(255,207,90,.5);color:var(--ink)}
+.cxdetail{overflow:auto;padding-right:6px;user-select:text;-webkit-user-select:text}
+.cxdetail h2{margin:0;font-size:26px}
+.cxtag{margin:2px 0 10px;color:var(--gold);font:600 14px 'Chakra Petch',sans-serif}
+.cxabout{margin:0 0 14px;max-width:64ch;color:#d7dde3;font-size:16px}
+.cxfacts{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px;margin:0 0 6px;font-size:15px}
+.cxfacts dt{color:var(--dim)}
+.cxfacts dd{margin:0;font-variant-numeric:tabular-nums}
+.cxbars{display:grid;gap:6px;max-width:460px}
+.cxbar{display:grid;grid-template-columns:90px 1fr 48px;align-items:center;gap:10px;font-size:14px}
+.cxbar span{color:#c9d1d9}
+.cxbar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.cxbar b{display:block;height:100%;border-radius:4px;background:var(--gold)}
+.cxbar[data-c=veh] b{background:var(--pow)}
+.cxbar[data-c=bld] b{background:#d9a37a}
+.cxbar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.cxnote{margin:6px 0 0;font-size:13px;color:var(--dim)}
+.cxtable{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.cxtable th{text-align:left;font-weight:600;color:var(--dim);padding:4px 14px 4px 0;border-bottom:1px solid var(--line)}
+.cxtable td{padding:5px 14px 5px 0;border-bottom:1px solid var(--line)}
+.cxlist{margin:0;padding-left:18px;font-size:15px;color:#d7dde3}
+.cxlist li{padding:2px 0}
+@media(max-width:700px),(max-height:520px){
+  #codex .card{max-height:none}
+  .cxbody{grid-template-columns:1fr}
+  .cxnav{flex-direction:row;flex-wrap:wrap;overflow:visible}
+  .cxnav h3{display:none}
+  .cxnav button{padding:6px 10px}
+  .cxdetail{overflow:visible}
+}
+#card .ch .info{margin-left:auto;width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:transparent;color:var(--dim);font:700 14px 'Chakra Petch',sans-serif;line-height:1;padding:0}
+#card .ch .info:hover,#card .ch .info:focus-visible{border-color:var(--gold);color:var(--gold)}

@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, POWER, ENGINEER, WALL, TRANSPORT, VISION, upgradeCostFor } from '../src/config.js';
-import { upgradeEffects, researchEffects, researchSummary, lineText } from '../src/effects.js';
+import { upgradeEffects, researchEffects, researchSummary, lineText, dps, squadDps, squadHp } from '../src/effects.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const n = v => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -24,16 +24,7 @@ for (const B of Object.values(BUILDINGS)) if (B.weapon) (WEAPON_USERS[B.weapon] 
 const reqTxt = r => (r ? `${BUILDINGS[r.b].name} L${r.lvl}` : '—');
 const lc = t => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);   // keep acronyms like "AT
 
-/* ---------- combat maths (mirrors sim.js fireAt) ---------- */
-// average hit chance at a given range fraction against a stationary target of a class
-const hitChance = (W, cls, rangeFrac = 0.5) => Math.min(0.95, W.acc * (1 - 0.45 * rangeFrac) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1));
-// sustained damage per second including reloads
-function dps(W, cls, rangeFrac) {
-  const cyc = W.mag >= 900 || W.reload === 0 ? W.rof * 1.1 : (W.mag * W.rof * 1.1 + W.reload) / W.mag;
-  return (W.dmg * W.vs[cls] * hitChance(W, cls, rangeFrac)) / cyc;
-}
-const squadDps = (roster, cls) => roster.reduce((a, role) => a + dps(WEAPONS[INFANTRY[role].weapon], cls), 0);
-const squadHp = roster => roster.reduce((a, role, i) => a + INFANTRY[role].hp * (i === 0 ? 1.15 : 1), 0);
+/* ---------- combat maths: hitChance, dps, squadDps, squadHp live in src/effects.js (shared with the encyclopedia) ---------- */
 const attackers = [
   ['Rifle squad', SQUADS.rifle.cost, cls => squadDps(SQUADS.rifle.roster, cls)],
   ['AT team', SQUADS.at.cost, cls => squadDps(SQUADS.at.roster, cls)],

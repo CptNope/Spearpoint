@@ -10,6 +10,7 @@ import { enqueue, cancelQueue, clearGoal, isEng, capturable } from './sim.js';
 import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, setCancelPlacing, startReload, interact } from './player.js';
 import { toast, project, m2w, nextAlert } from './hud.js';
 import { doPing } from './fx.js';
+import { open as openCodex } from './codex.js';
 import { makeGhost, tintGhost } from './models.js';
 
 const $ = s => document.querySelector(s);
@@ -276,6 +277,7 @@ export function bindInput(callbacks) {
   $('#buildlist').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && G.started && !G.over) startPlacing(b.dataset.build); });
   $('#card').addEventListener('pointerdown', e => {
     const b = e.target.closest('button'); if (!b || !G.started) return;
+    if (b.dataset.codex) { e.preventDefault(); openCodex(b.dataset.codex, true); return; }   // pauses until it's closed (ADR 0045)
     if (b.dataset.u) { const u = G.units.find(x => x.id === +b.dataset.u) || G.squads.flatMap(q => q.units).find(x => x.id === +b.dataset.u); if (u) possess(u); return; }
     if (b.dataset.stance) { setStance(b.dataset.stance); return; }
     if (b.dataset.unload) { const a = G.units.find(x => x.id === +b.dataset.unload); if (a && a.cargo) unload(a); return; }

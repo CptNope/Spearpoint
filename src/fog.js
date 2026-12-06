@@ -4,7 +4,7 @@
 import { THREE, scene } from './engine.js';
 import { G } from './state.js';
 import { SIZE, HALF, terrain, hgt, WATER } from './world.js';
-import { VISION } from './config.js';
+import { VISION, side } from './config.js';
 
 export const FC = 4, NF = Math.round(SIZE / FC);   // 110 × 110 cells
 const vis = [new Uint8Array(NF * NF), new Uint8Array(NF * NF)], explored = [new Uint8Array(NF * NF), new Uint8Array(NF * NF)];
@@ -12,11 +12,11 @@ const fIdx = (x, z) => { const i = Math.floor((x + HALF) / FC), j = Math.floor((
 
 // can `team` see the point (x, z) right now? r: also true if anywhere within r of it is visible (a structure's footprint)
 export function visibleTo(team, x, z, r = 0) {
-  const V = vis[team], k = fIdx(x, z); if (k >= 0 && V[k]) return true;
+  const V = vis[side(team)], k = fIdx(x, z); if (k >= 0 && V[k]) return true;
   if (r > 0) for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const q = fIdx(x + dx * 0.8, z + dz * 0.8); if (q >= 0 && V[q]) return true; }
   return false;
 }
-export const exploredBy = (team, x, z) => { const k = fIdx(x, z); return k >= 0 && explored[team][k] > 0; };
+export const exploredBy = (team, x, z) => { const k = fIdx(x, z); return k >= 0 && explored[side(team)][k] > 0; };
 
 // how far a unit or structure sees
 export function sightOf(e) {
@@ -43,8 +43,9 @@ function rays(r) {   // unit directions, spaced so neighbouring rays are under a
   RAYS.set(n, out); return out;
 }
 export const stats = { rays: 0, samples: 0, ms: 0 };
-export function stamp(team) {
-  const t0 = performance.now(), V = vis[team], E = explored[team]; V.fill(0);
+// stamp(sd): everything on side sd (allies share sight, ADR 0042)
+export function stamp(sd) {
+  const t0 = performance.now(), V = vis[sd], E = explored[sd]; V.fill(0);
   const mark = (i, j) => { if (i >= 0 && j >= 0 && i < NF && j < NF) { const k = j * NF + i; V[k] = 1; E[k] = 1; } };
   const eye = (x, z, r, h) => {
     const gi = Math.floor((x + HALF) / FC), gj = Math.floor((z + HALF) / FC);
@@ -64,8 +65,8 @@ export function stamp(team) {
       stats.rays++;
     }
   };
-  for (const u of G.units) if (u.alive && u.team === team) eye(u.p.x, u.p.z, sightOf(u), eyeOf(u));
-  for (const b of G.buildings) if (b.alive && b.team === team && b.built >= 1) eye(b.x, b.z, sightOf(b) + b.r, eyeOf(b));
+  for (const u of G.units) if (u.alive && side(u.team) === sd) eye(u.p.x, u.p.z, sightOf(u), eyeOf(u));
+  for (const b of G.buildings) if (b.alive && side(b.team) === sd && b.built >= 1) eye(b.x, b.z, sightOf(b) + b.r, eyeOf(b));
   stats.ms += performance.now() - t0;
 }
 

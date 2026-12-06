@@ -1,6 +1,6 @@
 // Terrain, scenery, ore fields, capture points, ray queries and the navigation grid.
 import { THREE, scene, flat, TAU, clamp, lerp, smooth } from './engine.js';
-import { MAP, ECON, TEAM } from './config.js';
+import { MAP, ECON, TEAM, side } from './config.js';
 
 export const SIZE = MAP.size, HALF = SIZE / 2, SEG = MAP.seg, CELL = SIZE / SEG, N1 = SEG + 1, EDGE = HALF - 24;
 
@@ -85,7 +85,7 @@ export function groundColor(x, z, h, out) {
 export const OBS = [];
 const OG = new Map(), OC = 12;
 const okey = (i, j) => i + ',' + j;
-// gate: the team whose gate this is (it blocks only the other team); walls and gates are low cover for sight, as in C&C
+// gate: the side whose gate this is (it blocks only the other side); walls and gates are low cover for sight, as in C&C
 export function addObs(x, z, r, top, ref, kind = ref ? 'building' : 'rock', gate) {
   const o = { x, z, r, top, ref, kind, gate, tall: kind !== 'wall' && kind !== 'gate' && top - groundY(x, z) > 1.6 };
   OBS.push(o);
@@ -156,7 +156,7 @@ function chamfer(CLR, foe) {
   for (let k = 0; k < NCELL; k++) if (CLR[k]) CLR[k] = CLR[k] * NC - NC / 2;
 }
 const ready = () => { if (dirty) rebuild(); };
-const use = (team = 0) => { ready(); curT = team === 1 ? 1 : 0; CLR = CLRT[curT]; };
+const use = (team = 0) => { ready(); curT = side(team); CLR = CLRT[curT]; };   // one clearance map per side: allies' gates open for each other (ADR 0042)
 // size classes: infantry share one; vehicles get their radius plus a little margin, rounded to 0.25 m
 export const sizeClass = r => (r <= 0.6 ? 0.6 : Math.ceil((r + 0.3) * 4) / 4);
 const REG = new Map(), QUEUE = new Int32Array(NCELL);

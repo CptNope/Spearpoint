@@ -199,3 +199,6 @@ Credits per minute for one harvester as a function of how far the field is from 
 | 2026-12-06 | New maps: River crossing (three fords) and Mountain pass (three passes), AI unchanged | v0.7 (ADR 0039) | River: 11 of 12 on target, median 17.6, blue 5. Pass: 10 of 12, median 19.7, max 28:24, blue 5. Chokepoints lengthen games; the long ones were decided in the passes |
 | 2026-12-06 | Terrain blocks sight (ADR 0041), no tuning | Fog and fire should agree | Valley 10 of 12 on target (median 16.2, max 36:00); River 12 of 12 (15.3); Pass 7 of 12 (19.7, max 39:12): waves trickled through the narrow passes and lost piecemeal |
 | 2026-12-06 | Pass map: central pass about 14 → 20 m, flank passes about 30 → 36 m | Let waves arrive together | Pass 10 of 12 on target, median 15.5, one 49:37 siege grind (blue built 5 towers and stopped attacking). All maps: 32 of 36 |
+| 2026-12-06 | 1v2, enemies' ore at full value | v0.7 (ADR 0042); one Normal AI against two | Enemies won 12 of 12, median 7.0. Two Easy enemies: 12 of 12, median 8.6 |
+| 2026-12-06 | 1v2: each enemy's ore worth 70% | Two bases double the economy | 12 of 12, median 10.6 (like 1v1 Brutal) |
+| 2026-12-06 | 1v2: each enemy's ore worth 55% (`VS_INCOME`) | Aim near 1v1 Hard | Valley 11 of 12, median 14.1; River 4 of 6; Pass 3 of 6. 1v1 unchanged: 12 of 12 on target, median 16.7 |

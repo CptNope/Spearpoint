@@ -5,7 +5,26 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.7: 1v2.
+- v1.0: save and load, a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
+
+## [0.7.0] — 2026-12-06
+
+1v2 (ADR 0042). This completes v0.7.
+
+### Added
+- **1v2:** pick *Two* opponents on the start screen to face two allied enemy commanders.
+  - **Bases:** side by side on the far half of any map, each with its own ore.
+  - **Shared:** sight, gates and capture points; they never shoot each other.
+  - **Commanders:** both use your chosen difficulty and personality, and the end screen names both.
+  - **Winning:** you win when both are beaten.
+- **The handicap:** each enemy mines 55% in 1v2, so two bases don't double their economy. The setup panel says so.
+- **Teams and sides:** teams own things and sides fight. Fog, spotted structures, gates and capture points are per side; economy and AI plans per team.
+- **Colours and call signs:** a third team colour (magenta) and call-sign set.
+- `tests/versus_test.py`: 13 checks.
+
+### Changed
+- **Refinery placement:** each starting base puts its refinery on the side facing its nearest ore. 1v1 layouts are unchanged.
+
 
 ## [0.7.0-alpha.4] — 2026-12-06
 

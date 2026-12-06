@@ -1,6 +1,6 @@
 // Creating, damaging and destroying units, vehicles and buildings.
 import { THREE, V, fwd, rgt, rand, dxz, wrapA } from './engine.js';
-import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, WALL, TRANSPORT, upgradeCostFor } from './config.js';
+import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, WALL, TRANSPORT, upgradeCostFor, side, foe } from './config.js';
 import { G } from './state.js';
 import { R, rr } from './rng.js';
 import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, cutOffNow, navVersion, groundBlocked } from './world.js';
@@ -141,13 +141,13 @@ export function unload(apc, bail) {
 
 /* ---------- buildings ---------- */
 export function placeBuilding(team, type, x, z, instant, rot0) {
-  const B = BUILDINGS[type], rot = rot0 ?? (team ? Math.PI : 0), y = groundY(x, z);
-  const b = { id: BID++, isBuilding: true, team, type, B, x, y, z, rot, r: B.r, lvl: 1, alive: true, seen: team === 0, known: team === 0, spotted: [team === 0, team === 1],   // spotted[t]: team t has seen it (sides always know their own)
+  const B = BUILDINGS[type], rot = rot0 ?? (side(team) ? Math.PI : 0), y = groundY(x, z);
+  const b = { id: BID++, isBuilding: true, team, type, B, x, y, z, rot, r: B.r, lvl: 1, alive: true, seen: team === 0, known: team === 0, spotted: [side(team) === 0, side(team) === 1],   // spotted[s]: side s has seen it (sides always know their own; ADR 0042)
     built: instant ? 1 : 0, maxhp: B.hp, hp: instant ? B.hp : B.hp * 0.1, queue: [], rally: null, cool: 0, tgt: null, scan: 0, h: rot, invested: B.cost, dead: 0, smokeT: 0 };
   b.p = b;   // so generic code can use t.p
   b.m = makeBuilding(team, type, B);
   b.m.g.position.set(x, y, z); b.m.g.rotation.y = rot;
-  b.obs = addObs(x, z, B.r, y + B.h, b, B.gate ? 'gate' : B.wall ? 'wall' : 'building', B.gate ? team : undefined);
+  b.obs = addObs(x, z, B.r, y + B.h, b, B.gate ? 'gate' : B.wall ? 'wall' : 'building', B.gate ? side(team) : undefined);
   const [fx, fz] = fwd(rot);
   b.exit = { x: x + fx * (B.r + 4), z: z + fz * (B.r + 4) };
   if (type === 'refinery') b.dock = { x: x + fx * (B.r + 1.5), z: z + fz * (B.r + 1.5) };
@@ -256,8 +256,9 @@ export function destroyBuilding(b, src, sold) {
   if (!sold) {
     for (let i = 0; i < 4; i++) setTimeout(() => explosion(V(b.x + rand(-b.r, b.r) * 0.6, b.y + rand(1, b.B.h), b.z + rand(-b.r, b.r) * 0.6), 1.2 + b.r * 0.12), i * 220);
     setTimeout(() => rubble(b.x, b.z, b.r), 1300);   // the pile shows as the shell of the building sinks (ADR 0036)
-    if (b.team === 1) G.stats.destroyed++;
-    alert((b.team ? 'Enemy ' : 'Our ') + b.B.name.toLowerCase() + ' destroyed', b.team ? 'good' : 'bad', b.x, b.z, b.team ? ['Enemy structure destroyed', 6] : ['Structure lost', 6, true]);
+    const enemy = side(b.team) === 1;
+    if (enemy) G.stats.destroyed++;
+    alert((enemy ? 'Enemy ' : 'Our ') + b.B.name.toLowerCase() + ' destroyed', enemy ? 'good' : 'bad', b.x, b.z, enemy ? ['Enemy structure destroyed', 6] : ['Structure lost', 6, true]);
   }
   checkDefeat(b.team);
 }

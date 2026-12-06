@@ -10,7 +10,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 const TMAX = 320, TSPEED = 340;
 const tracerMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -0.5), ADD(0xffffff), TMAX);
 tracerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); tracerMesh.frustumCulled = false; tracerMesh.count = 0; scene.add(tracerMesh);
-const TCOL = [new THREE.Color(1, 0.92, 0.6), new THREE.Color(1, 0.5, 0.28)];
+const TCOL = [new THREE.Color(1, 0.92, 0.6), new THREE.Color(1, 0.5, 0.28), new THREE.Color(1, 0.5, 0.28)];   // by team: yours gold, the enemy's orange (both enemies in 1v2)
 const tracers = [];
 export function tracer(a, b, team, mine) {
   const len = a.distanceTo(b); if (len < 0.5) return;

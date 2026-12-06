@@ -114,7 +114,7 @@ export function hudSlow() {
   if (card !== lastCard) { $('#card').innerHTML = card; lastCard = card; }
   // points
   $('#pts').innerHTML = POINTS.map(p => { const c = p.prog >= 0 ? TEAM[0].css : TEAM[1].css, pc = Math.round(Math.abs(p.prog) * 100), o = p.own < 0 ? '#f2e6cc' : TEAM[p.own].css; return `<div class="pt" title="Point ${p.n}" style="background:conic-gradient(${c} ${pc}%,rgba(255,255,255,.12) 0)"><span style="color:${o}">${p.n}</span></div>`; }).join('');
-  const foe = G.buildings.filter(b => b.alive && b.team === 1 && b.known && !b.B.wall).length;
+  const foe = G.buildings.filter(b => b.alive && b.team !== 0 && b.known && !b.B.wall).length;
   $('#foe').textContent = foe ? foe + ' enemy structures spotted' : 'Enemy base not yet scouted';
   const mins = Math.floor(G.time / 60), secs = String(Math.floor(G.time % 60)).padStart(2, '0');
   $('#clock').textContent = mins + ':' + secs;
@@ -257,12 +257,12 @@ export function drawOverlay() {
     if (b && b.alive && b.team === 0 && b.rally && (b.B.trains || b.B.builds)) { const a = project(b.x, b.y + 1, b.z), r = project(b.rally.x, groundY(b.rally.x, b.rally.z) + 0.3, b.rally.z); if (a && r) { oc.setLineDash([4, 6]); oc.strokeStyle = 'rgba(255,207,90,.9)'; oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(r[0], r[1]); oc.stroke(); oc.setLineDash([]); oc.fillStyle = '#ffcf5a'; oc.beginPath(); oc.arc(r[0], r[1], 4, 0, TAU); oc.fill(); } }
   }
   for (const b of G.buildings) {
-    if (!b.alive || (b.team === 1 && !b.known)) continue;
+    if (!b.alive || (b.team !== 0 && !b.known)) continue;
     const show = cmd ? (b.hp < b.maxhp * 0.999 || G.selB === b || b.built < 1 || b.queue.length) : (G.P && Math.hypot(b.x - G.P.p.x, b.z - G.P.p.z) < 90 && b.hp < b.maxhp);
     if (!show) continue;
     const s = project(b.x, b.y + b.B.h + 2.2, b.z); if (!s) continue;
     const w = Math.max(30, b.r * 6);
-    bar(s[0], s[1], w, b.hp / b.maxhp, b.team ? TEAM[1].css : '#8dffb0');
+    bar(s[0], s[1], w, b.hp / b.maxhp, b.team ? TEAM[b.team].css : '#8dffb0');
     if (b.repairing && b.team === 0) { oc.fillStyle = b.repairStalled ? '#ffcf5a' : '#8dffb0'; oc.fillText('+', s[0] + w / 2 + 8, s[1] + 4); }   // repairing (amber: paused)
     if (b.built < 1) bar(s[0], s[1] + 6, w, b.built, '#ffcf5a');
     else if (b.queue[0] && b.team === 0) bar(s[0], s[1] + 6, w, b.queue[0].t / b.queue[0].time, '#ffcf5a');
@@ -275,7 +275,7 @@ export function drawOverlay() {
     if (!show) continue;
     const top = u.kind === 'veh' ? 4 : 2.4, rp = u.rp || u.p, s = project(rp.x, rp.y + top, rp.z); if (!s) continue;
     if (!cmd && u.team === 0) { oc.fillStyle = G.P && u.sq === G.P.sq ? '#ffcf5a' : TEAM[0].css; oc.beginPath(); oc.moveTo(s[0], s[1] - 2); oc.lineTo(s[0] - 5, s[1] - 9); oc.lineTo(s[0] + 5, s[1] - 9); oc.fill(); if (u.hp >= u.maxhp && !pin) continue; }
-    bar(s[0], s[1], u.kind === 'veh' ? 34 : 22, u.hp / u.maxhp, u.team ? TEAM[1].css : u.sq.sel ? '#8dffb0' : TEAM[0].css);
+    bar(s[0], s[1], u.kind === 'veh' ? 34 : 22, u.hp / u.maxhp, u.team ? TEAM[u.team].css : u.sq.sel ? '#8dffb0' : TEAM[0].css);
     if (pin) pinIcon(s[0] + 16, s[1] + 1);
     if (u.type === 'harvester' && u.team === 0 && cmd) bar(s[0], s[1] + 5, 34, u.carry / ECON.harvesterLoad, '#f2c14e');
     if (cmd && u.team === 0 && u === u.sq.leader && u.sq.type !== 'veh') { oc.fillStyle = '#fff'; oc.shadowColor = '#000'; oc.shadowBlur = 3; oc.fillText(u.sq.call, s[0], s[1] - 5); oc.shadowBlur = 0; }
@@ -299,9 +299,9 @@ export function drawMini() {
   for (const f of ORE) { const [a, b] = w2m(f.x, f.z, S); mc.fillStyle = `rgba(242,193,78,${0.25 + 0.6 * f.amt / f.max})`; mc.beginPath(); mc.arc(a, b, f.r / SIZE * S, 0, TAU); mc.fill(); }
   mc.lineWidth = 3;
   for (const p of POINTS) { const [a, b] = w2m(p.x, p.z, S); mc.strokeStyle = p.own < 0 ? '#f2e6cc' : TEAM[p.own].css; mc.fillStyle = 'rgba(10,14,20,.5)'; mc.beginPath(); mc.arc(a, b, 10, 0, TAU); mc.fill(); mc.stroke(); mc.fillStyle = '#fff'; mc.font = '700 13px "Chakra Petch",sans-serif'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillText(p.n, a, b + 1); }
-  for (const b of G.buildings) { if (!b.alive || (b.team === 1 && !b.known)) continue; const [a, c] = w2m(b.x, b.z, S), r = Math.max(4, b.r / SIZE * S * 1.1); mc.fillStyle = TEAM[b.team].css; mc.globalAlpha = b.team === 1 && !b.seen ? 0.55 : 1; mc.fillRect(a - r, c - r, r * 2, r * 2); mc.globalAlpha = 1; if (G.selB === b) { mc.strokeStyle = '#8dffb0'; mc.strokeRect(a - r - 2, c - r - 2, r * 2 + 4, r * 2 + 4); } }
+  for (const b of G.buildings) { if (!b.alive || (b.team !== 0 && !b.known)) continue; const [a, c] = w2m(b.x, b.z, S), r = Math.max(4, b.r / SIZE * S * 1.1); mc.fillStyle = TEAM[b.team].css; mc.globalAlpha = b.team !== 0 && !b.seen ? 0.55 : 1; mc.fillRect(a - r, c - r, r * 2, r * 2); mc.globalAlpha = 1; if (G.selB === b) { mc.strokeStyle = '#8dffb0'; mc.strokeRect(a - r - 2, c - r - 2, r * 2 + 4, r * 2 + 4); } }
   const shroud = fogMinimap(); if (shroud) { mc.imageSmoothingEnabled = true; mc.drawImage(shroud, 0, 0, S, S); }   // fog of war (ADR 0032)
-  for (const u of G.units) { if (!u.alive || (u.team === 1 && !u.seen)) continue; const [a, b] = w2m(u.p.x, u.p.z, S); mc.fillStyle = u.team ? '#ff6a4c' : u.sq.sel ? '#8dffb0' : '#7fb0ff'; mc.beginPath(); mc.arc(a, b, u.kind === 'veh' ? 4.5 : 2.8, 0, TAU); mc.fill(); }
+  for (const u of G.units) { if (!u.alive || (u.team !== 0 && !u.seen)) continue; const [a, b] = w2m(u.p.x, u.p.z, S); mc.fillStyle = u.team ? TEAM[u.team].css : u.sq.sel ? '#8dffb0' : '#7fb0ff'; mc.beginPath(); mc.arc(a, b, u.kind === 'veh' ? 4.5 : 2.8, 0, TAU); mc.fill(); }
   for (const al of G.alerts) {   // alert pings: two expanding rings for four seconds
     const age = G.time - al.t; if (age > 4 || age < 0) continue;
     const [a, b] = w2m(al.x, al.z, S); mc.strokeStyle = al.kind === 'bad' ? '#ff5a3c' : al.kind === 'good' ? '#8dffb0' : '#ffcf5a'; mc.lineWidth = 3;

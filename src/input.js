@@ -31,12 +31,12 @@ export function pickAt(mx, my) {
   const d = mouseRay(mx, my), o = camera.position, grow = G.cmd.dist * 0.007;
   let bt = 1e9, best = null;
   for (const u of G.units) {
-    if (!u.alive || (u.team === 1 && !u.seen)) continue;
+    if (!u.alive || (u.team !== 0 && !u.seen)) continue;
     const t = raySph(o, d, u.p.x, u.p.y + (u.kind === 'veh' ? 1.3 : 1.1), u.p.z, (u.kind === 'veh' ? u.radius + 0.4 : 1.1) + grow);
     if (t > 0 && t < bt) { bt = t; best = u; }
   }
   for (const b of G.buildings) {
-    if (!b.alive || (b.team === 1 && !b.known)) continue;
+    if (!b.alive || (b.team !== 0 && !b.known)) continue;
     const t = raySph(o, d, b.x, b.y + b.B.h * 0.4, b.z, b.r * 1.05);
     if (t > 0 && t < bt - 1) { bt = t; best = b; }
   }
@@ -64,7 +64,7 @@ function orderAt(x, z, target, amove, queue = false) {
     if (ore) { u.prefField = ore; u.field = ore; u.spot = null; u.hs = 'toField'; s.order = null; clearGoal(u); }
     else s.order = { type: 'move', x, z };
   }
-  if (target && target.team === 1) {
+  if (target && target.team !== 0) {
     // engineers capture structures they can; everyone else attacks
     const cap = capturable(target), engs = rest.filter(isEng);
     for (const s of rest) give(s, cap && isEng(s) ? { type: 'capture', tgt: target } : { type: 'attack', tgt: target }, queue);
@@ -293,7 +293,7 @@ function rightClick(e) { commandAt(e.clientX, e.clientY, e.ctrlKey || e.metaKey,
 export function commandAt(x, y, amove, queue = false) {
   const hit = pickAt(x, y), g = groundAt(x, y);
   if (G.selB && G.selB.team === 0 && (G.selB.B.trains || G.selB.B.builds) && g) { G.selB.rally = { x: g.x, z: g.z }; doPing(g.x, g.z, 0xffcf5a); return; }
-  if (hit && hit.team === 1) { orderAt(0, 0, hit, false, queue); return; }
+  if (hit && hit.team !== 0) { orderAt(0, 0, hit, false, queue); return; }
   // infantry selected + right-click your APC: the first squad on foot boards it (an APC carries one squad)
   if (hit && hit.team === 0 && hit.kind === 'veh' && hit.V.carries) {
     const inf = selectedSquads().filter(s => s.type !== 'veh' && !s.inApc && !s.dead);

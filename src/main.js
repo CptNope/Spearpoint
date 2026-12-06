@@ -1,7 +1,7 @@
 // Boot and main loop.
 import { renderer, scene, camera, resize, fwd, rgt, clamp } from './engine.js';
 import { G } from './state.js';
-import { MAP } from './config.js';
+import { MAP, TEAMS, side } from './config.js';
 import { buildWorld, EDGE, groundY, POINTS, walkable } from './world.js';
 import { initFog, setFogStrength } from './fog.js';
 import { flush as flushInstances } from './instancing.js';
@@ -52,13 +52,15 @@ applySettings();
 // Seeded before anything is spawned, since new units and squads draw their first timers from it
 { const q = new URLSearchParams(location.search); G.seed = q.has('seed') ? (+q.get('seed') >>> 0) : (Math.random() * 4294967296) >>> 0; seedRng(G.seed); }
 function setupBase(team) {
-  const b = MAP.bases[team], s = team ? -1 : 1;
+  const b = MAP.bases[team], s = side(team) ? -1 : 1;
+  // the refinery goes on the side facing the nearest ore field, the barracks opposite (in 1v1 that's the usual layout)
+  const ore = MAP.ore.reduce((a, o) => (Math.hypot(o.x - b.x, o.z - b.z) < Math.hypot(a.x - b.x, a.z - b.z) ? o : a)), sx = Math.sign(ore.x - b.x) || s;
   placeBuilding(team, 'hq', b.x, b.z, true);
-  placeBuilding(team, 'refinery', b.x + 36 * s, b.z + 10 * s, true);
-  placeBuilding(team, 'barracks', b.x - 30 * s, b.z + 10 * s, true);
-  spawnSquad(team, 'rifle', b.x - 4 * s, b.z + 28 * s, team ? Math.PI : 0);
+  placeBuilding(team, 'refinery', b.x + 36 * sx, b.z + 10 * s, true);
+  placeBuilding(team, 'barracks', b.x - 30 * sx, b.z + 10 * s, true);
+  spawnSquad(team, 'rifle', b.x - 4 * s, b.z + 28 * s, side(team) ? Math.PI : 0);
 }
-setupBase(0); setupBase(1);
+for (let t = 0; t < TEAMS; t++) setupBase(t);
 for (const u of G.units) syncUnit(u, 0);
 
 function cmdPan(dt) {
@@ -68,12 +70,13 @@ function cmdPan(dt) {
   if (down('prev')) c.yaw += 1.7 * dt; if (down('next')) c.yaw -= 1.7 * dt;
 }
 function checkEnd() {
-  const win = G.players[1].defeated, lose = G.players[0].defeated;
+  // you win when every enemy commander is beaten (two of them in 1v2, ADR 0042)
+  const win = G.players.every(q => q.team === 0 || q.defeated), lose = G.players[0].defeated;
   if (!win && !lose) return;
   G.over = true; G.firing = false; if (document.pointerLockElement) document.exitPointerLock();
   const m = Math.floor(G.time / 60), s = String(Math.floor(G.time % 60)).padStart(2, '0');
   $('#endT').textContent = win ? 'Victory' : 'Defeat';
-  $('#endS').textContent = (win ? 'The enemy base has fallen. ' : 'Your base has been destroyed. ') + `${MAP.name} · Enemy: ${describeEnemy()} · Match time ${m}:${s} · ${G.stats.destroyed} enemy structures destroyed${G.stats.captured ? ` and ${G.stats.captured} captured` : ''} · ${G.stats.kills} enemies downed in person · ${Math.round(G.players[0].mined).toLocaleString('en-US')} credits mined.`;
+  $('#endS').textContent = (win ? (TEAMS > 2 ? 'Both enemy bases have fallen. ' : 'The enemy base has fallen. ') : 'Your base has been destroyed. ') + `${MAP.name} · Enemy: ${describeEnemy()} · Match time ${m}:${s} · ${G.stats.destroyed} enemy structures destroyed${G.stats.captured ? ` and ${G.stats.captured} captured` : ''} · ${G.stats.kills} enemies downed in person · ${Math.round(G.players[0].mined).toLocaleString('en-US')} credits mined.`;
   $('#end').classList.remove('gone');
 }
 
@@ -101,7 +104,7 @@ G.auto = AUTO;   // AI plays both sides: no handicap for red, so soak matches co
 function tick() {
   snapshot();
   playerUpdate(TICK, K);
-  sim(TICK); aiTick(TICK, 1); if (AUTO) aiTick(TICK, 0);
+  sim(TICK); for (let t = 1; t < TEAMS; t++) aiTick(TICK, t); if (AUTO) aiTick(TICK, 0);
   checkEnd();
   if (G.haltAt && G.tick >= G.haltAt) G.frozen = true;   // tests stop on an exact tick
 }

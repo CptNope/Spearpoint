@@ -3,6 +3,7 @@
 export const TEAM = [
   { name: 'Blue', color: 0x4d8bff, body: 0x3f73d9, dark: 0x223452, css: '#4d8bff' },
   { name: 'Red', color: 0xff5a3c, body: 0xd8543a, dark: 0x5b2a22, css: '#ff5a3c' },
+  { name: 'Magenta', color: 0xe0559c, body: 0xc04a86, dark: 0x4f2340, css: '#e0559c' },   // the second enemy in 1v2 (ADR 0042)
 ];
 
 // Maps (ADR 0039). Every map is point-symmetric through the centre: bases, capture points (A mirrors C, B sits at the
@@ -28,9 +29,20 @@ export const MAPS = {
 };
 // the map for this page load: ?map= for one match, otherwise the one saved by the skirmish setup. Changing it on the
 // start screen reloads the page, because terrain, the nav grid and ore are built once at load
-const chosenMap = (() => { try { return new URLSearchParams(location.search).get('map') || JSON.parse(localStorage.getItem('spearpoint.skirmish.v1') || '{}').map; } catch (e) { return null; } })();
+const saved = (() => { try { return JSON.parse(localStorage.getItem('spearpoint.skirmish.v1') || '{}'); } catch (e) { return {}; } })();
+const query = k => { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } };
+const chosenMap = query('map') || saved.map;
 export const MAP_KEY = chosenMap in MAPS ? chosenMap : 'valley';
-export const MAP = MAPS[MAP_KEY];
+// 1v2 (ADR 0042): two enemy commanders, allied, with bases side by side on the far half of any map; the second gets
+// its own home ore field. Chosen like the map, at load, because bases shape the terrain and the teams the state
+export const VERSUS = (query('vs') || saved.vs) === '1v2' ? '1v2' : '1v1';
+export const MAP = VERSUS === '1v2'
+  ? { ...MAPS[MAP_KEY], bases: [MAPS[MAP_KEY].bases[0], { x: -110, z: 165 }, { x: 110, z: 165 }], ore: [...MAPS[MAP_KEY].ore, { x: 58, z: 148 }] }
+  : MAPS[MAP_KEY];
+export const TEAMS = MAP.bases.length;   // 2, or 3 in 1v2
+// sides: you (team 0) against everyone else. Allies share sight, gates and capture points; only sides fight
+export const side = t => (t === 0 ? 0 : 1);
+export const foe = (a, b) => side(a) !== side(b);
 
 export const ECON = {
   startCredits: 2000,
@@ -225,4 +237,5 @@ export const SLOTS = [[0, 0], [-2.6, -2.4], [2.6, -2.4], [-5, -4.8], [5, -4.8], 
 export const CALLS = [
   ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa'],
   ['Viper', 'Cobra', 'Jackal', 'Raven', 'Hydra', 'Wolf', 'Mamba', 'Talon', 'Scorpion', 'Shrike', 'Fang', 'Ghoul', 'Adder', 'Krait', 'Vulture', 'Wraith'],
+  ['Hornet', 'Lynx', 'Basilisk', 'Condor', 'Manticore', 'Jaguar', 'Taipan', 'Harpy', 'Mantis', 'Kestrel', 'Rook', 'Banshee', 'Gorgon', 'Sabre', 'Warg', 'Specter'],   // the second enemy (1v2)
 ];

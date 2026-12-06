@@ -7,8 +7,8 @@ Status key: ✅ shipped · 🔵 in progress · 🟡 next · ⚪ planned · 💭 
 | Shipped (v0.4 Tactics) | Shipped (v0.5 Combined arms) | Next (v0.6–v1.0) |
 |---|---|---|
 | ✅ **AI siege: grouped waves, retreat, tank-led assaults** (fixed pacing) | ✅ Power grid; ✅ engineers (capture, repair) | ✅ Settings, ✅ alerts, ✅ **instanced units** (1,227 → 47 draw calls), ✅ engines, ambience and voice lines |
-| ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ✅ Walls and gates; ✅ APC | ⚪ Maps, skirmish setup, difficulty, saves |
-| ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ✅ **Grid fog of war and artillery** | ⚪ Terrain line of sight, AI personalities |
+| ✅ Suppression and cover; ✅ pathfinding rebuild; ✅ fair map | ✅ Walls and gates; ✅ APC | ✅ Maps, skirmish setup, difficulty; ✅ saves |
+| ✅ Waypoint queues, control groups, stances, exact upgrade text; ✅ vehicle and structure repair; ✅ AI scouting and flanking | ✅ **Grid fog of war and artillery** | ✅ Terrain line of sight, AI personalities |
 
 ```mermaid
 timeline
@@ -137,9 +137,16 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **1v2** | L | ✅ Three teams on two sides: allies share sight, gates and points; bases side by side on any map; each enemy mines 55% in 1v2 ([ADR 0042](adr/0042-one-versus-two.md)) |
 | **Controller button remapping** | S | ✅ 25 actions, swaps on a clash, Start and panel navigation fixed so you can't lock yourself out, a southpaw stick swap, PlayStation names ([ADR 0040](adr/0040-controller-remapping.md)) |
 
-## v1.0 — Release ⚪
+## v1.0 — Release 🟡
 
-Save and load (needs the fixed timestep), a short tutorial mission, and an in-game encyclopedia built from `config.js`. (Touch controls shipped early, in v0.3.)
+| Item | Size | Notes |
+|---|---|---|
+| **Save and load** | M | ✅ Three slots and an autosave every 3 minutes; save from the pause panel, load there or from the start screen, **Continue** for the latest. A whole-match snapshot, so a loaded game carries on tick for tick as the original would have ([ADR 0044](adr/0044-save-and-load.md)) |
+| **Tutorial mission** | M | ⚪ A short guided match: build, train, take control of a soldier, capture a point, win |
+| **In-game encyclopedia** | S | ⚪ Units, structures and research with their stats, built from `config.js` |
+| **Release checklist** | S | ⚪ The [manual checklist](TESTING.md#manual-checklist-before-a-release) on real hardware: a timed human match, 1v2 by hand, a phone and a controller |
+
+(Touch controls shipped early, in v0.3.)
 
 ## Ideas 💭
 

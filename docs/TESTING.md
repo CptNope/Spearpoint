@@ -52,6 +52,7 @@ The harness serves the repo from disk through Playwright's request routing at `h
 | `python3 tests/ai_vs_ai.py [--runs 3] [--strict] [--render] [--log]` | Two AIs play full matches in fast mode (no rendering, whole 1/30 s ticks, 48×) and the script reports how many end in 10–25 minutes. `--render` plays one drawn match at 16× instead; `--log` prints economy, armies and siege phases each game minute | about 1–3 min (`--render`: 5–12 min) | Every match ends within 60 minutes of game time with no console errors. `--strict` also fails any match outside 10–25 minutes. About 1 match in 30 still runs a little long, so `--strict` occasionally fails on a single long game: use it as an alarm and re-run before concluding anything |
 | `python3 tests/screenshots.py [part]` | Regenerates the 13 images and `gameplay.gif` in `docs/img/`. Most are staged: a frozen match with units placed by hand and advanced in fixed frames, so each run frames the same shot. The command-view shots come from a live AI-vs-AI match. `part` is `staged`, `lineups`, `fight`, `cover`, `touch` or `live` | about 3–5 min | Images written with no console errors (needs `ffmpeg` for the GIF) |
 | `python3 tests/nav_bench.py [--matches 3]` | Freezes an AI-vs-AI match at about 10:00 with both bases built up. Sends 14 rifle squads, 8 tanks and 6 scout cars on fixed-seed courses across it, unarmed and invulnerable. Reports arrivals, give-ups, route efficiency, squad cohesion and `G.nav` counters | about 2–5 min | Every unit type arrives at 100%, with no failed searches (a regression otherwise) |
+| `python3 tests/save_test.py` | Saved mid-match and loaded in a fresh browser, the game matches the original tick for tick (valley 1v1 at 2:00 → 2:30, river 1v2 at 6:00 → 6:30). Then the menus: no saves listed at first, three slots in the pause panel, saving fills a slot, the start screen lists it with Continue, Continue loads the map, credits, control groups and the soldier you drove, the address is tidied, autosave after 3 minutes, saves from another version ignored, a refused save reported | about 2 min | 14 of 14 checks pass with no page errors |
 | `node tools/gen-docs.mjs --check` | Verifies the stat tables match `config.js` | < 1 s | Exit code 0 |
 
 Run the Python tests from anywhere: they find the repo root themselves.
@@ -98,6 +99,7 @@ Play one real match against the AI on real hardware, with the developer tools co
 - [ ] Play a few minutes with a controller: cursor, build menu, take control, fire
 - [ ] Play a few minutes on a phone in landscape: tap, pinch, double-tap, virtual stick, Full screen (known issue #22)
 - [ ] Note the frame rate with both armies large (the targets are in the [roadmap](ROADMAP.md#targets))
+- [ ] Save mid-match, reload the page, Continue, and play on
 - [ ] Note the match length (player vs AI hasn't been measured yet; known issue #18)
 
 ## Known testing limits

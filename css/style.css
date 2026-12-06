@@ -182,9 +182,15 @@ body.scoped #scope{display:block}body.scoped #cross{display:none!important}
 #settings .startbtns{margin-top:20px}
 #settings :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 #settings .row.key{grid-template-columns:1fr 140px}
-#settings .kb{background:#1a222c;color:#e8edf2;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:5px 10px;font:600 14px 'Chakra Petch',sans-serif;min-height:34px;cursor:pointer}
+#settings .kb,.saves .kb{background:#1a222c;color:#e8edf2;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:5px 10px;font:600 14px 'Chakra Petch',sans-serif;min-height:34px;cursor:pointer}
 #settings .kb.wait{border-color:var(--gold);color:var(--gold)}
 #settings .keymsg,#settings .padmsg{min-height:1.2em;margin:0 0 4px;color:var(--gold);font-size:14px}
+.saves h3{margin:4px 0 6px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.saves .savemsg{min-height:1.2em;margin:0 0 4px;color:var(--gold);font-size:14px}
+.saverow{display:grid;grid-template-columns:80px 1fr auto auto;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
+.saverow .slot{font-size:14px;color:#c9d1d9}
+.saverow .sinfo{font-size:14px}.saverow .sinfo small{display:block;color:var(--dim);font-size:12px}.saverow em{color:var(--dim)}
+#startSaves{margin-bottom:14px}
 #settings h4{margin:12px 0 4px;font-size:13px;font-weight:600;color:#c9d1d9}
 .fine{font-size:13px;color:var(--dim);margin:14px 0 0}
 #end .card{text-align:center;max-width:520px}

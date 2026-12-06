@@ -9,6 +9,9 @@ import { explosion, sound, rubble } from './fx.js';
 import { toast, alert } from './hud.js';
 
 let UID = 0, SID = 0, BID = 0;
+// for save and load (ADR 0044): the next ids to hand out
+export const idCounters = () => ({ UID, SID, BID });
+export function setIdCounters(c) { ({ UID, SID, BID } = c); }
 const res = team => G.players[team].research;
 
 /* ---------- units ---------- */

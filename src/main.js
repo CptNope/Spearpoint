@@ -11,7 +11,8 @@ import { apply as applySettings, buildPanel, reset as resetSettings } from './se
 import { placeBuilding, spawnSquad, spawnVehicle, damage, destroyBuilding } from './entities.js';
 import { sim, syncUnit, snapshot, renderSync, TICK } from './sim.js';
 import { seedRng } from './rng.js';
-import { buildSetup, startMatch, describeEnemy } from './skirmish.js';
+import { buildSetup, startMatch, describeEnemy, rememberSetup } from './skirmish.js';
+import { read, restore, save, describe, buildSaves, latest, load } from './save.js';
 import { aiTick } from './ai.js';
 import { playerUpdate, updateCamera, startTrans, possess, VM_OFFSETS, updateArtyMark } from './player.js';
 import { bindInput, K } from './input.js';
@@ -44,7 +45,7 @@ applySettings();
     el.classList.toggle('gone', !open);
     document.querySelector('#setT').textContent = G.started ? 'Paused' : 'Settings';
     document.querySelector('#setClose').textContent = G.started ? 'Resume' : 'Close';
-    if (open) { if (document.pointerLockElement) document.exitPointerLock(); buildPanel(el); }
+    if (open) { if (document.pointerLockElement) document.exitPointerLock(); buildPanel(el); buildSaves(el.querySelector('.saves'), G.started && !G.over); }   // save or load mid-match (ADR 0044)
   }, 100);
 }
 
@@ -60,7 +61,9 @@ function setupBase(team) {
   placeBuilding(team, 'barracks', b.x - 30 * sx, b.z + 10 * s, true);
   spawnSquad(team, 'rifle', b.x - 4 * s, b.z + 28 * s, side(team) ? Math.PI : 0);
 }
-for (let t = 0; t < TEAMS; t++) setupBase(t);
+// a saved game (ADR 0044): ?load=slot restores it into the freshly built world instead of setting up the bases
+const LOADED = (() => { const slot = new URLSearchParams(location.search).get('load'); return slot ? read(slot) : null; })();
+if (LOADED) restore(LOADED); else for (let t = 0; t < TEAMS; t++) setupBase(t);
 for (const u of G.units) syncUnit(u, 0);
 
 function cmdPan(dt) {
@@ -92,13 +95,32 @@ $('#deploy').addEventListener('click', () => {
   const s = G.squads.find(q => q.team === 0 && q.type === 'rifle'); if (s) s.sel = true;
   toast('Build up, harvest ore, and destroy the enemy HQ, barracks and factory.');
 });
-$('#again').addEventListener('click', () => location.reload());
+// play again: a fresh match with the same setup (and not the save this page was loaded from)
+$('#again').addEventListener('click', () => { const q = new URLSearchParams(location.search); q.delete('load'); location.search = q.toString(); });
+// a loaded game skips the start screen and carries on where it was saved
+if (LOADED) {
+  $('#start').classList.add('gone'); document.body.classList.add('playing');
+  G.started = true; initAudio();
+  toast('Game loaded: ' + describe(LOADED), 'good');
+  // tidy the address: a refresh shouldn't reload the save, and the start screen should be free to pick another map
+  rememberSetup(LOADED.map, LOADED.vs);
+  const q = new URLSearchParams(location.search); ['load', 'map', 'vs'].forEach(k => q.delete(k));
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
+}
+let autoT = G.time;
+// the start screen: your saved games, and Continue for the most recent
+if (!LOADED) {
+  buildSaves($('#startSaves'), false);
+  const last = latest();
+  if (last) { const c = $('#continue'); c.classList.remove('gone'); c.title = describe(last[1]); c.addEventListener('click', () => load(last[0])); }
+}
 
 // developer options: ?speed=4 runs the simulation faster, ?auto=1 lets the AI play blue too,
 // ?fast=1 skips rendering and steps a fixed 50 ms per tick (speed up to 64) for quick soak tests
 const QS = new URLSearchParams(location.search), AUTO = QS.has('auto'), FAST = QS.has('fast');
 G.speed = clamp(+QS.get('speed') || 1, 1, FAST ? 64 : 16);   // tests can change it at runtime
-G.auto = AUTO;   // AI plays both sides: no handicap for red, so soak matches compare equals
+G.auto = AUTO;
+if (QS.has('haltAt')) G.haltAt = +QS.get('haltAt');   // tests: stop on an exact tick (a loaded game starts running at once)   // AI plays both sides: no handicap for red, so soak matches compare equals
 
 // one simulation tick: always TICK long, whatever the frame rate (ADR 0037)
 function tick() {
@@ -107,6 +129,8 @@ function tick() {
   sim(TICK); for (let t = 1; t < TEAMS; t++) aiTick(TICK, t); if (AUTO) aiTick(TICK, 0);
   checkEnd();
   if (G.haltAt && G.tick >= G.haltAt) G.frozen = true;   // tests stop on an exact tick
+  // autosave every three minutes of play (not while the AI plays both sides)
+  if (!AUTO && !G.over && G.time - autoT >= 180) { autoT = G.time; const r = save('auto'); if (r.ok) toast('Autosaved'); }
 }
 let last = performance.now(), hudT = 0, acc = 0;
 function loop(now) {

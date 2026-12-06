@@ -64,6 +64,8 @@ The design target is a **10–25 minute** match. With the v0.4 siege AI, working
 
 A side is **defeated when it has no headquarters, barracks or vehicle factory left** (counting ones still under construction), whether they were destroyed or captured by engineers. Refineries, armories and towers don't keep you alive. There are no tickets ([ADR 0007](adr/0007-capture-points-as-income.md)).
 
+A match can be saved at any point and picked up later: three slots and an autosave every 3 minutes, and a loaded match carries on exactly as it would have ([ADR 0044](adr/0044-save-and-load.md)).
+
 ## The map
 
 ![Overview of the map from above](img/map.jpg)

@@ -47,6 +47,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0041](0041-terrain-sight.md) | Hills, ridges and river banks block sight | Fog of war, world | Accepted |
 | [0042](0042-one-versus-two.md) | 1v2: three teams on two sides | Game flow, AI, simulation | Accepted |
 | [0043](0043-river-island-bridges-and-water.md) | The river reworked: an island with bridges, dry fords, and water with depth | World, rendering | Accepted |
+| [0044](0044-save-and-load.md) | Save and load: a whole-match snapshot that carries on exactly | Simulation, UI | Accepted |
 
 ## How the decisions connect
 
@@ -100,6 +101,7 @@ flowchart LR
       A0013[0013 Variable timestep] --> A0017
       A0013 -.->|superseded by| A0037[0037 Fixed timestep, seeded]
       A0023 -->|amended by| A0037
+      A0037 --> A0044[0044 Save and load]
       A0018 --> A0017
     end
     A0004 --> A0006

@@ -49,6 +49,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0043](0043-river-island-bridges-and-water.md) | The river reworked: an island with bridges, dry fords, and water with depth | World, rendering | Accepted |
 | [0044](0044-save-and-load.md) | Save and load: a whole-match snapshot that carries on exactly | Simulation, UI | Accepted |
 | [0045](0045-encyclopedia-from-config.md) | An in-game encyclopedia worked out from config.js | UI, docs | Accepted |
+| [0046](0046-tutorial-mission.md) | A guided tutorial match | UI, gameplay | Accepted |
 
 ## How the decisions connect
 
@@ -92,6 +93,7 @@ flowchart LR
       A0009 --> A0027[0027 Effects from config]
       A0018 --> A0045[0045 Encyclopedia]
       A0027 --> A0045
+      A0045 --> A0046[0046 Tutorial]
       A0010[0010 Scripted AI] --> A0017[0017 AI-vs-AI testing]
       A0010 -->|amended by| A0022[0022 AI sieges]
       A0022 --> A0038[0038 Skirmish, personalities]

@@ -7,6 +7,24 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.3] — 2026-12-06
+
+The tutorial (ADR 0046).
+
+### Added
+- **The tutorial:** a **Tutorial** button on the start screen starts a guided match on the Valley against a passive enemy.
+- **Ten steps:** look around, select Alpha, send it to point B, build a power plant, train a second squad, take B, take control of a soldier, go back to command, clear an enemy AT team off point C, and take C.
+- **Each step** advances when it's done, whichever way you did it.
+- **The step card:**
+  - instructions for keyboard and mouse, controller or touch, using your own bindings
+  - **More about this**, which opens the step's encyclopedia entry
+  - **Leave**
+- **The objective:** a pulsing gold ring on the ground and the minimap.
+- **The finish screen** leads to a skirmish.
+
+### Fixed
+- **Continue:** the start screen showed it even with no saved games (and it did nothing).
+
 ## [1.0.0-alpha.2] — 2026-12-06
 
 The in-game encyclopedia (ADR 0045).

@@ -45,6 +45,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0039](0039-maps-river-and-pass.md) | Three maps: a river with fords and a mountain pass join the valley | World, game flow | Accepted |
 | [0040](0040-controller-remapping.md) | Controller button remapping and a southpaw layout | Input | Accepted |
 | [0041](0041-terrain-sight.md) | Hills, ridges and river banks block sight | Fog of war, world | Accepted |
+| [0042](0042-one-versus-two.md) | 1v2: three teams on two sides | Game flow, AI, simulation | Accepted |
 
 ## How the decisions connect
 
@@ -90,6 +91,7 @@ flowchart LR
       A0010 -->|amended by| A0022[0022 AI sieges]
       A0022 --> A0038[0038 Skirmish, personalities]
       A0038 --> A0039[0039 River and pass maps]
+      A0039 --> A0042[0042 1v2, teams and sides]
       A0022 --> A0028[0028 Scouting and flanking]
       A0017 --> A0023[0023 Fast soak runs]
       A0023 --> A0022

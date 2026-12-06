@@ -123,6 +123,8 @@ sequenceDiagram
 
 The simulation always steps exactly 1/30 s. Each frame banks its time (times `?speed`) and spends it in whole ticks, then draws everything interpolated between the last two ticks. A frame more than 0.1 s behind drops the rest, so a slow machine plays in slow motion. Pause stops the ticks but keeps drawing ([ADR 0037](adr/0037-fixed-timestep-and-seeded-simulation.md)).
 
+**Teams and sides.** A team owns things (units, structures, credits, an AI commander); a side fights. You are team 0 and side 0; every other team is side 1 (`side()` and `foe()` in `config.js`). Fog, spotted flags, nav clearance maps and capture points are per side, so allies share them; economy and AI plans are per team ([ADR 0042](adr/0042-one-versus-two.md)).
+
 **Nothing drawn may change the match.** Anything random that affects the outcome draws from the seeded generator in `rng.js` (`R()`, `rr(lo, hi)`); visual randomness uses `Math.random`. Drawing code (`renderSync`, `syncUnit`, `buildingVisual`, death poses) only writes to meshes and its own visual fields. `tests/determinism_test.py` checks both.
 
 ## How a unit decides what to do
@@ -269,6 +271,7 @@ The browser tests need Python 3, Playwright and a Chromium/Chrome binary. They s
 | `?speed=N` | Runs the simulation N times faster (1–16) |
 | `?auto=1` | The AI also plays blue, which gives a hands-off AI-vs-AI match for balance testing |
 | `?fast=1` | Draws nothing and steps whole 1/30 s ticks, up to 64 per frame: a whole AI-vs-AI match takes seconds ([ADR 0023](adr/0023-fast-soak-runs.md)) |
+| `?vs=1v2` | Two allied enemy commanders (ADR 0042); per-side AI options as `?ai2=` `?diff2=` |
 | `?map=valley` / `river` / `pass` | The map for one match (ADR 0039); otherwise the one saved by the setup panel |
 | `?diff=` `?ai=` `?credits=` | Skirmish setup for one match; per side with `?ai0=` `?ai1=` `?diff0=` `?diff1=` (ADR 0038) |
 | `?seed=N` | Seeds the match, so the same seed plays the same AI-vs-AI match again; `G.seed` shows the current one ([ADR 0037](adr/0037-fixed-timestep-and-seeded-simulation.md)) |

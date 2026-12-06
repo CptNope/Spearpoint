@@ -2,23 +2,24 @@
 // screen and kept for the next match. The URL can set any of them for one match (tests, soak runs):
 //   ?diff=hard  ?ai=rusher  ?credits=5000   and per team for AI-vs-AI: ?ai0=turtle&ai1=tech  ?diff0=easy
 // 'random' picks a personality when the match starts; it's revealed at the end
-import { AI, PERSONALITIES, DIFFICULTY, START_CREDITS, MAPS, MAP_KEY } from './config.js';
+import { AI, PERSONALITIES, DIFFICULTY, START_CREDITS, MAPS, MAP_KEY, VERSUS, TEAMS } from './config.js';
 import { G } from './state.js';
 import { R } from './rng.js';
 
 const KEY = 'spearpoint.skirmish.v1';
-export const SETUP = { map: 'valley', diff: 'normal', ai: 'balanced', credits: 2000 };
-const valid = { map: v => v in MAPS, diff: v => v in DIFFICULTY, ai: v => v in PERSONALITIES || v === 'random', credits: v => START_CREDITS.some(c => c[0] === v) };
+export const SETUP = { map: 'valley', vs: '1v1', diff: 'normal', ai: 'balanced', credits: 2000 };
+const valid = { map: v => v in MAPS, vs: v => v === '1v1' || v === '1v2', diff: v => v in DIFFICULTY, ai: v => v in PERSONALITIES || v === 'random', credits: v => START_CREDITS.some(c => c[0] === v) };
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in SETUP) if (valid[k](s[k])) SETUP[k] = s[k]; } catch (e) { /* defaults */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SETUP)); } catch (e) { /* not kept */ } };
 
 const QS = new URLSearchParams(location.search);
 const q = (k, team) => QS.get(k + team) ?? QS.get(k);
 
-// fixed when the match starts: both sides' commanders. Blue's only matters with ?auto=1 (the AI plays it too)
+// fixed when the match starts: every team's commander (two enemies in 1v2, each with the chosen difficulty and personality;
+// Random picks for each separately). Blue's only matters with ?auto=1 (the AI plays it too)
 export function startMatch() {
   const credits = +q('credits', '') || SETUP.credits;
-  G.sk = { credits, sides: [0, 1].map(t => {
+  G.sk = { credits, sides: Array.from({ length: TEAMS }, (_, t) => {
     // blue is the player's own side: it's only an AI with ?auto=1, and then it's balanced/normal unless the URL says
     const own = t === 0, diff = q('diff', t) || (own ? 'normal' : SETUP.diff);
     let ai = q('ai', t) || (own ? 'balanced' : SETUP.ai);
@@ -38,16 +39,21 @@ export function aiParams(team) {
 // how much longer an AI waits between shots: only against a human (AI-vs-AI soak matches compare equals)
 export const fireFactor = team => (team === 0 || G.auto || !G.sk ? 1 : DIFFICULTY[G.sk.sides[team].diff].fire);
 // what a load of ore is worth to an AI side
-export const incomeFactor = team => (!G.sk || (team === 0 && !G.auto) ? 1 : DIFFICULTY[G.sk.sides[team].diff].income);
+// In 1v2 each enemy commander's loads are worth less (VS_INCOME): two bases already double their economy (ADR 0042)
+export const VS_INCOME = 0.55;
+export const incomeFactor = team => (!G.sk || (team === 0 && !G.auto) ? 1 : DIFFICULTY[G.sk.sides[team].diff].income * (TEAMS > 2 && team > 0 ? VS_INCOME : 1));
 // for the end screen: "Hard · Turtle (it was random)"
+// (1v2: "Hard · Turtle and Rusher (it was random)")
 export function describeEnemy() {
-  const s = G.sk && G.sk.sides[1]; if (!s) return '';
-  return `${DIFFICULTY[s.diff].name} · ${PERSONALITIES[s.ai].name}${s.hidden ? ' (it was random)' : ''}`;
+  const e = G.sk ? G.sk.sides.slice(1) : []; if (!e.length) return '';
+  const names = e.map(s => PERSONALITIES[s.ai].name);
+  return `${DIFFICULTY[e[0].diff].name} · ${names.join(' and ')}${e[0].hidden ? ' (it was random)' : ''}`;
 }
 
 /* ---------- the panel on the start screen ---------- */
 const ROWS = [
   ['map', 'Map', Object.entries(MAPS).map(([k, m]) => [k, m.name, m.blurb])],
+  ['vs', 'Opponents', [['1v1', 'One', 'One enemy commander, across the map.'], ['1v2', 'Two', 'Two allied enemy commanders, bases side by side. They share sight and capture points; each mines 45% less, since they hold two bases.']]],
   ['diff', 'Difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name, d.blurb])],
   ['ai', 'Enemy commander', [...Object.entries(PERSONALITIES).map(([k, p]) => [k, p.name, p.blurb]), ['random', 'Random', 'One of the four, revealed when the match ends.']]],
   ['credits', 'Starting credits', START_CREDITS.map(([v, n]) => [v, n, `${v.toLocaleString('en-US')} credits each.`])],
@@ -65,7 +71,9 @@ export function buildSetup(el) {
     const k = b.dataset.k; SETUP[k] = k === 'credits' ? +b.dataset.v : b.dataset.v; save(); show();
     // the world is built from the map once, at load: a different map means a fresh page (unless the URL fixes it)
     if (k === 'map' && SETUP.map !== MAP_KEY && !QS.has('map')) { el.classList.add('loading'); location.reload(); }
+    if (k === 'vs' && SETUP.vs !== VERSUS && !QS.has('vs')) { el.classList.add('loading'); location.reload(); }   // bases too (ADR 0042)
   });
   if (QS.has('map')) SETUP.map = MAP_KEY;
+  if (QS.has('vs')) SETUP.vs = VERSUS;
   show();
 }

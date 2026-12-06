@@ -92,6 +92,12 @@ Every map is point-symmetric in the same way, with bases at (0, ±170) and captu
 
 Deep water, cliffs and the ridge are impassable for every unit, and nothing can be built on them. On the river and pass maps the crossings are where fights happen, so holding the points means holding the crossings.
 
+### 1v2
+
+Pick *Two* opponents on the start screen to face two allied enemy commanders ([ADR 0042](adr/0042-one-versus-two.md)). On any map, their bases sit side by side on the far half, at (−110, 165) and (110, 165), each with its own home ore field. They share sight, gates and capture points (a point's income is split between them), and they never shoot each other. Both use the difficulty and personality you chose. You win when both are beaten.
+
+Two bases would double the enemy's economy, so in 1v2 each enemy's ore is worth 55%. That puts 1v2 on Normal just past 1v1 on Hard in AI-vs-AI tests. It's easier on the river and pass maps, where the chokepoints help you defend.
+
 ### Fog of war
 
 Each side sees only what its units and structures can see, on a 4 m grid redrawn every 0.3 s ([ADR 0032](adr/0032-grid-fog-and-artillery.md)). Ground you've never seen is nearly black; ground you've seen but can't see now is dimmed; trees, rocks and ore darken with it. The minimap carries the same shroud. Enemy units show only while one of yours can see them. Enemy structures appear once you find them and stay on the map, as last seen, after you move on. In first and third person the fog is lighter, so a soldier can still read the ground ahead.

@@ -21,7 +21,7 @@ timeline
     v0.4 Tactics : AI sieges, scouting and flanking : Pathfinding rebuild and fair map : Suppression and cover : Waypoints, control groups and stances : Repair
     v0.5 Combined arms : Power grid and engineers : Walls and gates : APC transport : Artillery and spotting
     v0.6 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep, seeded : Key rebinding : Battle feedback
-    v0.7 Content : Skirmish setup, personalities, difficulty : Two more maps : 1v2
+    v0.7 Content : Skirmish setup, personalities, difficulty : Two more maps : Terrain sight : 1v2
     v1.0 Release : Saves : Tutorial mission : Encyclopedia
 ```
 
@@ -125,7 +125,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Alerts** | S | ✅ Minimap pings, and the space bar jumps to the last alert. Shipped: located alerts for attacks, losses, units ready and squads under fire; Space or a click on the toast jumps there, again for older ones ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | **Hit decals, rubble, better deaths** | M | ✅ Visual feedback. Shipped: scorch marks where shells land, rubble where structures fall (one draw call each), soldiers falling away from the hit or thrown by blasts, tank turrets popping ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)) |
 
-## v0.7 — Content 🟡
+## v0.7 — Content ✅
 
 | Item | Size | Notes |
 |---|---|---|
@@ -134,7 +134,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Difficulty** | S | ✅ Easy, Normal, Hard, Brutal: how often the AI thinks, when it attacks, its fire rate against you and its income, each stated on screen |
 | **Two more maps: a river crossing and a mountain pass** | L | ✅ A winding river crossed at three fords, and a ridge cut by three passes; impassable water and cliffs on the nav grid; chosen on the setup screen ([ADR 0039](adr/0039-maps-river-and-pass.md)) |
 | **Terrain blocks sight** | M | ✅ Hills, the ridge and river banks block sight on the fog grid, so fog and fire agree; towers see over low crests ([ADR 0041](adr/0041-terrain-sight.md)) |
-| 1v2 | L | Needs three teams in fog, nav maps, defeat and the HUD, and a map that seats three |
+| **1v2** | L | ✅ Three teams on two sides: allies share sight, gates and points; bases side by side on any map; each enemy mines 55% in 1v2 ([ADR 0042](adr/0042-one-versus-two.md)) |
 | **Controller button remapping** | S | ✅ 25 actions, swaps on a clash, Start and panel navigation fixed so you can't lock yourself out, a southpaw stick swap, PlayStation names ([ADR 0040](adr/0040-controller-remapping.md)) |
 
 ## v1.0 — Release ⚪
@@ -216,6 +216,8 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 58 | Changing map on the start screen reloads the page, because the world is built at load | `config.js`, `skirmish.js` | Low: about a second | Rebuild the world in place if maps multiply |
 | 59 | Trees don't block sight on the fog grid (they do block shots), so you can see into a wood you can't shoot into | `fog.js` | Low | Stamp tree clusters as low walls on the fog grid if playtests want it |
 | 60 | With terrain blocking sight, about 1 match in 12 on the valley and the pass becomes a siege grind past 30 minutes: one side builds 4–5 towers and stops attacking | `ai.js` | Low: 32 of 36 on target | An AI that stops attacking should still raid; ties in with the tower question (#56) |
+| 61 | In 1v2 the two AI commanders don't coordinate: each picks its own objectives, so joint attacks happen by coincidence | `ai.js` | Low | Share a target between allied commanders |
+| 62 | 1v2's difficulty (each enemy mines 55%) was calibrated against an AI defender, not a person | `skirmish.js` | Medium | Release checklist: play 1v2 on Normal |
 
 ## Risks
 

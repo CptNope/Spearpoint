@@ -1,6 +1,6 @@
 # ADR 0038: Skirmish setup, AI personalities and difficulty
 
-- **Status:** Accepted, extended by [ADR 0039](0039-maps-river-and-pass.md) (map choice)
+- **Status:** Accepted, extended by [ADR 0039](0039-maps-river-and-pass.md) (map choice) and [ADR 0042](0042-one-versus-two.md) (1v2)
 - **Date:** 2026-12-06
 - **Area:** AI, game flow
 - **Extends:** [ADR 0022](0022-ai-siege.md) (the siege commander now reads its plan per side)

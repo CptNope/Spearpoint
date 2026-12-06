@@ -1,7 +1,7 @@
 // Enemy commander: economy, build order, production, upgrades, defence and attack waves.
 import { dxz, clamp } from './engine.js';
 import { R, rr } from './rng.js';
-import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER } from './config.js';
+import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER, TEAMS, side, foe } from './config.js';
 import { aiParams } from './skirmish.js';
 import { G, pop } from './state.js';
 import { canPlace, placeBuilding, upgradeCost, unload } from './entities.js';
@@ -9,7 +9,7 @@ import { enqueue, meets, capturable } from './sim.js';
 import { ORE, POINTS, reachable } from './world.js';
 
 let T = 1, S = null, A = AI;   // A: this commander's plan, from its personality and difficulty (ADR 0038)
-const STATES = [0, 1].map(() => ({ think: 3, waveN: 0, nextWave: A.firstWaveAt, extraTowers: 0, milT: 0, siege: null }));
+const STATES = Array.from({ length: TEAMS }, () => ({ think: 3, waveN: 0, nextWave: A.firstWaveAt, extraTowers: 0, milT: 0, siege: null }));
 // engineers aren't army: they stay home and repair (ADR 0029)
 const isArmy = s => s.team === T && !s.dead && s.type !== 'eng' && !(s.type === 'veh' && (s.units[0].type === 'harvester' || s.units[0].type === 'apc'));   // the APC is the engineers' taxi
 
@@ -86,7 +86,7 @@ export function aiTick(dt, team = 1) {
   T = team; S = STATES[team];
   if (!S.A) { S.A = aiParams(T); S.nextWave = S.A.firstWaveAt; }
   A = S.A;
-  const pl = G.players[T]; if (pl.defeated || G.players[1 - T].defeated) return;
+  const pl = G.players[T]; if (pl.defeated || G.players.every(q => !foe(q.team, T) || q.defeated)) return;
   military(dt);
   S.think -= dt; if (S.think > 0) return; S.think = A.thinkEvery;
   const mine = G.buildings.filter(b => b.alive && b.team === T);
@@ -126,7 +126,7 @@ export function aiTick(dt, team = 1) {
     // capture (ADR 0030): engineers follow a siege on a capturable objective to its rally, go in once the objective is
     // below A.captureSendAt, and while they're close the wave stops shooting it so it isn't destroyed first
     const sg = S.siege, obj = sg && sg.obj;
-    if (obj && obj.alive && obj.team !== T && capturable(obj)) {
+    if (obj && obj.alive && foe(obj.team, T) && capturable(obj)) {
       s.siegeEng = true;
       const R = sg.rallies[0], go = sg.phase !== 'gather' && obj.hp <= obj.maxhp * A.captureSendAt;
       // riding: the APC drives to the rally, then right up to the objective once it's weak, and lets them out beside it
@@ -151,14 +151,14 @@ export function aiTick(dt, team = 1) {
     if (s.inApc) { const A = s.inApc; if (dxz(A.p, anchor) < 30) unload(A); else if (!A.sq.order) A.sq.order = { type: 'move', x: anchor.exit.x, z: anchor.exit.z }; continue; }
     if (s.siegeEng) { s.siegeEng = false; s.order = null; }   // the siege ended or its objective changed hands: head home
     if (s.order) continue;
-    const hurt = mine.filter(b => b.built >= 1 && b.hp < b.maxhp * A.engineerFixBelow && !G.units.some(u => u.alive && u.team !== T && dxz(u.p, b) < A.repairSafe)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
+    const hurt = mine.filter(b => b.built >= 1 && b.hp < b.maxhp * A.engineerFixBelow && !G.units.some(u => u.alive && foe(u.team, T) && dxz(u.p, b) < A.repairSafe)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
     if (hurt) s.order = { type: 'repair', tgt: hurt };
     else if (dxz(s.leader.p, anchor) > 30) s.order = { type: 'move', x: anchor.exit.x, z: anchor.exit.z };
   }
   // repair: damaged structures with no enemy near them go on repair when there's money beyond the build-order reserve;
   // under attack, repair stops, so the AI rebuilds between waves rather than outlasting a siege
   for (const b of mine) {
-    const threatened = G.units.some(u => u.alive && u.team !== T && dxz(u.p, b) < A.repairSafe);
+    const threatened = G.units.some(u => u.alive && foe(u.team, T) && dxz(u.p, b) < A.repairSafe);
     if (b.repairing && threatened) b.repairing = false;
     else if (!b.repairing && !threatened && b.built >= 1 && b.hp < b.maxhp * A.repairBelow && pl.credits > reserve + A.repairSpare) b.repairing = true;
   }
@@ -168,13 +168,13 @@ export function aiTick(dt, team = 1) {
     if (b) enqueue(b, 'upgrade');
   }
 }
-const playerVehicles = () => G.units.filter(u => u.alive && u.team !== T && u.kind === 'veh' && u.type !== 'harvester').length;
+const playerVehicles = () => G.units.filter(u => u.alive && foe(u.team, T) && u.kind === 'veh' && u.type !== 'harvester').length;
 
 /* ---------- military: defence, raids and sieges (ADR 0022) ---------- */
 const WIN = ['hq', 'barracks', 'factory'];
 const isTower = b => b.type === 'gtower' || b.type === 'ctower';
 // the AI plans only with enemy structures it has spotted (ADR 0028)
-const knows = b => b.team === T || b.spotted[T];
+const knows = b => !foe(b.team, T) || b.spotted[side(T)];   // allies share what they've spotted (ADR 0042)
 const towerRange = b => WEAPONS[BUILDINGS[b.type].weapon].range * BUILDINGS[b.type].lvlRange[b.lvl - 1];
 // fraction of a full-strength squad still standing (measured against the roster size, so merged squads count right)
 export function strength(s) {
@@ -204,14 +204,15 @@ function regroup(broken) {
 }
 const POWER = { tank: 4, scout: 1.5 };
 const armyPower = team => G.units.reduce((n, u) => n + (u.alive && u.team === team && u.type !== 'harvester' ? POWER[u.type] || 1 : 0), 0);
-export const dominant = team => armyPower(team) > (STATES[team].A || AI).dominance * Math.max(1, armyPower(1 - team));
+const foePower = team => G.players.reduce((n, q) => n + (foe(q.team, team) ? armyPower(q.team) : 0), 0);
+export const dominant = team => armyPower(team) > (STATES[team].A || AI).dominance * Math.max(1, foePower(team));
 
 // the enemy production building or HQ that is cheapest to reach: fewest tower guns nearby, then nearest
 function pickObjective(from) {
   let best = null, bs = 1e9;
   for (const b of G.buildings) {
-    if (!b.alive || b.team === T || !WIN.includes(b.type) || !knows(b)) continue;
-    const guard = G.buildings.filter(t => t.alive && t.team === b.team && isTower(t) && knows(t) && dxz(t, b) < towerRange(t) + 15).reduce((n, t) => n + (t.type === 'ctower' ? 1.6 : 1) * t.lvl, 0);
+    if (!b.alive || !foe(b.team, T) || !WIN.includes(b.type) || !knows(b)) continue;
+    const guard = G.buildings.filter(t => t.alive && !foe(t.team, b.team) && isTower(t) && knows(t) && dxz(t, b) < towerRange(t) + 15).reduce((n, t) => n + (t.type === 'ctower' ? 1.6 : 1) * t.lvl, 0);
     const score = guard * 60 + dxz(b, from);
     if (score < bs) { bs = score; best = b; }
   }
@@ -220,7 +221,7 @@ function pickObjective(from) {
 // a point on the line from the objective back toward `from`, outside every enemy tower's reach
 function rallyFor(obj, from) {
   const d = dxz(obj, from) || 1, ux = (from.x - obj.x) / d, uz = (from.z - obj.z) / d;
-  const towers = G.buildings.filter(t => t.alive && t.team === obj.team && isTower(t) && knows(t));
+  const towers = G.buildings.filter(t => t.alive && !foe(t.team, obj.team) && isTower(t) && knows(t));
   for (let r = 80; r < d; r += 8) {
     const x = obj.x + ux * r, z = obj.z + uz * r;
     if (towers.every(t => dxz(t, { x, z }) > towerRange(t) + A.rallyClear)) return { x, z };
@@ -229,8 +230,8 @@ function rallyFor(obj, from) {
 }
 // what the wave shoots next: towers guarding the objective (nearest the rally first), then the objective
 function siegeTarget(sg, rally = sg.rally) {
-  if (!sg.obj.alive || sg.obj.team === T) { const o = pickObjective(sg.rally); if (!o) return null; sg.obj = o; }   // destroyed or captured: next objective
-  const guards = G.buildings.filter(t => t.alive && t.team === sg.obj.team && isTower(t) && knows(t) && dxz(t, sg.obj) < towerRange(t) + 20).sort((a, b) => dxz(a, rally) - dxz(b, rally));
+  if (!sg.obj.alive || !foe(sg.obj.team, T)) { const o = pickObjective(sg.rally); if (!o) return null; sg.obj = o; }   // destroyed or captured: next objective
+  const guards = G.buildings.filter(t => t.alive && !foe(t.team, sg.obj.team) && isTower(t) && knows(t) && dxz(t, sg.obj) < towerRange(t) + 20).sort((a, b) => dxz(a, rally) - dxz(b, rally));
   const t = guards[0] || sg.obj;
   return breachFor(t, rally) || t;
 }
@@ -239,7 +240,7 @@ function siegeTarget(sg, rally = sg.rally) {
 function breachFor(t, rally) {
   if (reachable(rally.x, rally.z, t.x, t.z, VEHICLES.tank.radius, T)) return null;
   let best = null, bd = 1e9;
-  for (const w of G.buildings) { if (!w.alive || w.team === T || !w.B.wall) continue; const d = dxz(w, rally) + dxz(w, t); if (d < bd) { bd = d; best = w; } }
+  for (const w of G.buildings) { if (!w.alive || !foe(w.team, T) || !w.B.wall) continue; const d = dxz(w, rally) + dxz(w, t); if (d < bd) { bd = d; best = w; } }
   return best;
 }
 const note = msg => { if (G.aiDebug) (G.aiLog = G.aiLog || []).push(`${Math.round(G.time)} T${T} ${msg}`); };
@@ -279,7 +280,7 @@ function military(dt) {
 
   // defence: an enemy near the base pulls in nearby squads that aren't on a siege
   let threat = null;
-  for (const u of G.units) if (u.alive && u.team !== T && mine.some(b => dxz(b, u.p) < A.defendRadius + b.r)) { threat = u; break; }
+  for (const u of G.units) if (u.alive && foe(u.team, T) && mine.some(b => dxz(b, u.p) < A.defendRadius + b.r)) { threat = u; break; }
   if (threat) for (const s of army) if (!s.wave && !s.scouting && s.leader && dxz(s.leader.p, threat.p) < 160 && (!s.order || s.order.type !== 'amove' || dxz(s.order, threat.p) > 25)) s.order = { type: 'amove', x: threat.p.x + rr(-5, 5), z: threat.p.z + rr(-5, 5) };
 
   // siege: launch, gather, assault
@@ -364,7 +365,7 @@ function military(dt) {
   let raiders = army.filter(s => s.raid && !s.dead).length;
   for (const s of army) {
     if (s.order || s.wave || s.scouting || !s.leader) continue;
-    const pts = POINTS.filter(p => p.own !== T).sort((a, b) => dxz(a, s.leader.p) - dxz(b, s.leader.p));
+    const pts = POINTS.filter(p => p.own !== side(T)).sort((a, b) => dxz(a, s.leader.p) - dxz(b, s.leader.p));
     if (raiders < 2 && pts.length && s.type !== 'veh' && healthy(s)) { s.raid = true; raiders++; const p = pts[0]; s.order = { type: 'amove', x: p.x + rr(-4, 4), z: p.z + rr(-4, 4) }; continue; }
     if (s.raid) { if (pts.length) { const p = pts[0]; s.order = { type: 'amove', x: p.x + rr(-4, 4), z: p.z + rr(-4, 4) }; } continue; }
     if (s.type === 'veh' && factory && !ready(s)) { if (dxz(s.leader.p, factory) > ECON.repairRange) toFactory(s, factory); continue; }   // damaged vehicles wait at the factory

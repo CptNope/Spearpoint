@@ -1,6 +1,6 @@
 // The simulation tick: movement, pathing, harvesting, combat, projectiles, construction, production, economy.
 import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp, TAU } from './engine.js';
-import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI, ENGINEER, TRANSPORT } from './config.js';
+import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI, ENGINEER, TRANSPORT, side, foe } from './config.js';
 import { G, pop, powerOf, supplyOf } from './state.js';
 import { R, rr } from './rng.js';
 import { fireFactor, incomeFactor } from './skirmish.js';
@@ -121,7 +121,7 @@ export const capturable = b => b.isBuilding && b.alive && b.built >= 1 && !ENGIN
 const needsFix = (t, team) => t.alive && t.team === team && t.hp < t.maxhp - 0.5 && (t.isBuilding ? t.built >= 1 : t.kind === 'veh');
 function engTargetValid(sq, o) {
   const t = o.tgt; if (!t || !t.alive) return false;
-  return o.type === 'capture' ? t.team !== sq.team && capturable(t) : needsFix(t, sq.team);
+  return o.type === 'capture' ? foe(t.team, sq.team) && capturable(t) : needsFix(t, sq.team);
 }
 // a squad whose leader has reached its APC goes aboard (outside the per-unit loops, since boarding edits G.units)
 function transportTick() {
@@ -174,7 +174,7 @@ function stanceTick(sq, dt) {
   // nearest enemy we can see, near the post (defensive) or near the squad (aggressive)
   const c = defend ? P : L.p, reach = defend ? (L.W ? L.W.range : 40) + STANCE.defendExtra : STANCE.chase;
   let e = null, bd = reach;
-  for (const t of G.units) { if (!t.alive || t.team === sq.team || (sq.team === 0 && !t.seen)) continue; const d = Math.hypot(t.p.x - c.x, t.p.z - c.z); if (d < bd) { bd = d; e = t; } }
+  for (const t of G.units) { if (!t.alive || !foe(t.team, sq.team) || (sq.team === 0 && !t.seen)) continue; const d = Math.hypot(t.p.x - c.x, t.p.z - c.z); if (d < bd) { bd = d; e = t; } }
   if (e) sq.order = { type: 'amove', x: e.p.x, z: e.p.z, auto: 'chase' };
   // nothing to fight: a defensive squad walks back to its post however its chase ended; an aggressive one stops
   else if (sq.order && sq.order.auto === 'fix') return;   // engineers busy repairing nearby stay on the job
@@ -310,8 +310,8 @@ function findIndirect(u, W, team) {
   const o = u.sq ? u.sq.order : null, fav = o && o.type === 'attack' ? o.tgt : null, pref = W.pref;
   let best = null, bd = 1e9;
   const consider = (t, d, k) => { if (d < W.minRange || d > W.range) return; let s = d * pref[k]; if (t === fav || t.sq === fav?.sq) s *= 0.2; if (t.isBuilding && t.B.weapon) s *= 0.6; if (s < bd) { bd = s; best = t; } };
-  for (const e of G.units) if (e.alive && e.team !== team && visibleTo(team, e.p.x, e.p.z)) consider(e, dxz(e.p, u.p), e.kind === 'veh' ? 'veh' : 'inf');
-  for (const b of G.buildings) if (b.alive && b.team !== team && b.spotted[team] && !(b.spare && b.spare.team === team && G.time < b.spare.until)) consider(b, dxz(b, u.p), 'bld');
+  for (const e of G.units) if (e.alive && foe(e.team, team) && visibleTo(team, e.p.x, e.p.z)) consider(e, dxz(e.p, u.p), e.kind === 'veh' ? 'veh' : 'inf');
+  for (const b of G.buildings) if (b.alive && foe(b.team, team) && b.spotted[side(team)] && !(b.spare && b.spare.team === team && G.time < b.spare.until)) consider(b, dxz(b, u.p), 'bld');
   return best;
 }
 function findTarget(u, from, W, team) {
@@ -319,12 +319,12 @@ function findTarget(u, from, W, team) {
   const o = u.sq ? u.sq.order : null, fav = o && o.type === 'attack' ? o.tgt : null, c = [];
   const pref = W.pref || { inf: 1, veh: 1.15, bld: 1.6 };
   for (const e of G.units) {
-    if (!e.alive || e.team === team) continue;
+    if (!e.alive || !foe(e.team, team)) continue;
     let d = dxz(e.p, from); if (d > W.range) continue;
     d *= pref[e.kind === 'veh' ? 'veh' : 'inf']; if (e.sq === fav?.sq) d *= 0.5; if (e === G.P) d *= 0.85; c.push([d, e]);
   }
   for (const b of G.buildings) {
-    if (!b.alive || b.team === team) continue;
+    if (!b.alive || !foe(b.team, team)) continue;
     if (b.spare && b.spare.team === team && G.time < b.spare.until) continue;   // our engineers are about to capture it (AI, ADR 0030)
     let d = dxz(b, from) - b.r; if (d > W.range) continue;
     d = Math.max(1, d) * pref.bld + 8; if (b === fav) d *= 0.2; c.push([d, b]);
@@ -375,7 +375,7 @@ export const pinned = u => u.kind === 'inf' && u !== G.P && (u.sup || 0) >= COMB
 export function suppressAt(pos, r, amt, src) {
   if (!amt) return;
   for (const e of G.units) {
-    if (!e.alive || e.kind !== 'inf' || e.team === src.team) continue;
+    if (!e.alive || e.kind !== 'inf' || !foe(e.team, src.team)) continue;
     const d = Math.hypot(e.p.x - pos.x, e.p.z - pos.z); if (d > r) continue;
     e.sup = Math.min(1, (e.sup || 0) + amt * (1 - 0.5 * d / r)); e.supT = G.time;
     const s = src.isBuilding ? src : src.p; e.supFrom = { x: s.x, z: s.z };
@@ -459,12 +459,12 @@ function updateProjectiles(dt) {
       if (pr.hitT && pr.hitT.alive) damage(pr.hitT, pr.dmg, pr.src, sp ? pr.to : null);
       explosion(pr.to, pr.W.arc ? 1.7 : pr.W.proj === 'shell' ? 0.9 : 0.6);
       if (sp && pr.W.splashBld) for (const b of G.buildings) {   // artillery splash reaches structures too
-        if (!b.alive || b.team === pr.team || b === pr.hitT) continue;
+        if (!b.alive || !foe(b.team, pr.team) || b === pr.hitT) continue;
         const d = Math.max(0, Math.hypot(b.x - pr.to.x, b.z - pr.to.z) - b.r); if (d < sp) damage(b, pr.base * 0.5 * (1 - d / sp) * pr.W.vs.bld, pr.src);
       }
       suppressAt(pr.to, (pr.W.splash || 1.5) * 2, pr.W.sup, pr.src);
       if (sp) for (const e of G.units) {
-        if (!e.alive || e.team === pr.team || e === pr.hitT) continue;
+        if (!e.alive || !foe(e.team, pr.team) || e === pr.hitT) continue;
         const d = e.p.distanceTo(pr.to); if (d < sp) damage(e, pr.base * 0.5 * (1 - d / sp) * pr.W.vs[tclass(e)], pr.src, pr.to);
       }
     }
@@ -592,7 +592,7 @@ function separate() {
     }
   }
   for (const a of A) {
-    eachObs(a.p.x, a.p.z, o => { if (o.gate === a.team) return; const dx = a.p.x - o.x, dz = a.p.z - o.z, d = Math.hypot(dx, dz), m = o.r + a.radius; if (d < m && d > 1e-4) { a.p.x = o.x + dx / d * m; a.p.z = o.z + dz / d * m; if (a.kind === 'veh') a.vel *= 0.9; } });
+    eachObs(a.p.x, a.p.z, o => { if (o.gate === side(a.team)) return; const dx = a.p.x - o.x, dz = a.p.z - o.z, d = Math.hypot(dx, dz), m = o.r + a.radius; if (d < m && d > 1e-4) { a.p.x = o.x + dx / d * m; a.p.z = o.z + dz / d * m; if (a.kind === 'veh') a.vel *= 0.9; } });
     // water and cliffs (ADR 0039): paths avoid them, but a unit you drive can push into them; slide along the edge instead
     // (the unit you drive gets the exact edge; everyone else follows paths through clear 2 m nav cells)
     const stop = a === G.P ? terrainBlocked : groundBlocked;
@@ -603,10 +603,15 @@ function separate() {
     a.p.x = clamp(a.p.x, -EDGE, EDGE); a.p.z = clamp(a.p.z, -EDGE, EDGE); a.p.y = groundY(a.p.x, a.p.z);
   }
 }
+// a point's income goes to its side, split evenly between the commanders still standing (1v2, ADR 0042)
+function paySide(sd, amt) {
+  const live = G.players.filter(pl => side(pl.team) === sd && !pl.defeated), n = live.length || 1;
+  for (const pl of live) pl.credits += amt / n;
+}
 function capture(dt) {
   for (const p of POINTS) {
     let c0 = 0, c1 = 0;
-    for (const u of G.units) if (u.alive && u.kind === 'inf' && dxz(u.p, p) < 10) { if (u.team) c1++; else c0++; }
+    for (const u of G.units) if (u.alive && u.kind === 'inf' && dxz(u.p, p) < 10) { if (side(u.team)) c1++; else c0++; }   // points belong to sides
     const r = ECON.captureRate;
     if (c0 && !c1) p.prog = Math.min(1, p.prog + dt * r * Math.min(c0, 4));
     else if (c1 && !c0) p.prog = Math.max(-1, p.prog - dt * r * Math.min(c1, 4));
@@ -614,7 +619,7 @@ function capture(dt) {
     const was = p.own;
     if (p.prog >= 1) p.own = 0; else if (p.prog <= -1) p.own = 1; else if ((p.own === 0 && p.prog <= 0) || (p.own === 1 && p.prog >= 0)) p.own = -1;
     if (was !== p.own) { if (p.own === 0) toast('Point ' + p.n + ' captured: +' + ECON.pointIncome + ' credits/s', 'good'); else if (p.own === 1) toast('Enemy took point ' + p.n, 'bad'); else toast('Point ' + p.n + ' neutralised'); }
-    if (p.own >= 0) { G.players[p.own].credits += ECON.pointIncome * dt; p.acc = (p.acc || 0) + ECON.pointIncome * dt; }
+    if (p.own >= 0) { paySide(p.own, ECON.pointIncome * dt); p.acc = (p.acc || 0) + ECON.pointIncome * dt; }
     const c = p.own < 0 ? 0xf2e6cc : TEAM[p.own].color;
     p.ring.material.color.setHex(c); p.disc.material.color.setHex(Math.abs(p.prog) > 0.02 ? TEAM[p.prog > 0 ? 0 : 1].color : 0xf2e6cc);
     p.disc.material.opacity = 0.1 + Math.abs(p.prog) * 0.16; p.flag.material.color.setHex(c); p.flag.position.y = p.y + 1.5 + Math.abs(p.prog) * 5.8; p.flag.rotation.y = Math.sin(G.time * 2 + p.x) * 0.25;
@@ -629,11 +634,11 @@ let spotT = 0, oreT = 0;
 // (b.spotted[team]), which is all the AI may plan with (ADR 0028)
 function spotting(dt) {
   spotT -= dt; if (spotT > 0) return; spotT = 0.3;
-  for (const t of [0, 1]) {
+  for (const t of [0, 1]) {   // sides (ADR 0042)
     stamp(t);
-    if (t === 0) for (const e of G.units) if (e.alive && e.team === 1) e.seen = visibleTo(0, e.p.x, e.p.z);
-    for (const b of G.buildings) if (b.alive && b.team !== t && !b.spotted[t] && visibleTo(t, b.x, b.z, b.r)) b.spotted[t] = true;
-    if (t === 0) for (const b of G.buildings) if (b.alive && b.team === 1) { b.seen = visibleTo(0, b.x, b.z, b.r); if (b.seen) b.known = true; }
+    if (t === 0) for (const e of G.units) if (e.alive && side(e.team) === 1) e.seen = visibleTo(0, e.p.x, e.p.z);
+    for (const b of G.buildings) if (b.alive && side(b.team) !== t && !b.spotted[t] && visibleTo(t, b.x, b.z, b.r)) b.spotted[t] = true;
+    if (t === 0) for (const b of G.buildings) if (b.alive && side(b.team) === 1) { b.seen = visibleTo(0, b.x, b.z, b.r); if (b.seen) b.known = true; }
   }
   refreshFogTexture();
 }
@@ -726,7 +731,7 @@ function buildingVisual(b, dt) {
   if (m.fl) { b.flash = (b.flash || 0) - dt; m.fl.visible = b.flash > 0; }
   // gates slide open while any of their own side's units are close, and shut again after
   if (m.doors && b.alive) {
-    let near = false; for (const u of G.units) if (u.alive && u.team === b.team && Math.abs(u.p.x - b.x) < 9 && Math.abs(u.p.z - b.z) < 9 && Math.hypot(u.p.x - b.x, u.p.z - b.z) < 8) { near = true; break; }
+    let near = false; for (const u of G.units) if (u.alive && !foe(u.team, b.team) && Math.abs(u.p.x - b.x) < 9 && Math.abs(u.p.z - b.z) < 9 && Math.hypot(u.p.x - b.x, u.p.z - b.z) < 8) { near = true; break; }
     b.open = clamp((b.open || 0) + (near ? 2 : -1.2) * dt, 0, 1);
     m.doors.forEach((d, i) => { d.position.x = (i ? 1 : -1) * (1.75 + b.open * 2.4); });
   }

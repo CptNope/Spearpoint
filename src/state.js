@@ -1,5 +1,5 @@
 // Shared mutable game state. Every system reads and writes through G.
-import { ECON, POWER } from './config.js';
+import { TEAMS, ECON, POWER } from './config.js';
 
 export const G = {
   alerts: [], alertIdx: -1,   // alerts: newest first (hud.js alert())
@@ -17,7 +17,7 @@ export const G = {
   units: [], squads: [], buildings: [], projectiles: [],
   selB: null,                               // selected building
   placing: null,                            // { type, ghost, ok, x, z }
-  players: [0, 1].map(t => ({
+  players: Array.from({ length: TEAMS }, (_, t) => ({
     team: t, credits: ECON.startCredits, mined: 0, incomeLog: [], research: {}, researching: {},
     defeated: false, callIdx: 0, power: { supply: 0, draw: 0, f: 1 },   // power: refreshed every tick by sim.js
   })),

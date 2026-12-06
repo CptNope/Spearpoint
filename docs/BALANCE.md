@@ -201,4 +201,5 @@ Credits per minute for one harvester as a function of how far the field is from 
 | 2026-12-06 | Pass map: central pass about 14 → 20 m, flank passes about 30 → 36 m | Let waves arrive together | Pass 10 of 12 on target, median 15.5, one 49:37 siege grind (blue built 5 towers and stopped attacking). All maps: 32 of 36 |
 | 2026-12-06 | 1v2, enemies' ore at full value | v0.7 (ADR 0042); one Normal AI against two | Enemies won 12 of 12, median 7.0. Two Easy enemies: 12 of 12, median 8.6 |
 | 2026-12-06 | 1v2: each enemy's ore worth 70% | Two bases double the economy | 12 of 12, median 10.6 (like 1v1 Brutal) |
+| 2026-12-06 | River reworked: B on an island reached by two bridges, A and C on dry gravel fords (ADR 0043) | Points stood in the water; bridges add a chokepoint | River 11 of 12 on target, median 18.1 (was 15.3), blue 4. 1v2 on the river: enemies 6 of 6. B changes hands in traced matches |
 | 2026-12-06 | 1v2: each enemy's ore worth 55% (`VS_INCOME`) | Aim near 1v1 Hard | Valley 11 of 12, median 14.1; River 4 of 6; Pass 3 of 6. 1v1 unchanged: 12 of 12 on target, median 16.7 |

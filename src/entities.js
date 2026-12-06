@@ -3,7 +3,7 @@ import { THREE, V, fwd, rgt, rand, dxz, wrapA } from './engine.js';
 import { INFANTRY, VEHICLES, BUILDINGS, WEAPONS, SQUADS, SLOTS, CALLS, ECON, MAP, RESEARCH, UPGRADE, WALL, TRANSPORT, upgradeCostFor, side, foe } from './config.js';
 import { G } from './state.js';
 import { R, rr } from './rng.js';
-import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, cutOffNow, navVersion, groundBlocked } from './world.js';
+import { groundY, addObs, removeObs, POINTS, ORE, EDGE, walkable, OBS, wouldCutOff, cutOffNow, navVersion, groundBlocked, onBridge } from './world.js';
 import { makeInfantry, makeVehicle, makeBuilding } from './models.js';
 import { explosion, sound, rubble } from './fx.js';
 import { toast, alert } from './hud.js';
@@ -232,6 +232,7 @@ export function canPlace(team, type, x, z) {
   // leave a lane a tank fits through, so bases don't turn into mazes (ADR 0024)
   for (const b of G.buildings) if (b.alive && Math.hypot(b.x - x, b.z - z) < b.r + B.r + ECON.buildingGap) return 'Too close: leave room for vehicles';
   // no building in the river or on the ridge: every point of the footprint, plus a ring around it (ADR 0039)
+  if (onBridge(x, z, B.r + 2)) return 'Can\'t build on a bridge';
   for (let a = 0; a < 12; a++) for (const k of [0, 0.6, 1.05]) if (groundBlocked(x + Math.cos(a * 0.524) * B.r * k, z + Math.sin(a * 0.524) * B.r * k)) return 'Can\'t build on water or cliffs';
   for (const o of OBS) if (!o.ref && Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.5) return 'Trees or rocks are in the way';
   for (const f of ORE) if (Math.hypot(f.x - x, f.z - z) < f.r + B.r + 2) return 'Blocks an ore field';

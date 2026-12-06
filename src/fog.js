@@ -3,7 +3,7 @@
 // "can this side see that spot?" is then one array lookup. Your side's grid also darkens the ground and the minimap.
 import { THREE, scene } from './engine.js';
 import { G } from './state.js';
-import { SIZE, HALF, terrain, hgt, WATER } from './world.js';
+import { SIZE, HALF, terrain, sightY } from './world.js';
 import { VISION, side } from './config.js';
 
 export const FC = 4, NF = Math.round(SIZE / FC);   // 110 × 110 cells
@@ -35,7 +35,7 @@ export function eyeOf(e) {
    Terrain only: trees and structures don't block sight. Ground heights per cell are fixed, so they're sampled once. */
 const FH = new Float32Array(NF * NF);
 // over the river, sight skims the water, not the riverbed
-for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) FH[j * NF + i] = Math.max(hgt(-HALF + (i + 0.5) * FC, -HALF + (j + 0.5) * FC), WATER ?? -Infinity);
+for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) FH[j * NF + i] = sightY(-HALF + (i + 0.5) * FC, -HALF + (j + 0.5) * FC);   // and over bridge decks (ADR 0043)
 const TARGET = 1.5, STEP = FC * 0.7, RAYS = new Map();
 function rays(r) {   // unit directions, spaced so neighbouring rays are under a cell apart at the edge of sight
   const n = Math.max(24, Math.ceil(2 * Math.PI * r / (FC * 0.8))); if (RAYS.has(n)) return RAYS.get(n);
@@ -104,6 +104,8 @@ export function initFog() {
   scene.traverse(o => { if (o.isMesh && o.material && (o.material.isMeshStandardMaterial || o.material.isMeshLambertMaterial)) mats.add(o.material); });
   mats.add(terrain.material);
   for (const m of mats) fogMaterial(m);
+  // custom shaders that darken themselves (the river, ADR 0043) get the same fog texture and strength
+  scene.traverse(o => { if (o.isMesh && o.material && o.material.userData.fogOfWar) Object.assign(o.material.uniforms, { fogTex: U.fogTex, fogAmt: U.fogAmt }); });
   refreshFogTexture();
 }
 // full strength in the command view; light in first and third person, where the soldier's eyes matter more

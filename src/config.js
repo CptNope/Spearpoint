@@ -16,9 +16,9 @@ export const MAPS = {
     points: [{ n: 'A', x: -112, z: -12 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 112, z: 12 }],
     ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -66, z: -62 }, { x: 66, z: 62 }, { x: -160, z: 70 }, { x: 160, z: -70 }],
     bags: [[40, -70], [-70, -50], [130, -80], [-20, -110]], woods: 17, rocks: 35 },
-  river: { name: 'River crossing', blurb: 'A river splits the map. Ground forces cross only at three fords, and the capture points sit on them.',
+  river: { name: 'River crossing', blurb: 'A river splits the map. Cross at two gravel fords on the flanks, or over the bridges to the island in the middle.',
     size: 440, seg: 110, bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }], terrain: 'river',
-    points: [{ n: 'A', x: -110, z: 16.33 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 110, z: -16.33 }],   // on the fords
+    points: [{ n: 'A', x: -110, z: 16.33 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 110, z: -16.33 }],   // A, C on the fords; B on the island (ADR 0043)
     ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -60, z: -66 }, { x: 60, z: 66 }, { x: 170, z: -62 }, { x: -170, z: 62 }],
     bags: [[-110, -34], [0, -26], [110, -48], [-60, -100]], woods: 22, rocks: 26 },
   pass: { name: 'Mountain pass', blurb: 'A ridge splits the map and blocks sight. Three passes cross it: a narrower one in the middle and two wider ones on the flanks.',

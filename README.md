@@ -2,7 +2,7 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.7.0 · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 0.7.1 · keyboard and mouse, controller, or touch · no build step
 
 ![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
 
@@ -45,7 +45,7 @@ A base-building real-time strategy game in the browser, built with Three.js. Har
 
 | | |
 |---|---|
-| **Three maps** | Valley (open ground), River crossing (three fords over a river), Mountain pass (a ridge cut by three passes). Pick one on the start screen with the enemy's difficulty and commander, and play against one enemy or two allied ones (1v2). Hills and the ridge block sight. |
+| **Three maps** | Valley (open ground), River crossing (two fords and an island reached by bridges), Mountain pass (a ridge cut by three passes). Pick one on the start screen with the enemy's difficulty and commander, and play against one enemy or two allied ones (1v2). Hills and the ridge block sight. |
 | **Economy** | Harvesters mine gold ore and unload at refineries. Build refineries beside any ore field to expand. Capture points A/B/C pay +2 credits/s each. Power plants keep the base running: outgrow your power and everything works at half speed. |
 | **Base building** | Headquarters, power plant, refinery, barracks, vehicle factory, armory, gun tower, cannon tower, and walls with gates that open only for your side. Place them with a ghost preview that checks build radius, slope and overlaps. |
 | **Upgrades** | Every structure has three levels. Upgrades unlock AT teams and battle tanks, speed up production, and harden defences. The armory researches four army-wide upgrades. |
@@ -103,7 +103,7 @@ flowchart LR
 | [Balance](docs/BALANCE.md) | Generated DPS, time-to-kill and harvester income tables, known balance problems with options, and the balance log |
 | [Controls](docs/CONTROLS.md) | Every input in every mode, for keyboard and mouse, controller and touch |
 | [Architecture](docs/ARCHITECTURE.md) | Module map, entity model, frame loop, unit decision flow, navigation, rendering budget, a "where to change what" cookbook |
-| [Decision records](docs/adr/README.md) | 42 ADRs with a relationship diagram and a template |
+| [Decision records](docs/adr/README.md) | 43 ADRs with a relationship diagram and a template |
 | [Roadmap](docs/ROADMAP.md) | Now/next/later, milestones with acceptance criteria, dependencies, **known issues**, risks, targets |
 | [Testing](docs/TESTING.md) | Smoke test, AI-vs-AI soak test, release checklist |
 | [Contributing](CONTRIBUTING.md) | Workflow and definition of done |

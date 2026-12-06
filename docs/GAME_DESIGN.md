@@ -87,7 +87,7 @@ Every map is point-symmetric in the same way, with bases at (0, ±170) and captu
 | Map | What splits it | Crossings | Capture points |
 |---|---|---|---|
 | Valley | Nothing: rolling open ground | Anywhere | A (−112, −12), B (0, 0), C (112, 12) |
-| River crossing | A river 22 m wide and 5.5 m deep, winding through the middle | Three shallow fords, about 20 m wide | On the fords: (−110, 16.3), (0, 0), (110, −16.3) |
+| River crossing | A river 22 m wide and 5.5 m deep, winding through the middle, widening round an island | Two dry gravel fords on the flanks, and two bridges (9 m wide) to the island in the middle ([ADR 0043](adr/0043-river-island-bridges-and-water.md)) | A and C on the fords (−110, 16.3), (110, −16.3); B on the island (0, 0) |
 | Mountain pass | A ridge of about 20–34 m | A narrower central pass (about 20 m) and two flank passes (about 36 m) | In the passes: (−128, 10), (0, 0), (128, −10) |
 
 Deep water, cliffs and the ridge are impassable for every unit, and nothing can be built on them. On the river and pass maps the crossings are where fights happen, so holding the points means holding the crossings.

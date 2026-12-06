@@ -5,7 +5,34 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- v0.7: two more maps, skirmish setup, AI personalities and difficulty, controller remapping.
+- Rest of v0.7: two more maps with map choice, 1v2, controller remapping.
+
+## [0.7.0-alpha.1] — 2026-12-06
+
+Skirmish setup, AI personalities and difficulty (ADR 0038).
+
+### Added
+- **Skirmish panel** on the start screen: difficulty, enemy commander and starting credits. Each choice is explained, and the choice is kept for next time.
+- **Four enemy commanders,** or Random (revealed on the end screen):
+  - **Balanced:** the standard plan.
+  - **Turtle:** upgraded towers and armour, then late, large waves.
+  - **Rusher:** early, frequent infantry waves.
+  - **Tech:** early research, then armour.
+- **Four difficulties:**
+  - **Easy:** slower to act and attack, fires 35% slower, 75% income.
+  - **Normal:** as before.
+  - **Hard:** quicker, full fire rate, 120% income.
+  - **Brutal:** acts every second, attacks early, 145% income.
+- **Starting credits:** 2,000, 5,000 or 10,000.
+- **URL options** for one match: `?diff=`, `?ai=` and `?credits=`, and per side (`?ai0=`, `?ai1=`, `?diff0=`, `?diff1=`) for AI-vs-AI.
+- `tests/skirmish_test.py`: 14 checks.
+
+### Changed
+- **The end screen** names the enemy you fought.
+
+### Known issues
+- **Towers are poor value** (#56): AI plans that spent most on towers lost every game. Game balance is unchanged; the personalities were tuned around it.
+
 
 ## [0.6.1] — 2026-12-05
 

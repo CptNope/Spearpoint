@@ -2,13 +2,14 @@
 import { dxz, clamp } from './engine.js';
 import { R, rr } from './rng.js';
 import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER } from './config.js';
+import { aiParams } from './skirmish.js';
 import { G, pop } from './state.js';
 import { canPlace, placeBuilding, upgradeCost, unload } from './entities.js';
 import { enqueue, meets, capturable } from './sim.js';
 import { ORE, POINTS, reachable } from './world.js';
 
-let T = 1, S = null;
-const STATES = [0, 1].map(() => ({ think: 3, waveN: 0, nextWave: AI.firstWaveAt, extraTowers: 0, milT: 0, siege: null }));
+let T = 1, S = null, A = AI;   // A: this commander's plan, from its personality and difficulty (ADR 0038)
+const STATES = [0, 1].map(() => ({ think: 3, waveN: 0, nextWave: A.firstWaveAt, extraTowers: 0, milT: 0, siege: null }));
 // engineers aren't army: they stay home and repair (ADR 0029)
 const isArmy = s => s.team === T && !s.dead && s.type !== 'eng' && !(s.type === 'veh' && (s.units[0].type === 'harvester' || s.units[0].type === 'apc'));   // the APC is the engineers' taxi
 
@@ -41,7 +42,7 @@ function tryBuild(pl, mine, anchor) {
   const have = t => mine.filter(b => b.type === t).length, lvls = t => mine.filter(b => b.type === t).reduce((n, b) => n + b.lvl - 1, 0);
   const need = { hq: 1, refinery: 1, barracks: 1 }, needUp = {};
   let next = null;
-  for (const it of AI.buildOrder) {
+  for (const it of A.buildOrder) {
     if (it.startsWith('res:')) { const k = it.slice(4); if (!pl.research[k] && !pl.researching[k]) { next = it; break; } continue; }
     if (it.startsWith('up:')) { const t = it.slice(3); needUp[t] = (needUp[t] || 0) + 1; if (have(t) && lvls(t) < needUp[t] + (mine.some(b => b.type === t && b.queue.some(q => q.kind === 'upgrade')) ? -1 : 0)) { next = it; break; } }
     else { need[it] = (need[it] || 0) + 1; if (have(it) < need[it]) { next = it; break; } }
@@ -83,9 +84,11 @@ function tryBuild(pl, mine, anchor) {
 
 export function aiTick(dt, team = 1) {
   T = team; S = STATES[team];
+  if (!S.A) { S.A = aiParams(T); S.nextWave = S.A.firstWaveAt; }
+  A = S.A;
   const pl = G.players[T]; if (pl.defeated || G.players[1 - T].defeated) return;
   military(dt);
-  S.think -= dt; if (S.think > 0) return; S.think = AI.thinkEvery;
+  S.think -= dt; if (S.think > 0) return; S.think = A.thinkEvery;
   const mine = G.buildings.filter(b => b.alive && b.team === T);
   const anchor = mine.find(b => b.type === 'hq') || mine[0]; if (!anchor) return;
   const idle = t => mine.find(b => b.type === t && b.built >= 1 && b.queue.length === 0);
@@ -93,21 +96,21 @@ export function aiTick(dt, team = 1) {
   // economy: keep harvesters topped up
   const refs = mine.filter(b => b.type === 'refinery' && b.built >= 1).length;
   const harv = G.units.filter(u => u.alive && u.team === T && u.type === 'harvester').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'harvester').length, 0);
-  if (refs && harv < refs * AI.harvestersPerRefinery) { const f = idle('factory'); if (f) enqueue(f, 'veh', 'harvester'); }
+  if (refs && harv < refs * A.harvestersPerRefinery) { const f = idle('factory'); if (f) enqueue(f, 'veh', 'harvester'); }
 
   const saving = tryBuild(pl, mine, anchor);
   const reserve = saving;
-  const infSquads = G.squads.filter(s => s.team === T && !s.dead && s.type !== 'veh' && s.type !== 'eng' && strength(s) >= AI.retreatAt).length;   // broken squads don't block training
+  const infSquads = G.squads.filter(s => s.team === T && !s.dead && s.type !== 'veh' && s.type !== 'eng' && strength(s) >= A.retreatAt).length;   // broken squads don't block training
 
   // production (saving for the build order comes first, unless we're under attack)
   const tanks = G.units.filter(u => u.alive && u.team === T && u.type === 'tank').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'tank').length, 0);
-  const wantTank = meets(T, VEHICLES.tank.req) && tanks < infSquads * AI.tanksPerInfantry && !!idle('factory');
+  const wantTank = meets(T, VEHICLES.tank.req) && tanks < infSquads * A.tanksPerInfantry && !!idle('factory');
   const br = idle('barracks');
-  if (br && infSquads < AI.maxInfantrySquads + Math.min(S.waveN, AI.infantryCapGrowth) && (infSquads < (wantTank ? 2 : 3) || (!wantTank && pl.credits > 360 + reserve))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && R() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
+  if (br && infSquads < A.maxInfantrySquads + Math.min(S.waveN, A.infantryCapGrowth) && (infSquads < (wantTank ? 2 : 3) || (!wantTank && pl.credits > 360 + reserve))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && R() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
   const fa = idle('factory');
   // artillery (ADR 0032): one once there are two tanks; it shells towers from outside their range
   const arty = G.units.filter(u => u.alive && u.team === T && u.type === 'arty').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'arty').length, 0);
-  if (fa && meets(T, VEHICLES.arty.req) && tanks >= 2 && arty < AI.artyMax && pl.credits > VEHICLES.arty.cost + reserve) enqueue(fa, 'veh', 'arty');
+  if (fa && meets(T, VEHICLES.arty.req) && tanks >= 2 && arty < A.artyMax && pl.credits > VEHICLES.arty.cost + reserve) enqueue(fa, 'veh', 'arty');
   // the first two tanks jump the build-order queue, otherwise saving and tank priority deadlock each other
   if (fa && pl.credits > (wantTank ? VEHICLES.tank.cost + (tanks < 2 ? 0 : reserve) : 1100 + reserve)) { if (meets(T, VEHICLES.tank.req)) enqueue(fa, 'veh', R() < 0.75 ? 'tank' : 'scout'); else if (R() < 0.35) enqueue(fa, 'veh', 'scout'); }
 
@@ -121,26 +124,26 @@ export function aiTick(dt, team = 1) {
   for (const s of engs) {
     if (!s.leader) continue;
     // capture (ADR 0030): engineers follow a siege on a capturable objective to its rally, go in once the objective is
-    // below AI.captureSendAt, and while they're close the wave stops shooting it so it isn't destroyed first
+    // below A.captureSendAt, and while they're close the wave stops shooting it so it isn't destroyed first
     const sg = S.siege, obj = sg && sg.obj;
     if (obj && obj.alive && obj.team !== T && capturable(obj)) {
       s.siegeEng = true;
-      const R = sg.rallies[0], go = sg.phase !== 'gather' && obj.hp <= obj.maxhp * AI.captureSendAt;
+      const R = sg.rallies[0], go = sg.phase !== 'gather' && obj.hp <= obj.maxhp * A.captureSendAt;
       // riding: the APC drives to the rally, then right up to the objective once it's weak, and lets them out beside it
       if (s.inApc) {
         const A = s.inApc, d = Math.hypot(R.x - obj.x, R.z - obj.z) || 1, ux = (R.x - obj.x) / d, uz = (R.z - obj.z) / d;
         const tgt = go ? { x: obj.x + ux * (obj.r + 7), z: obj.z + uz * (obj.r + 7) } : R;
-        if (go && dxz(A.p, obj) - obj.r < AI.apcDropAt) { unload(A); s.order = { type: 'capture', tgt: obj }; note(`APC dropped engineers at ${obj.type} (${Math.round(obj.hp / obj.maxhp * 100)}%)`); }
+        if (go && dxz(A.p, obj) - obj.r < A.apcDropAt) { unload(A); s.order = { type: 'capture', tgt: obj }; note(`APC dropped engineers at ${obj.type} (${Math.round(obj.hp / obj.maxhp * 100)}%)`); }
         else if (!A.sq.order || Math.hypot(A.sq.order.x - tgt.x, A.sq.order.z - tgt.z) > 4) A.sq.order = { type: 'move', x: tgt.x, z: tgt.z };
         continue;
       }
       // not yet riding and still far off: get in the APC if it's free
       if (apc && !apc.cargo && !go && dxz(s.leader.p, obj) > 70 && (!s.order || s.order.type !== 'board')) { s.order = { type: 'board', tgt: apc }; continue; }
       if (s.order && s.order.type === 'board' && apc && !apc.cargo && !go) continue;
-      if (sg.phase === 'gather' || obj.hp > obj.maxhp * AI.captureSendAt) { if (!s.order || s.order.type !== 'move') s.order = { type: 'move', x: sg.rallies[0].x + rr(-5, 5), z: sg.rallies[0].z + rr(-5, 5) }; }
+      if (sg.phase === 'gather' || obj.hp > obj.maxhp * A.captureSendAt) { if (!s.order || s.order.type !== 'move') s.order = { type: 'move', x: sg.rallies[0].x + rr(-5, 5), z: sg.rallies[0].z + rr(-5, 5) }; }
       else {
         if (!s.order || s.order.type !== 'capture' || s.order.tgt !== obj) { s.order = { type: 'capture', tgt: obj }; note(`engineers sent to capture ${obj.type} at ${Math.round(obj.hp / obj.maxhp * 100)}%`); }
-        if (dxz(s.leader.p, obj) - obj.r < AI.spareWithin && obj.hp < obj.maxhp * (ENGINEER.captureBelow + 0.1)) obj.spare = { team: T, until: G.time + AI.thinkEvery * 2 };
+        if (dxz(s.leader.p, obj) - obj.r < A.spareWithin && obj.hp < obj.maxhp * (ENGINEER.captureBelow + 0.1)) obj.spare = { team: T, until: G.time + A.thinkEvery * 2 };
       }
       continue;
     }
@@ -148,16 +151,16 @@ export function aiTick(dt, team = 1) {
     if (s.inApc) { const A = s.inApc; if (dxz(A.p, anchor) < 30) unload(A); else if (!A.sq.order) A.sq.order = { type: 'move', x: anchor.exit.x, z: anchor.exit.z }; continue; }
     if (s.siegeEng) { s.siegeEng = false; s.order = null; }   // the siege ended or its objective changed hands: head home
     if (s.order) continue;
-    const hurt = mine.filter(b => b.built >= 1 && b.hp < b.maxhp * AI.engineerFixBelow && !G.units.some(u => u.alive && u.team !== T && dxz(u.p, b) < AI.repairSafe)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
+    const hurt = mine.filter(b => b.built >= 1 && b.hp < b.maxhp * A.engineerFixBelow && !G.units.some(u => u.alive && u.team !== T && dxz(u.p, b) < A.repairSafe)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
     if (hurt) s.order = { type: 'repair', tgt: hurt };
     else if (dxz(s.leader.p, anchor) > 30) s.order = { type: 'move', x: anchor.exit.x, z: anchor.exit.z };
   }
   // repair: damaged structures with no enemy near them go on repair when there's money beyond the build-order reserve;
   // under attack, repair stops, so the AI rebuilds between waves rather than outlasting a siege
   for (const b of mine) {
-    const threatened = G.units.some(u => u.alive && u.team !== T && dxz(u.p, b) < AI.repairSafe);
+    const threatened = G.units.some(u => u.alive && u.team !== T && dxz(u.p, b) < A.repairSafe);
     if (b.repairing && threatened) b.repairing = false;
-    else if (!b.repairing && !threatened && b.built >= 1 && b.hp < b.maxhp * AI.repairBelow && pl.credits > reserve + AI.repairSpare) b.repairing = true;
+    else if (!b.repairing && !threatened && b.built >= 1 && b.hp < b.maxhp * A.repairBelow && pl.credits > reserve + A.repairSpare) b.repairing = true;
   }
   // late upgrades with spare money (research is in the build order)
   if (!saving && pl.credits > 2600) {
@@ -201,7 +204,7 @@ function regroup(broken) {
 }
 const POWER = { tank: 4, scout: 1.5 };
 const armyPower = team => G.units.reduce((n, u) => n + (u.alive && u.team === team && u.type !== 'harvester' ? POWER[u.type] || 1 : 0), 0);
-export const dominant = team => armyPower(team) > AI.dominance * Math.max(1, armyPower(1 - team));
+export const dominant = team => armyPower(team) > (STATES[team].A || AI).dominance * Math.max(1, armyPower(1 - team));
 
 // the enemy production building or HQ that is cheapest to reach: fewest tower guns nearby, then nearest
 function pickObjective(from) {
@@ -220,7 +223,7 @@ function rallyFor(obj, from) {
   const towers = G.buildings.filter(t => t.alive && t.team === obj.team && isTower(t) && knows(t));
   for (let r = 80; r < d; r += 8) {
     const x = obj.x + ux * r, z = obj.z + uz * r;
-    if (towers.every(t => dxz(t, { x, z }) > towerRange(t) + AI.rallyClear)) return { x, z };
+    if (towers.every(t => dxz(t, { x, z }) > towerRange(t) + A.rallyClear)) return { x, z };
   }
   return { x: from.x, z: from.z };
 }
@@ -270,13 +273,13 @@ function military(dt) {
   const army = G.squads.filter(isArmy);
   const toC = Math.atan2(-anchor.x, -anchor.z), stage = { x: anchor.x + Math.sin(toC) * 50, z: anchor.z + Math.cos(toC) * 50 };
   scoutTick(army, stage, mine, anchor);
-  const healthy = s => strength(s) >= AI.retreatAt;
-  const ready = s => strength(s) >= (s.type === 'veh' ? AI.vehicleReady : AI.retreatAt);
+  const healthy = s => strength(s) >= A.retreatAt;
+  const ready = s => strength(s) >= (s.type === 'veh' ? A.vehicleReady : A.retreatAt);
   const factory = mine.find(b => b.type === 'factory' && b.built >= 1);
 
   // defence: an enemy near the base pulls in nearby squads that aren't on a siege
   let threat = null;
-  for (const u of G.units) if (u.alive && u.team !== T && mine.some(b => dxz(b, u.p) < AI.defendRadius + b.r)) { threat = u; break; }
+  for (const u of G.units) if (u.alive && u.team !== T && mine.some(b => dxz(b, u.p) < A.defendRadius + b.r)) { threat = u; break; }
   if (threat) for (const s of army) if (!s.wave && !s.scouting && s.leader && dxz(s.leader.p, threat.p) < 160 && (!s.order || s.order.type !== 'amove' || dxz(s.order, threat.p) > 25)) s.order = { type: 'amove', x: threat.p.x + rr(-5, 5), z: threat.p.z + rr(-5, 5) };
 
   // siege: launch, gather, assault
@@ -285,26 +288,26 @@ function military(dt) {
     sg.squads = sg.squads.filter(s => !s.dead && s.wave);
     for (const s of sg.squads) if (sg.phase === 'assault' && !healthy(s)) leaveSiege(s, stage);   // broken squads fall back
     sg.squads = sg.squads.filter(s => s.wave);
-    if (!sg.squads.length) { note('siege spent'); S.siege = sg = null; S.nextWave = G.time + AI.waveInterval; }
+    if (!sg.squads.length) { note('siege spent'); S.siege = sg = null; S.nextWave = G.time + A.waveInterval; }
   }
   const atStage = army.filter(s => !s.wave && !s.raid && !s.scouting && s.leader && ready(s) && (!s.order || s.retreat) && dxz(s.leader.p, stage) < 70);
   const rallyOf = (sg, s) => sg.rallies[s.prong || 0];
   const toRally = (sg, s) => { const r = rallyOf(sg, s); s.order = { type: 'move', x: r.x + rr(-10, 10), z: r.z + rr(-10, 10) }; };
   if (!sg) {
-    const size = Math.min(AI.waveMax, AI.waveBase + S.waveN * AI.waveGrowth), strong = dominant(T);
+    const size = Math.min(A.waveMax, A.waveBase + S.waveN * A.waveGrowth), strong = dominant(T);
     const available = army.filter(s => !s.raid && !s.scouting && s.leader && ready(s)).length;   // a dominant AI still waits for most of its army
-    if ((G.time > S.nextWave && atStage.length >= size) || (strong && G.time > AI.dominanceAfter && atStage.length >= Math.max(3, Math.ceil(available * 0.6)))) {
+    if ((G.time > S.nextWave && atStage.length >= size) || (strong && G.time > A.dominanceAfter && atStage.length >= Math.max(3, Math.ceil(available * 0.6)))) {
       const obj = pickObjective(stage);
       if (obj) {
         const rallies = [rallyFor(obj, stage)];
         // flanking: sometimes a second prong comes in on an approach swung round the objective (ADR 0028)
-        if (atStage.length >= 4 && R() < AI.flankChance) {
-          const d = dxz(obj, stage), a0 = Math.atan2(stage.x - obj.x, stage.z - obj.z) + (R() < 0.5 ? -1 : 1) * AI.flankAngle;
+        if (atStage.length >= 4 && R() < A.flankChance) {
+          const d = dxz(obj, stage), a0 = Math.atan2(stage.x - obj.x, stage.z - obj.z) + (R() < 0.5 ? -1 : 1) * A.flankAngle;
           const r2 = rallyFor(obj, { x: obj.x + Math.sin(a0) * d, z: obj.z + Math.cos(a0) * d });
           if (dxz(r2, rallies[0]) > 35 && Math.abs(r2.x) < 200 && Math.abs(r2.z) < 200) rallies.push(r2);
         }
         sg = S.siege = { obj, rallies, rally: rallies[0], phase: 'gather', t: 0, squads: atStage, go: 0, tgts: [null, null], lastHp: [1e9, 1e9], close: [1e9, 1e9] };
-        sg.wait = AI.gatherTime + Math.max(...rallies.map(r => dxz(r, stage))) / 3.5;
+        sg.wait = A.gatherTime + Math.max(...rallies.map(r => dxz(r, stage))) / 3.5;
         // split heavy units first so each prong gets its share of tanks and rockets
         const order = [...atStage].sort((x, y) => (y.type !== 'rifle') - (x.type !== 'rifle'));
         order.forEach((s, i) => { s.wave = true; s.retreat = false; s.prong = rallies.length > 1 ? i % 2 : 0; toRally(sg, s); });
@@ -340,9 +343,9 @@ function military(dt) {
         if (moved || changed.some(Boolean)) sg.progressT = G.time;
         // a wave worn down below a third of its starting power pulls back rather than feeding the defence
         const power = sg.squads.reduce((n, s) => n + strength(s) * (s.type === 'veh' ? POWER[s.units[0].type] || 1 : 6), 0);
-        if (power < AI.breakAt * sg.power0) { note(`wave broken (${power.toFixed(1)} of ${sg.power0.toFixed(1)})`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + AI.waveInterval; return; }
-        if (G.time - sg.progressT > AI.stallTime) { note(`stalled on ${tg[0].type} hp ${Math.round(tg[0].hp)}`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + AI.waveInterval / 2; return; }
-        const lead = G.time - sg.go < AI.infantryLead && sg.squads.some(s => s.type === 'veh');
+        if (power < A.breakAt * sg.power0) { note(`wave broken (${power.toFixed(1)} of ${sg.power0.toFixed(1)})`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + A.waveInterval; return; }
+        if (G.time - sg.progressT > A.stallTime) { note(`stalled on ${tg[0].type} hp ${Math.round(tg[0].hp)}`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + A.waveInterval / 2; return; }
+        const lead = G.time - sg.go < A.infantryLead && sg.squads.some(s => s.type === 'veh');
         for (const s of sg.squads) {
           if (!s.leader) continue;
           const k = s.prong || 0, tgt = tg[k] || tg[0], ch = changed[k];

@@ -11,6 +11,7 @@ import { apply as applySettings, buildPanel, reset as resetSettings } from './se
 import { placeBuilding, spawnSquad, spawnVehicle, damage, destroyBuilding } from './entities.js';
 import { sim, syncUnit, snapshot, renderSync, TICK } from './sim.js';
 import { seedRng } from './rng.js';
+import { buildSetup, startMatch, describeEnemy } from './skirmish.js';
 import { aiTick } from './ai.js';
 import { playerUpdate, updateCamera, startTrans, possess, VM_OFFSETS, updateArtyMark } from './player.js';
 import { bindInput, K } from './input.js';
@@ -72,14 +73,16 @@ function checkEnd() {
   G.over = true; G.firing = false; if (document.pointerLockElement) document.exitPointerLock();
   const m = Math.floor(G.time / 60), s = String(Math.floor(G.time % 60)).padStart(2, '0');
   $('#endT').textContent = win ? 'Victory' : 'Defeat';
-  $('#endS').textContent = (win ? 'The enemy base has fallen. ' : 'Your base has been destroyed. ') + `Match time ${m}:${s} · ${G.stats.destroyed} enemy structures destroyed${G.stats.captured ? ` and ${G.stats.captured} captured` : ''} · ${G.stats.kills} enemies downed in person · ${Math.round(G.players[0].mined).toLocaleString('en-US')} credits mined.`;
+  $('#endS').textContent = (win ? 'The enemy base has fallen. ' : 'Your base has been destroyed. ') + `Enemy: ${describeEnemy()} · Match time ${m}:${s} · ${G.stats.destroyed} enemy structures destroyed${G.stats.captured ? ` and ${G.stats.captured} captured` : ''} · ${G.stats.kills} enemies downed in person · ${Math.round(G.players[0].mined).toLocaleString('en-US')} credits mined.`;
   $('#end').classList.remove('gone');
 }
 
 bindInput({ startTrans });
 bindTouch();
 document.body.classList.add('dev-kbm');
+buildSetup($('#skirmish'));
 $('#deploy').addEventListener('click', () => {
+  startMatch();   // fixes difficulty, personality and credits for this match (ADR 0038)
   $('#start').classList.add('gone'); document.body.classList.add('playing');
   G.started = true; initAudio();
   const b = MAP.bases[0]; Object.assign(G.cmd, { x: b.x, z: b.z + 22, yaw: 0, dist: 95 }); startTrans();

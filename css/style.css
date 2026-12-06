@@ -153,6 +153,18 @@ body.scoped #scope{display:block}body.scoped #cross{display:none!important}
 .ctl h2{font-size:15px;margin:0 0 8px;color:var(--gold)}
 .ctl ul{list-style:none;margin:0;padding:0;font-size:14px;color:#c9d1d9}
 .ctl li{padding:3px 0}
+.skhead{font-size:15px;margin:0 0 8px;color:var(--gold)}
+.skirmish{display:grid;gap:8px;margin-bottom:18px}
+.skrow{display:grid;grid-template-columns:150px auto 1fr;align-items:center;gap:12px}
+.sklab{font-size:14px;color:#c9d1d9}
+.seg{display:flex;border:1px solid rgba(255,255,255,.25);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;color:var(--ink);border:0;border-left:1px solid rgba(255,255,255,.15);padding:6px 12px;min-height:36px;font:600 14px 'Chakra Petch',sans-serif;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button:hover{background:rgba(255,255,255,.07)}
+.seg button.on{background:var(--gold);color:#1b1505}
+.seg button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.skhint{font-size:13px;color:var(--dim)}
+@media(max-width:900px){.skrow{grid-template-columns:1fr;gap:6px}.seg{flex-wrap:wrap}.seg button{flex:1 1 auto}.skhint{margin-top:-2px}}
 .go{background:var(--gold);color:#1b1505;border:0;border-radius:8px;padding:12px 26px;font:700 18px 'Chakra Petch',sans-serif;min-height:48px}
 .go:hover{filter:brightness(1.08)}
 .startbtns{display:flex;gap:12px;flex-wrap:wrap;align-items:center}

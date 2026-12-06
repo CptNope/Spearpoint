@@ -1,0 +1,67 @@
+// Skirmish setup (ADR 0038): the enemy's difficulty and personality and the starting credits, chosen on the start
+// screen and kept for the next match. The URL can set any of them for one match (tests, soak runs):
+//   ?diff=hard  ?ai=rusher  ?credits=5000   and per team for AI-vs-AI: ?ai0=turtle&ai1=tech  ?diff0=easy
+// 'random' picks a personality when the match starts; it's revealed at the end
+import { AI, PERSONALITIES, DIFFICULTY, START_CREDITS } from './config.js';
+import { G } from './state.js';
+import { R } from './rng.js';
+
+const KEY = 'spearpoint.skirmish.v1';
+export const SETUP = { diff: 'normal', ai: 'balanced', credits: 2000 };
+const valid = { diff: v => v in DIFFICULTY, ai: v => v in PERSONALITIES || v === 'random', credits: v => START_CREDITS.some(c => c[0] === v) };
+try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in SETUP) if (valid[k](s[k])) SETUP[k] = s[k]; } catch (e) { /* defaults */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SETUP)); } catch (e) { /* not kept */ } };
+
+const QS = new URLSearchParams(location.search);
+const q = (k, team) => QS.get(k + team) ?? QS.get(k);
+
+// fixed when the match starts: both sides' commanders. Blue's only matters with ?auto=1 (the AI plays it too)
+export function startMatch() {
+  const credits = +q('credits', '') || SETUP.credits;
+  G.sk = { credits, sides: [0, 1].map(t => {
+    // blue is the player's own side: it's only an AI with ?auto=1, and then it's balanced/normal unless the URL says
+    const own = t === 0, diff = q('diff', t) || (own ? 'normal' : SETUP.diff);
+    let ai = q('ai', t) || (own ? 'balanced' : SETUP.ai);
+    if (ai === 'random') { const k = Object.keys(PERSONALITIES); ai = k[Math.floor(R() * k.length)]; }
+    return { diff: diff in DIFFICULTY ? diff : 'normal', ai: ai in PERSONALITIES ? ai : 'balanced', hidden: !own && (q('ai', t) || SETUP.ai) === 'random' };
+  }) };
+  for (const p of G.players) p.credits = credits;
+}
+// a commander's plan: the base AI tuning, the personality's changes, then difficulty
+export function aiParams(team) {
+  const s = G.sk ? G.sk.sides[team] : { diff: 'normal', ai: 'balanced' }, P = PERSONALITIES[s.ai], D = DIFFICULTY[s.diff];
+  const A = { ...AI, ...P };
+  A.thinkEvery = D.think;
+  A.firstWaveAt = A.firstWaveAt * D.waves; A.waveInterval = A.waveInterval * D.waves;
+  return A;
+}
+// how much longer an AI waits between shots: only against a human (AI-vs-AI soak matches compare equals)
+export const fireFactor = team => (team === 0 || G.auto || !G.sk ? 1 : DIFFICULTY[G.sk.sides[team].diff].fire);
+// what a load of ore is worth to an AI side
+export const incomeFactor = team => (!G.sk || (team === 0 && !G.auto) ? 1 : DIFFICULTY[G.sk.sides[team].diff].income);
+// for the end screen: "Hard · Turtle (it was random)"
+export function describeEnemy() {
+  const s = G.sk && G.sk.sides[1]; if (!s) return '';
+  return `${DIFFICULTY[s.diff].name} · ${PERSONALITIES[s.ai].name}${s.hidden ? ' (it was random)' : ''}`;
+}
+
+/* ---------- the panel on the start screen ---------- */
+const ROWS = [
+  ['diff', 'Difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name, d.blurb])],
+  ['ai', 'Enemy commander', [...Object.entries(PERSONALITIES).map(([k, p]) => [k, p.name, p.blurb]), ['random', 'Random', 'One of the four, revealed when the match ends.']]],
+  ['credits', 'Starting credits', START_CREDITS.map(([v, n]) => [v, n, `${v.toLocaleString('en-US')} credits each.`])],
+];
+export function buildSetup(el) {
+  el.innerHTML = ROWS.map(([k, label, opts]) => `<div class="skrow" data-row="${k}"><span class="sklab">${label}</span><div class="seg" role="radiogroup" aria-label="${label}">` +
+    opts.map(([v, n]) => `<button type="button" role="radio" data-k="${k}" data-v="${v}">${n}</button>`).join('') + `</div><span class="skhint"></span></div>`).join('');
+  const show = () => ROWS.forEach(([k, , opts]) => {
+    const row = el.querySelector(`[data-row="${k}"]`);
+    row.querySelectorAll('button').forEach(b => { const on = String(SETUP[k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    row.querySelector('.skhint').textContent = (opts.find(o => String(o[0]) === String(SETUP[k])) || [])[2] || '';
+  });
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    const k = b.dataset.k; SETUP[k] = k === 'credits' ? +b.dataset.v : b.dataset.v; save(); show();
+  });
+  show();
+}

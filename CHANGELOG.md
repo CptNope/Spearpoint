@@ -7,6 +7,26 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: save and load, a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [0.7.1] — 2026-12-06
+
+The River crossing reworked (ADR 0043).
+
+### Changed
+- **The island:** the middle of the river is now an island carrying point B, reached only by two bridges, one from each bank.
+- **The fords:** they're gravel bars standing clear of the water, so A and C are on dry ground.
+- **New water:**
+  - **Depth:** it's pale and clear in the shallows and deep teal in the channel.
+  - **Surface:** foam along every shore, drifting ripples, sky reflections and sun glints.
+  - **Fog:** it's darkened by the fog of war like the ground.
+
+### Fixed
+- **Capture points:** on the river map they stood in the water.
+- **Fake lakes:** low ground away from the river was painted in riverbed colours, which looked like lakes on the overview.
+
+### Added
+- **Bridges:** units walk and drive on the decks, sight and shots skim them, and nothing can be built on them.
+- `tests/maps_test.py`: 5 river checks (28 in all).
+
 ## [0.7.0] — 2026-12-06
 
 1v2 (ADR 0042). This completes v0.7.

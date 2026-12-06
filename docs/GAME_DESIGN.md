@@ -545,4 +545,4 @@ Squads trained during an assault wait for the next wave rather than walking into
 | Is the possession damage bonus too strong? | 30% less damage and 45% lower AI accuracy. | After playtests: watch for "solo tank wins". |
 | One resource or two? | One (ore). Power arrives in v0.5 as a second limit. | v0.5 power grid. |
 | Can you rebuild an HQ? | No, losing it is permanent, but you survive while a barracks or factory stands. | If comebacks feel impossible. |
-| Difficulty levels | One. The AI gets no cheats. | v0.7 skirmish setup. |
+| Difficulty levels | Four, from the skirmish setup (ADR 0038). Hard and Brutal give the AI more income per load, and say so on screen. | If Brutal's income bonus feels unfair rather than hard. |

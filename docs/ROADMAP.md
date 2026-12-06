@@ -21,7 +21,7 @@ timeline
     v0.4 Tactics : AI sieges, scouting and flanking : Pathfinding rebuild and fair map : Suppression and cover : Waypoints, control groups and stances : Repair
     v0.5 Combined arms : Power grid and engineers : Walls and gates : APC transport : Artillery and spotting
     v0.6 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep, seeded : Key rebinding : Battle feedback
-    v0.7 Content : Two more maps : Skirmish setup : AI personalities and difficulty
+    v0.7 Content : Skirmish setup, personalities, difficulty : Two more maps : 1v2
     v1.0 Release : Saves : Tutorial mission : Encyclopedia
 ```
 
@@ -125,9 +125,16 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Alerts** | S | ✅ Minimap pings, and the space bar jumps to the last alert. Shipped: located alerts for attacks, losses, units ready and squads under fire; Space or a click on the toast jumps there, again for older ones ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | **Hit decals, rubble, better deaths** | M | ✅ Visual feedback. Shipped: scorch marks where shells land, rubble where structures fall (one draw call each), soldiers falling away from the hit or thrown by blasts, tank turrets popping ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)) |
 
-## v0.7 — Content ⚪
+## v0.7 — Content 🟡
 
-Two more maps (a river crossing and a mountain pass), a skirmish setup screen (map, credits, difficulty, 1v2), and AI personalities (turtle, rusher, tech).
+| Item | Size | Notes |
+|---|---|---|
+| **Skirmish setup screen** | M | 🟡 Shipped: difficulty (4 levels), enemy commander (4 personalities or random, revealed at the end) and starting credits, kept between matches ([ADR 0038](adr/0038-skirmish-setup-and-ai-personalities.md)). Map choice and 1v2 come with the new maps. |
+| **AI personalities** | M | ✅ Balanced, Turtle, Rusher, Tech: each a plan (build order, wave timing and size, army mix), tuned until no plan wins more than about 60% against another ([ADR 0038](adr/0038-skirmish-setup-and-ai-personalities.md)) |
+| **Difficulty** | S | ✅ Easy, Normal, Hard, Brutal: how often the AI thinks, when it attacks, its fire rate against you and its income, each stated on screen |
+| Two more maps: a river crossing and a mountain pass | L | Map choice on the setup screen; a map with a third start position for 1v2 |
+| 1v2 | L | Needs three teams in fog, nav maps, defeat and the HUD, and a map that seats three |
+| Controller button remapping | S | Known issue #52 |
 
 ## v1.0 — Release ⚪
 
@@ -203,6 +210,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 53 | Scorch marks and rubble ignore fog, so one made out of sight shows dimly under the shroud | `fx.js` | Low | Stamp them only where the player's side can see, or reveal them when scouted |
 | 54 | Determinism holds within one browser engine; `Math.sin`, `Math.atan2` and friends may differ in the last bit between engines, so the same seed can drift between, say, Chrome and Firefox | `sim.js`, `ai.js` | Low until multiplayer | Replace transcendental calls in the simulation with fixed implementations before co-op |
 | 55 | ~~Since the fixed tick, sieges got slower: 16 of 24 soak matches in 10–25 minutes, median 21.6~~ | `sim.js` | — | ✅ Fixed in 0.6.1: harvesters drove home with partial loads (they checked for mining before braking). Now 24 of 24, median 15.3; fire rates unchanged |
+| 56 | Towers are poor value: a gun tower (450) deals about 47 damage per second against infantry and can't move, a rifle squad (350) about 150, and AI sieges rally outside tower range anyway. AI plans that spent most on towers lost every game (ADR 0038) | `config.js` | Medium: defending is weak for players too | Playtest first; candidates are cheaper towers, more health, or AI sieges that must pass towers |
 
 ## Risks
 

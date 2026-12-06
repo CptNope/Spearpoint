@@ -41,6 +41,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0035](0035-soundscape.md) | A procedural soundscape (engines, wind, distant battle) and spoken announcements | Audio | Accepted |
 | [0036](0036-key-rebinding-and-battle-feedback.md) | Keyboard rebinding, and battle feedback (scorch marks, rubble, deaths) | Input, rendering | Accepted |
 | [0037](0037-fixed-timestep-and-seeded-simulation.md) | A fixed 30 Hz timestep with interpolated drawing, and a seeded simulation | Simulation | Accepted |
+| [0038](0038-skirmish-setup-and-ai-personalities.md) | Skirmish setup, AI personalities and difficulty | AI, game flow | Accepted |
 
 ## How the decisions connect
 
@@ -81,6 +82,7 @@ flowchart LR
       A0009 --> A0027[0027 Effects from config]
       A0010[0010 Scripted AI] --> A0017[0017 AI-vs-AI testing]
       A0010 -->|amended by| A0022[0022 AI sieges]
+      A0022 --> A0038[0038 Skirmish, personalities]
       A0022 --> A0028[0028 Scouting and flanking]
       A0017 --> A0023[0023 Fast soak runs]
       A0023 --> A0022

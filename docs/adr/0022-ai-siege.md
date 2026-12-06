@@ -1,6 +1,6 @@
 # ADR 0022: The AI attacks in sieges: gather out of tower range, break the guards, then the objective
 
-- **Status:** Accepted, extended by ADR 0028 (scouting, flanking, AI repair)
+- **Status:** Accepted, extended by ADR 0028 (scouting, flanking, AI repair) and [ADR 0038](0038-skirmish-setup-and-ai-personalities.md) (a plan per commander: personalities and difficulty)
 - **Date:** 2026-12-04
 - **Area:** AI
 

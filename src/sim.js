@@ -3,6 +3,7 @@ import { V, rand, clamp, wrapA, fwd, rgt, dxz, lerp, TAU } from './engine.js';
 import { SLOTS, ECON, RESEARCH, VEHICLES, SQUADS, BUILDINGS, TEAM, WEAPONS, COMBAT, AI, ENGINEER, TRANSPORT } from './config.js';
 import { G, pop, powerOf, supplyOf } from './state.js';
 import { R, rr } from './rng.js';
+import { fireFactor, incomeFactor } from './skirmish.js';
 import { stamp, visibleTo, refreshFogTexture } from './fog.js';
 import { detach } from './instancing.js';
 import { say } from './soundscape.js';
@@ -259,7 +260,7 @@ function harvestTick(u, dt) {
     u.unloadT += dt;
     if (u.unloadT >= ECON.unloadTime) {
       const mult = (G.players[u.team].research.oreProc ? RESEARCH.oreProc.mult : 1) * (BUILDINGS.refinery.lvlIncome[r.lvl - 1]);
-      const val = Math.round(u.carry * mult); G.players[u.team].credits += val; G.players[u.team].mined += val; u.carry = 0; u.unloadT = 0;
+      const val = Math.round(u.carry * mult * incomeFactor(u.team)); G.players[u.team].credits += val; G.players[u.team].mined += val; u.carry = 0; u.unloadT = 0;
       G.players[u.team].incomeLog.push([G.time, val]);
       return 'unloaded';
     }
@@ -407,7 +408,7 @@ function findCover(u) {
 // hit-chance formula is mirrored in tools/gen-docs.mjs (hitChance) for the DPS tables, keep them in sync (ADR 0016/0018)
 export function fireAt(u, t, d) {
   const W = u.W;
-  u.cool = carry(u.cool) + W.rof * rr(0.95, 1.25) * (u.team && !G.auto ? AI.fireHandicap : 1) * (pinned(u) ? COMBAT.pinnedFire : 1);
+  u.cool = carry(u.cool) + W.rof * rr(0.95, 1.25) * fireFactor(u.team) * (pinned(u) ? COMBAT.pinnedFire : 1);
   if (W.mag < 900 && --u.mag <= 0) { if (W.reload > 0) u.rl = W.reload; else u.mag = W.mag; }
   const moving = u.spd > 0.4, cls = tclass(t);
   let ch = W.acc * (1 - 0.45 * d / W.range) * (moving ? 0.7 : 1) * (t === G.P ? 0.55 : 1) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1);

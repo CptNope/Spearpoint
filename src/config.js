@@ -180,6 +180,32 @@ export const AI = {
   vehicleReady: 0.75,     // repaired vehicles rejoin waves above this health
 };
 
+// Skirmish setup (ADR 0038). A personality reshapes the enemy commander's plan; anything it leaves out comes from AI.
+// The tail of every build order is the same, so a long match ends up with the same base whatever the opening
+const TAIL = ['up:hq', 'gtower', 'up:gtower', 'up:ctower'];
+export const PERSONALITIES = {
+  balanced: { name: 'Balanced', blurb: 'Builds, defends and attacks in step.' },
+  turtle: { name: 'Turtle', blurb: 'Digs in with upgraded towers and armour, then attacks late and in strength.',
+    buildOrder: ['factory', 'gtower', 'up:factory', 'refinery', 'armory', 'res:infArmor', 'ctower', 'up:barracks', 'res:vehArmor', 'up:gtower', 'up:refinery', 'res:oreProc', 'res:infWeapons', 'barracks', ...TAIL],
+    firstWaveAt: 420, waveBase: 5, waveMax: 10, tanksPerInfantry: 0.7, dominance: 2 },
+  rusher: { name: 'Rusher', blurb: 'Hits early and often with infantry, and keeps the pressure on.',
+    buildOrder: ['factory', 'gtower', 'refinery', 'ctower', 'up:barracks', 'armory', 'res:infWeapons', 'up:factory', 'barracks', 'res:infArmor', 'res:vehArmor', 'up:refinery', 'res:oreProc', ...TAIL],
+    firstWaveAt: 270, waveBase: 2, waveInterval: 75, maxInfantrySquads: 8, tanksPerInfantry: 0.3, dominanceAfter: 420 },
+  tech: { name: 'Tech', blurb: 'Researches and upgrades early, then rolls in behind armour.',
+    buildOrder: ['factory', 'gtower', 'up:factory', 'ctower', 'refinery', 'armory', 'res:vehArmor', 'res:infWeapons', 'up:refinery', 'res:oreProc', 'up:barracks', 'res:infArmor', 'barracks', ...TAIL],
+    firstWaveAt: 360, maxInfantrySquads: 5, tanksPerInfantry: 1 },
+};
+// difficulty scales the enemy commander: how often it thinks, how soon it attacks, how fast it shoots against a human
+// (fire: × time between shots; 1.1 is the long-standing handicap), and how much each load of ore is worth to it
+export const DIFFICULTY = {
+  easy:   { name: 'Easy',   blurb: 'Slower to act and attack, shoots less often, mines 25% less.', think: 3,   waves: 1.3, fire: 1.35, income: 0.75 },
+  normal: { name: 'Normal', blurb: 'The standard opponent.',                                       think: 2,   waves: 1,   fire: 1.1,  income: 1 },
+  hard:   { name: 'Hard',   blurb: 'Quicker to act and attack, shoots at full rate, mines 20% more.', think: 1.5, waves: 0.9, fire: 1,    income: 1.2 },
+  brutal: { name: 'Brutal', blurb: 'Relentless: acts every second, attacks early, mines 45% more.',  think: 1,   waves: 0.8, fire: 0.95, income: 1.45 },
+};
+export const START_CREDITS = [[2000, 'Standard'], [5000, 'Rich'], [10000, 'Very rich']];
+
+
 export const SLOTS = [[0, 0], [-2.6, -2.4], [2.6, -2.4], [-5, -4.8], [5, -4.8], [0, -5.6]];
 export const CALLS = [
   ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa'],

@@ -30,7 +30,7 @@ Every key in the tables below can be moved: open **Settings** (on the start scre
 - **Physical keys:** bindings follow the key's position, so they work the same on QWERTY, AZERTY or Dvorak. The help line at the bottom of the screen always shows your keys.
 - **Clashes swap:** if another action already uses that key in the same view, the two swap, and the panel says so. An action used only in the field and one used only in the command view can share a key.
 - **Fixed keys:** Escape, Enter, F5, F11, F12 and 1–9 (army list and control groups) can't be bound. The arrow keys always move as well, whatever is bound.
-- **Restore defaults** puts every key back. Controller buttons can't be remapped yet.
+- **Restore defaults** puts every key back. Controller buttons can be remapped too ([below](#rebinding-buttons)).
 
 The tables show the default keys.
 
@@ -147,7 +147,17 @@ Under heavy fire the screen edges darken. Your soldier isn't slowed, but it's a 
 
 ## Controller
 
-Standard mapping (Xbox names; PlayStation: A = ✕, B = ○, X = □, Y = △). Plug in or press any button and the HUD switches to controller hints.
+Standard mapping (Xbox names; PlayStation: A = ✕, B = ○, X = □, Y = △). Plug in or press any button and the HUD switches to controller hints. The tables show the default buttons.
+
+### Rebinding buttons
+
+Every button below can be moved ([ADR 0040](adr/0040-controller-remapping.md)): open **Settings** (press **Start** in a match) and scroll to **Controller**. Pick an action (click it, or move to it with the d-pad and press **A**), then press the new button. **Start** cancels.
+
+- **Clashes swap:** if another action already uses that button in the same view, the two swap, and the panel says so. The command view and the field keep separate buttons, so A can still select in one and interact in the other.
+- **Southpaw:** *Swap controller sticks* (under Controls) moves you with the right stick and looks or pans with the left. The stick clicks swap with them, so sprint stays on the stick you move with.
+- **Fixed:** **Start** always pauses. While the settings panel is open, the d-pad, **A** and **B** always navigate it, so a bad binding can't lock you out.
+- **Names:** a PlayStation controller shows ✕ ○ □ △, L1 and R2 everywhere; other controllers show Xbox names. The help line always shows your current buttons.
+- **Restore defaults** puts every button and the sticks back.
 
 ### Command view
 

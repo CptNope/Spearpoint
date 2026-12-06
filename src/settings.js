@@ -3,10 +3,10 @@
 import { renderer, sun } from './engine.js';
 import { setVolume } from './fx.js';
 import { setAmbience, setVoice } from './soundscape.js';
-import { ACTIONS, label, bind, keyName } from './bindings.js';
+import { ACTIONS, label, bind, keyName, PAD_ACTIONS, PB, padLabel, bindPad, btnName, phys } from './bindings.js';
 
 const KEY = 'spearpoint.settings.v1';
-export const DEFAULTS = { mouseSens: 1, padSens: 1, touchSens: 1, invertY: false, shadows: 'high', renderScale: 1, volume: 0.8, ambience: 0.6, voice: true, keys: {} };   // keys: action → KeyboardEvent.code, only those you changed (bindings.js)
+export const DEFAULTS = { mouseSens: 1, padSens: 1, touchSens: 1, invertY: false, shadows: 'high', renderScale: 1, volume: 0.8, ambience: 0.6, voice: true, keys: {}, pad: {}, southpaw: false };   // keys: action → KeyboardEvent.code, only those you changed (bindings.js)
 export const S = { ...DEFAULTS };
 try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in DEFAULTS) if (typeof saved[k] === typeof DEFAULTS[k]) S[k] = saved[k]; } catch (e) { /* no storage: defaults */ }
 
@@ -24,7 +24,7 @@ export function apply() {
   dispatchEvent(new Event('resize'));   // the canvas picks up the new pixel ratio
 }
 export function set(k, v) { S[k] = v; apply(); save(); }
-export function reset() { Object.assign(S, DEFAULTS, { keys: {} }); apply(); save(); }
+export function reset() { Object.assign(S, DEFAULTS, { keys: {}, pad: {} }); apply(); save(); }
 
 /* ---------- the panel: from the start screen, or whenever the game is paused ---------- */
 const ROWS = [
@@ -33,6 +33,7 @@ const ROWS = [
   ['padSens', 'Controller look speed', 'range', 0.3, 2.5, 0.05, v => `${Math.round(v * 100)}%`],
   ['touchSens', 'Touch look speed', 'range', 0.3, 2.5, 0.05, v => `${Math.round(v * 100)}%`],
   ['invertY', 'Invert vertical look', 'check'],
+  ['southpaw', 'Swap controller sticks (southpaw)', 'check'],
   ['Graphics'],
   ['shadows', 'Shadows', 'select', [['high', 'High'], ['low', 'Low'], ['off', 'Off']]],
   ['renderScale', 'Render scale', 'range', 0.5, 1, 0.05, v => `${Math.round(v * 100)}%`],
@@ -51,8 +52,12 @@ export function buildPanel(el) {
   }).join('');
   // keyboard bindings (ADR 0036): click an action, then press its new key; Escape cancels
   const keys = '<h3>Keyboard</h3><p class="keymsg" aria-live="polite"></p>' + ACTIONS.map(([a, lbl]) => `<div class="row key"><span>${lbl}</span><button class="kb" data-bind="${a}">${label(a)}</button></div>`).join('');
-  el.querySelector('.rows').innerHTML = rows + keys;
+  // controller buttons (ADR 0040): click or press A on an action, then press its new button; Start cancels
+  const group = v => PAD_ACTIONS.filter(x => x[3] === v).map(([a, lbl]) => `<div class="row key"><span>${lbl}</span><button class="kb" data-pad="${a}">${padLabel(a)}</button></div>`).join('');
+  const pad = '<h3>Controller</h3><p class="padmsg" aria-live="polite"></p><h4>Command view</h4>' + group('command') + '<h4>In the field</h4>' + group('field') + '<h4>Everywhere</h4>' + group('both');
+  el.querySelector('.rows').innerHTML = rows + keys + pad;
   el.querySelectorAll('[data-bind]').forEach(b => b.addEventListener('click', () => listen(el, b)));
+  el.querySelectorAll('[data-pad]').forEach(b => b.addEventListener('click', () => listenPad(el, b)));
   el.querySelectorAll('[data-k]').forEach(inp => inp.addEventListener('input', () => {
     const k = inp.dataset.k, r = ROWS.find(x => x[0] === k);
     const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? +inp.value : inp.value;
@@ -61,6 +66,27 @@ export function buildPanel(el) {
   }));
 }
 
+// controller capture: the next newly pressed pad button binds the waiting action (gamepad.js asks first)
+let padWaiting = null;
+function listenPad(el, b) {
+  if (padWaiting) padWaiting.btn.textContent = padLabel(padWaiting.a);
+  const a = b.dataset.pad, msg = el.querySelector('.padmsg');
+  b.textContent = 'Press a button…'; b.classList.add('wait');
+  msg.textContent = navigator.getGamepads && [...navigator.getGamepads()].some(p => p && p.connected) ? '' : 'Connect a controller, then press a button on it.';
+  padWaiting = { a, el, btn: b };
+}
+export function takePadPress(i) {
+  if (!padWaiting) return false;
+  const { a, el } = padWaiting; padWaiting = null;
+  // i is already in layout terms (gamepad.js reads through phys), so name it through phys again for the screen
+  const m = i === PB.START ? 'Cancelled' : (bindPad(a, i) || `${PAD_ACTIONS.find(x => x[0] === a)[1]}: ${btnName(phys(i))}`);
+  const top = el.querySelector('.rows').scrollTop;
+  buildPanel(el); el.querySelector('.rows').scrollTop = top;
+  el.querySelector('.padmsg').textContent = m;
+  el.querySelector(`[data-pad="${a}"]`)?.focus();   // a controller user carries on from the same row
+  return true;
+}
+export const padCapturing = () => !!padWaiting;
 // controller navigation inside the panel
 export function padNav(dir) {
   const els = [...document.querySelectorAll('#settings [data-k], #settings button')];

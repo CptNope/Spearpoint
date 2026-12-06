@@ -88,13 +88,15 @@ Every map is point-symmetric in the same way, with bases at (0, ±170) and captu
 |---|---|---|---|
 | Valley | Nothing: rolling open ground | Anywhere | A (−112, −12), B (0, 0), C (112, 12) |
 | River crossing | A river 22 m wide and 5.5 m deep, winding through the middle | Three shallow fords, about 20 m wide | On the fords: (−110, 16.3), (0, 0), (110, −16.3) |
-| Mountain pass | A ridge of about 20–34 m | A narrow central pass (about 14 m) and two flank passes (about 30 m) | In the passes: (−128, 10), (0, 0), (128, −10) |
+| Mountain pass | A ridge of about 20–34 m | A narrower central pass (about 20 m) and two flank passes (about 36 m) | In the passes: (−128, 10), (0, 0), (128, −10) |
 
 Deep water, cliffs and the ridge are impassable for every unit, and nothing can be built on them. On the river and pass maps the crossings are where fights happen, so holding the points means holding the crossings.
 
 ### Fog of war
 
 Each side sees only what its units and structures can see, on a 4 m grid redrawn every 0.3 s ([ADR 0032](adr/0032-grid-fog-and-artillery.md)). Ground you've never seen is nearly black; ground you've seen but can't see now is dimmed; trees, rocks and ore darken with it. The minimap carries the same shroud. Enemy units show only while one of yours can see them. Enemy structures appear once you find them and stay on the map, as last seen, after you move on. In first and third person the fog is lighter, so a soldier can still read the ground ahead.
+
+Hills, the mountain ridge and river banks block sight ([ADR 0041](adr/0041-terrain-sight.md)). Soldiers see from 1.7 m, vehicles from 2.6 m and structures from their roof, so a tower sees over a low crest that hides the ground from a soldier. You can see across the river to the far bank, and nothing over the ridge. Trees don't block sight, but they do block shots.
 
 <!-- gen:fog -->
 | Sees | Metres |

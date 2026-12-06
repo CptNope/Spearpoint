@@ -1,6 +1,6 @@
 # ADR 0032: Grid fog of war, and artillery that fires at what its side can see
 
-- **Status:** Accepted
+- **Status:** Accepted, extended by [ADR 0041](0041-terrain-sight.md) (terrain blocks sight)
 - **Date:** 2026-12-05
 - **Area:** Game
 - **Supersedes:** [ADR 0014](0014-fog-of-war.md)

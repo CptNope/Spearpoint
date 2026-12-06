@@ -44,6 +44,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0038](0038-skirmish-setup-and-ai-personalities.md) | Skirmish setup, AI personalities and difficulty | AI, game flow | Accepted |
 | [0039](0039-maps-river-and-pass.md) | Three maps: a river with fords and a mountain pass join the valley | World, game flow | Accepted |
 | [0040](0040-controller-remapping.md) | Controller button remapping and a southpaw layout | Input | Accepted |
+| [0041](0041-terrain-sight.md) | Hills, ridges and river banks block sight | Fog of war, world | Accepted |
 
 ## How the decisions connect
 
@@ -72,6 +73,8 @@ flowchart LR
       A0029 --> A0030[0030 Walls, gates, AI capture]
       A0030 --> A0031[0031 APC]
       A0014 -.->|superseded by| A0032[0032 Grid fog, artillery]
+      A0032 --> A0041[0041 Terrain blocks sight]
+      A0039 -->|amended by| A0041
       A0028 --> A0032
       A0019 --> A0033[0033 Settings and alerts]
       A0033 --> A0034[0034 Instanced units]

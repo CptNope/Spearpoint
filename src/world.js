@@ -22,7 +22,7 @@ const FLAT = [
 export const midZ = x => MAP.terrain === 'pass' ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);
 export const WATER = MAP.terrain === 'river' ? -2.5 : null;   // the river's surface
 const FORDS = [[-110, 9], [0, 9], [110, 9]];                  // x, half-width of the shallow crossing
-const PASSES = [[-128, 15], [0, 7], [128, 15]];               // x, half-width of the pass floor: the middle one is narrow
+const PASSES = [[-128, 18], [0, 10], [128, 18]];              // x, half-width of the pass floor: the middle one is narrower
 const RIDGE = 26;
 // 1 on a crossing, 0 away from every crossing, with an 8 m shoulder
 function gap(x, list) { let g = 0; for (const [cx, w] of list) g = Math.max(g, 1 - smooth(clamp((Math.abs(x - cx) - w) / 8, 0, 1))); return g; }

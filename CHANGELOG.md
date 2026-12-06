@@ -5,7 +5,25 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.7: 1v2. Next up: terrain that blocks sight (#49, #57).
+- Rest of v0.7: 1v2.
+
+## [0.7.0-alpha.4] — 2026-12-06
+
+Terrain blocks sight (ADR 0041).
+
+### Added
+- **Sight over terrain:** hills, the mountain ridge and river banks block sight. Fog now matches what you can shoot.
+  - **Eye heights:** soldiers see from head height, vehicles a little higher, and structures from their roof, so a tower sees over a low crest.
+  - **The river:** you see across it to the far bank.
+- `tests/sight_test.py`: 11 checks.
+
+### Changed
+- **Mountain pass:** the passes are wider (about 20 m in the middle, 36 m on the flanks). With sight blocked, waves trickled through the narrow ones and lost piecemeal.
+
+### Known issues
+- **Trees:** they still don't block sight (#59).
+- **Siege grinds:** about 1 AI-vs-AI match in 12 on the valley and the pass becomes a siege grind past 30 minutes (#60).
+
 
 ## [0.7.0-alpha.3] — 2026-12-06
 

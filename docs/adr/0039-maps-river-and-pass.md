@@ -1,6 +1,6 @@
 # ADR 0039: Three maps: a river with fords and a mountain pass join the valley
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [ADR 0041](0041-terrain-sight.md) (the passes are wider: about 20 m and 36 m)
 - **Date:** 2026-12-06
 - **Area:** World, game flow
 - **Extends:** [ADR 0026](0026-fair-map.md) (point-symmetric terrain), [ADR 0038](0038-skirmish-setup-and-ai-personalities.md) (the setup panel gains a map row)

@@ -11,7 +11,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/config.js` | **Every tuning number**: weapons, units, squads, vehicles, buildings, upgrades, research, economy, AI build order |
 | `src/engine.js` | Renderer, scene, camera, sky, lights, math helpers, material cache |
 | `src/world.js` | Heightfield and map shapes (river, ridge) with impassable ground, water, scenery, ore fields, capture points, obstacles, nav grid + A* (a clearance map per team, so gates open for one side), ray queries |
-| `src/fog.js` | Grid fog of war: each side's 4 m visibility grid, `visibleTo`, the fog texture on the ground and the minimap shroud (ADR 0032) |
+| `src/fog.js` | Grid fog of war: each side's 4 m visibility grid, stamped by rays that terrain blocks (ADR 0041), `visibleTo`, the fog texture on the ground and the minimap shroud (ADR 0032) |
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced unit drawing: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034) |
 | `src/skirmish.js` | The skirmish setup: the start-screen panel, the saved choice, URL overrides, and each AI side's plan (`aiParams`), fire and income factors (ADR 0038) |

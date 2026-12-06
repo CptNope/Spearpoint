@@ -3,7 +3,7 @@
 // "can this side see that spot?" is then one array lookup. Your side's grid also darkens the ground and the minimap.
 import { THREE, scene } from './engine.js';
 import { G } from './state.js';
-import { SIZE, HALF, terrain } from './world.js';
+import { SIZE, HALF, terrain, hgt, WATER } from './world.js';
 import { VISION } from './config.js';
 
 export const FC = 4, NF = Math.round(SIZE / FC);   // 110 × 110 cells
@@ -24,20 +24,49 @@ export function sightOf(e) {
   if (e.kind === 'veh') return VISION[e.type] || VISION.vehicle;
   return VISION.infantry;
 }
-const DISCS = new Map();
-function disc(r) {   // cell offsets inside a circle of radius r metres
-  const c = Math.ceil(r / FC); if (DISCS.has(c)) return DISCS.get(c);
-  const out = []; for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) if ((i * i + j * j) * FC * FC <= r * r) out.push(j * NF + i, i, j);
-  DISCS.set(c, out); return out;
+// how high each kind of eye sits above the ground: soldiers see from head height, structures from their roof (ADR 0041)
+export function eyeOf(e) {
+  if (e.isBuilding) return Math.max(3, e.B.h * 0.9) + (e.B.weapon ? 2 : 0);
+  return e.kind === 'veh' ? 2.6 : 1.7;
 }
+/* ---------- sight over terrain (ADR 0041) ----------
+   Each eye casts rays outward over the grid, keeping the steepest angle to the ground seen so far along each ray. A cell
+   is seen if something standing in it (TARGET metres tall: a soldier's head and shoulders) rises above that angle; ground behind a crest is hidden.
+   Terrain only: trees and structures don't block sight. Ground heights per cell are fixed, so they're sampled once. */
+const FH = new Float32Array(NF * NF);
+// over the river, sight skims the water, not the riverbed
+for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) FH[j * NF + i] = Math.max(hgt(-HALF + (i + 0.5) * FC, -HALF + (j + 0.5) * FC), WATER ?? -Infinity);
+const TARGET = 1.5, STEP = FC * 0.7, RAYS = new Map();
+function rays(r) {   // unit directions, spaced so neighbouring rays are under a cell apart at the edge of sight
+  const n = Math.max(24, Math.ceil(2 * Math.PI * r / (FC * 0.8))); if (RAYS.has(n)) return RAYS.get(n);
+  const out = new Float32Array(n * 2); for (let a = 0; a < n; a++) { out[a * 2] = Math.cos(a / n * 2 * Math.PI); out[a * 2 + 1] = Math.sin(a / n * 2 * Math.PI); }
+  RAYS.set(n, out); return out;
+}
+export const stats = { rays: 0, samples: 0, ms: 0 };
 export function stamp(team) {
-  const V = vis[team], E = explored[team]; V.fill(0);
-  const eye = (x, z, r) => {
-    const ci = Math.floor((x + HALF) / FC), cj = Math.floor((z + HALF) / FC), d = disc(r);
-    for (let n = 0; n < d.length; n += 3) { const i = ci + d[n + 1], j = cj + d[n + 2]; if (i >= 0 && j >= 0 && i < NF && j < NF) { const k = j * NF + i; V[k] = 1; E[k] = 1; } }
+  const t0 = performance.now(), V = vis[team], E = explored[team]; V.fill(0);
+  const mark = (i, j) => { if (i >= 0 && j >= 0 && i < NF && j < NF) { const k = j * NF + i; V[k] = 1; E[k] = 1; } };
+  const eye = (x, z, r, h) => {
+    const gi = Math.floor((x + HALF) / FC), gj = Math.floor((z + HALF) / FC);
+    const k0 = gi >= 0 && gj >= 0 && gi < NF && gj < NF ? gj * NF + gi : -1, ey = (k0 >= 0 ? FH[k0] : 0) + h;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) mark(gi + a, gj + b);   // always: the ground at your feet
+    const R = rays(r);
+    for (let n = 0; n < R.length; n += 2) {
+      const dx = R[n], dz = R[n + 1]; let best = -Infinity;
+      for (let d = STEP; d <= r; d += STEP) {
+        const i = Math.floor((x + dx * d + HALF) / FC), j = Math.floor((z + dz * d + HALF) / FC);
+        if (i < 0 || j < 0 || i >= NF || j >= NF) break;
+        const k = j * NF + i, g = FH[k];
+        if ((g + TARGET - ey) / d >= best) { V[k] = 1; E[k] = 1; }
+        const s = (g - ey) / d; if (s > best) best = s;
+        stats.samples++;
+      }
+      stats.rays++;
+    }
   };
-  for (const u of G.units) if (u.alive && u.team === team) eye(u.p.x, u.p.z, sightOf(u));
-  for (const b of G.buildings) if (b.alive && b.team === team && b.built >= 1) eye(b.x, b.z, sightOf(b) + b.r);
+  for (const u of G.units) if (u.alive && u.team === team) eye(u.p.x, u.p.z, sightOf(u), eyeOf(u));
+  for (const b of G.buildings) if (b.alive && b.team === team && b.built >= 1) eye(b.x, b.z, sightOf(b) + b.r, eyeOf(b));
+  stats.ms += performance.now() - t0;
 }
 
 /* ---------- drawing your side's fog: the ground and the minimap ---------- */

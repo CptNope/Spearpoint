@@ -20,7 +20,7 @@ export const MAPS = {
     points: [{ n: 'A', x: -110, z: 16.33 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 110, z: -16.33 }],   // on the fords
     ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -60, z: -66 }, { x: 60, z: 66 }, { x: 170, z: -62 }, { x: -170, z: 62 }],
     bags: [[-110, -34], [0, -26], [110, -48], [-60, -100]], woods: 22, rocks: 26 },
-  pass: { name: 'Mountain pass', blurb: 'A ridge splits the map. Three passes cross it: a narrow one in the middle and two wider ones on the flanks.',
+  pass: { name: 'Mountain pass', blurb: 'A ridge splits the map and blocks sight. Three passes cross it: a narrower one in the middle and two wider ones on the flanks.',
     size: 440, seg: 110, bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }], terrain: 'pass',
     points: [{ n: 'A', x: -128, z: 10 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 128, z: -10 }],   // in the passes
     ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -72, z: -76 }, { x: 72, z: 76 }, { x: 175, z: -80 }, { x: -175, z: 80 }],

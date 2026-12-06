@@ -39,7 +39,7 @@ async def main():
         check(r[0] == r[1] and r[2] == r[3], f'one body is drawn per visible soldier (blue {r[0]} of {r[1]}, red {r[2]} of {r[3]})')
         # hidden units aren't drawn: enemy soldiers out of sight, and passengers in an APC
         r = await page.evaluate(f"""async () => {{ {JS} const m = await import('./src/models.js'), I = await import('./src/instancing.js'), ent = await import('./src/entities.js');
-          G.auto = false; D.step(0.05, 8); await ({frame})(); const red = I.drawnOf(m.bodyGeo(1)), seenRed = G.units.filter(u => u.alive && u.kind === 'inf' && u.team === 1 && u.seen).length;
+          G.auto = false; D.step(0.05, 8); await ({frame})(); const red = I.drawnOf(m.bodyGeo(1)), seenRed = G.units.filter(u => u.kind === 'inf' && u.team === 1 && (u.alive ? u.seen : u.m.g.visible)).length;   // the fallen stay where they fell, drawn if they were seen
           const before = I.drawnOf(m.bodyGeo(0)); const a = D.spawnVehicle(0, 'apc', 0, -100, 0).units[0]; const s = G.squads.find(q => q.team === 0 && q.type === 'rifle' && !q.inApc);
           ent.board(s, a); await ({frame})(); return [red, seenRed, before - I.drawnOf(m.bodyGeo(0))]; }}""")
         check(r[0] == r[1], f"enemy soldiers out of sight aren't drawn ({r[0]} drawn, {r[1]} seen)")

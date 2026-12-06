@@ -1,6 +1,6 @@
 # ADR 0023: Fast soak runs: no rendering and fixed steps, so pacing is measured over many matches
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [ADR 0037](0037-fixed-timestep-and-seeded-simulation.md) (fast runs step the same 1/30 s tick as the drawn game, and matches are seeded)
 - **Date:** 2026-12-04
 - **Area:** Quality
 

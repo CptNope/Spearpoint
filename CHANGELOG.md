@@ -5,7 +5,26 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- Rest of v0.6: the fixed 30 Hz timestep with interpolation.
+- v0.7: a balance pass for the slower sieges (#55), then two more maps, skirmish setup and AI difficulty.
+
+## [0.6.0] — 2026-12-05
+
+The fixed timestep and a seeded simulation (ADR 0037). This completes v0.6.
+
+### Added
+- **Fixed 30 Hz tick:** the simulation always advances exactly 1/30 s, whatever the frame rate. Frames between ticks are drawn interpolated, so motion stays smooth on fast screens. A slow machine plays in slow motion instead of skipping ahead.
+- **Seeded matches:** every random choice that can change a match comes from one seeded generator (`src/rng.js`). `?seed=N` plays the same AI-vs-AI match again, tick for tick, whether it's drawn or run headless.
+- **Debugging:** `G.tick` and `G.haltAt` for stopping a match on an exact tick.
+- `tests/determinism_test.py`: 11 checks.
+
+### Changed
+- **Fire rates hold exactly:** a weapon keeps the part of a tick it came off cooldown in. Machine guns and towers now fire at their listed rate instead of rounding up to whole frames (up to a third faster in soak runs).
+- **Fast soak runs:** they step the same 1/30 s tick as the game (was 50 ms), so they take about 1.5× longer.
+- **Death poses:** they turn the body's drawn copy, not the unit's heading.
+
+### Known issues
+- **Sieges are slower:** 16 of 24 soak matches ended in 10–25 minutes (median 21.6; was 11 of 12, median 17.9), with 8 running long. A balance pass is next (#55).
+- **One browser only:** determinism holds within one browser engine; across engines the same seed may drift (#54).
 
 ## [0.6.0-alpha.4] — 2026-12-05
 

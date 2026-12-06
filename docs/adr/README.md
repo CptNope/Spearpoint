@@ -16,7 +16,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0010](0010-ai-commander.md) | A scripted build-order AI, with AI-vs-AI used as the test harness | AI | Accepted, amended by ADR 0022 |
 | [0011](0011-procedural-low-poly-art.md) | Procedural low-poly art, no asset pipeline | Rendering | Accepted, amended by ADR 0020 |
 | [0012](0012-dom-hud.md) | HUD in the DOM, re-rendered at 5 Hz, with pointerdown delegation | UI | Accepted |
-| [0013](0013-variable-timestep.md) | Variable timestep capped at 50 ms, with a speed multiplier | Simulation | Accepted |
+| [0013](0013-variable-timestep.md) | Variable timestep capped at 50 ms, with a speed multiplier | Simulation | Superseded by 0037 |
 | [0014](0014-fog-of-war.md) | Fog of war: units seen by proximity, structures remembered once spotted | Gameplay | Superseded by 0032 |
 | [0015](0015-synthesised-audio.md) | Synthesised WebAudio instead of sound files | Audio | Accepted, amended by ADR 0021 |
 | [0016](0016-asymmetric-combat.md) | Asymmetric combat: AI shots roll to hit, player shots are ray casts | Combat | Accepted |
@@ -40,6 +40,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0034](0034-instanced-units.md) | Units draw through one InstancedMesh per part, while keeping their bone hierarchy | Rendering | Accepted |
 | [0035](0035-soundscape.md) | A procedural soundscape (engines, wind, distant battle) and spoken announcements | Audio | Accepted |
 | [0036](0036-key-rebinding-and-battle-feedback.md) | Keyboard rebinding, and battle feedback (scorch marks, rubble, deaths) | Input, rendering | Accepted |
+| [0037](0037-fixed-timestep-and-seeded-simulation.md) | A fixed 30 Hz timestep with interpolated drawing, and a seeded simulation | Simulation | Accepted |
 
 ## How the decisions connect
 
@@ -84,6 +85,8 @@ flowchart LR
       A0017 --> A0023[0023 Fast soak runs]
       A0023 --> A0022
       A0013[0013 Variable timestep] --> A0017
+      A0013 -.->|superseded by| A0037[0037 Fixed timestep, seeded]
+      A0023 -->|amended by| A0037
       A0018 --> A0017
     end
     A0004 --> A0006

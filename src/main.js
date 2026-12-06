@@ -9,7 +9,8 @@ import { updateSoundscape } from './soundscape.js';
 import { down } from './bindings.js';
 import { apply as applySettings, buildPanel, reset as resetSettings } from './settings.js';
 import { placeBuilding, spawnSquad, spawnVehicle, damage, destroyBuilding } from './entities.js';
-import { sim, syncUnit } from './sim.js';
+import { sim, syncUnit, snapshot, renderSync, TICK } from './sim.js';
+import { seedRng } from './rng.js';
 import { aiTick } from './ai.js';
 import { playerUpdate, updateCamera, startTrans, possess, VM_OFFSETS, updateArtyMark } from './player.js';
 import { bindInput, K } from './input.js';
@@ -46,6 +47,9 @@ applySettings();
   }, 100);
 }
 
+// the match is seeded (ADR 0037): ?seed=N replays the same AI-vs-AI match; otherwise a fresh seed each time.
+// Seeded before anything is spawned, since new units and squads draw their first timers from it
+{ const q = new URLSearchParams(location.search); G.seed = q.has('seed') ? (+q.get('seed') >>> 0) : (Math.random() * 4294967296) >>> 0; seedRng(G.seed); }
 function setupBase(team) {
   const b = MAP.bases[team], s = team ? -1 : 1;
   placeBuilding(team, 'hq', b.x, b.z, true);
@@ -89,19 +93,38 @@ $('#again').addEventListener('click', () => location.reload());
 const QS = new URLSearchParams(location.search), AUTO = QS.has('auto'), FAST = QS.has('fast');
 G.speed = clamp(+QS.get('speed') || 1, 1, FAST ? 64 : 16);   // tests can change it at runtime
 G.auto = AUTO;   // AI plays both sides: no handicap for red, so soak matches compare equals
-let last = performance.now(), hudT = 0;
+
+// one simulation tick: always TICK long, whatever the frame rate (ADR 0037)
+function tick() {
+  snapshot();
+  playerUpdate(TICK, K);
+  sim(TICK); aiTick(TICK, 1); if (AUTO) aiTick(TICK, 0);
+  checkEnd();
+  if (G.haltAt && G.tick >= G.haltAt) G.frozen = true;   // tests stop on an exact tick
+}
+let last = performance.now(), hudT = 0, acc = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = FAST ? 0.05 : Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = FAST ? TICK : Math.min(0.1, (now - last) / 1000); last = now;
   pollGamepad(dt);
-  const live = G.started && !G.paused && !G.frozen;
-  if (live && !G.over) {
+  const running = () => G.started && !G.paused && !G.frozen && !G.over;
+  const live = running();
+  if (live) {
     resetSoundBudget();
     if (G.mode === 'cmd') cmdPan(dt);
-    playerUpdate(dt, K); updateArtyMark();
-    for (let i = 0; i < G.speed && !G.over; i++) { sim(dt); aiTick(dt, 1); if (AUTO) aiTick(dt, 0); checkEnd(); }
+    if (FAST) for (let i = 0; i < G.speed && running(); i++) tick();
+    else {
+      // bank the frame's time and spend it in whole ticks; a frame that falls far behind drops the rest
+      // (the game slows down instead of spiralling), so the most a frame runs is about 0.1 s of game time per speed step
+      acc += dt * G.speed; let n = 0; const most = Math.ceil(G.speed * 0.1 / TICK) + 1;
+      while (acc >= TICK && n < most && running()) { tick(); acc -= TICK; n++; }
+      if (n >= most) acc = Math.min(acc, TICK);
+    }
+    updateArtyMark();
   } else if (!G.started) G.cmd.yaw += dt * 0.03;
   if (FAST) { updateFx(live ? dt : 0); return; }   // keeps effect pools from growing; nothing is drawn
+  // draw part of the way between the last two ticks; frozen or paused, draw the latest state as it is
+  renderSync(live ? Math.min(1, acc / TICK) : 1, live ? dt : 0);
   updateCamera(dt);
   updateFx(live ? dt : 0);
   setFogStrength(G.mode === 'cmd' ? 1 : 0.4);   // lighter fog when you see through a soldier's eyes
@@ -114,5 +137,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 window.__spearpoint = G;
 // used by the automated browser tests and tests/screenshots.py; step() advances a frozen world by fixed frames (no AI commander)
-function step(dt = 1 / 30, n = 1) { for (let i = 0; i < n && !G.over; i++) { resetSoundBudget(); playerUpdate(dt, K); sim(dt); updateFx(dt); } }
+function step(dt = TICK, n = 1) { for (let i = 0; i < n && !G.over; i++) { resetSoundBudget(); snapshot(); playerUpdate(dt, K); sim(dt); renderSync(1, dt); updateFx(dt); } }
 window.__spearpointDebug = { project, padCursor, step, spawnSquad, spawnVehicle, placeBuilding, possess, syncUnit, groundY, damage, destroyBuilding, fxStats, walkable, POINTS, vm: VM_OFFSETS };

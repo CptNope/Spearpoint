@@ -241,7 +241,7 @@ export function drawOverlay() {
     // each selected squad's orders as a chain: leader → current order → queued orders, numbered
     for (const s of selectedSquads()) {
       const L = s.leader; if (!L || !s.order || s.inApc) continue;
-      let a = project(L.p.x, L.p.y + 0.3, L.p.z);
+      const lp = L.rp || L.p; let a = project(lp.x, lp.y + 0.3, lp.z);
       [s.order, ...(s.queue || [])].forEach((o, i) => {
         const t = o.type === 'attack' ? (o.tgt.isBuilding ? o.tgt : o.tgt.p) : o, b = project(t.x, groundY(t.x, t.z) + 0.3, t.z);
         if (a && b) {
@@ -271,7 +271,7 @@ export function drawOverlay() {
     const pin = pinned(u);
     const show = cmd ? (u.sq.sel || u.hp < u.maxhp || pin || (u === u.sq.leader && u.team === 0)) : (near < 80 && (u.team === 0 || u.hp < u.maxhp || pin));
     if (!show) continue;
-    const top = u.kind === 'veh' ? 4 : 2.4, s = project(u.p.x, u.p.y + top, u.p.z); if (!s) continue;
+    const top = u.kind === 'veh' ? 4 : 2.4, rp = u.rp || u.p, s = project(rp.x, rp.y + top, rp.z); if (!s) continue;
     if (!cmd && u.team === 0) { oc.fillStyle = G.P && u.sq === G.P.sq ? '#ffcf5a' : TEAM[0].css; oc.beginPath(); oc.moveTo(s[0], s[1] - 2); oc.lineTo(s[0] - 5, s[1] - 9); oc.lineTo(s[0] + 5, s[1] - 9); oc.fill(); if (u.hp >= u.maxhp && !pin) continue; }
     bar(s[0], s[1], u.kind === 'veh' ? 34 : 22, u.hp / u.maxhp, u.team ? TEAM[1].css : u.sq.sel ? '#8dffb0' : TEAM[0].css);
     if (pin) pinIcon(s[0] + 16, s[1] + 1);

@@ -22,6 +22,7 @@ gitGraph
    - Numbers go in `src/config.js` only ([ADR 0009](docs/adr/0009-data-driven-tuning.md)).
    - No cross-module calls at import time ([ADR 0003](docs/adr/0003-es-modules-without-bundler.md)).
    - Every controllable unit belongs to a squad ([ADR 0004](docs/adr/0004-squads-as-universal-control-group.md)).
+   - Randomness that can change a match uses `R()` / `rr()` from `src/rng.js`; visual randomness uses `Math.random`. Drawing code never writes simulation state ([ADR 0037](docs/adr/0037-fixed-timestep-and-seeded-simulation.md)).
 4. **Regenerate the docs**: `node tools/gen-docs.mjs` (Node 22 or later).
 5. **Test**: `python3 tests/smoke.py`, and for gameplay or balance changes also `python3 tests/ai_vs_ai.py` ([TESTING](docs/TESTING.md)).
 6. **Document**: a CHANGELOG entry under `[Unreleased]`; new input in [CONTROLS](docs/CONTROLS.md) and the README; a new architectural choice gets an ADR from the [template](docs/adr/0000-template.md); roadmap status updated.
@@ -40,7 +41,7 @@ npx serve .            # or: python3 -m http.server 8000
 - [ ] No console errors on load or in play
 - [ ] Every module parses: `for f in src/*.js; do cp $f /tmp/c.mjs && node --check /tmp/c.mjs || echo $f; done`. Copy to `.mjs` first: without a package.json, `node --check` on a plain `.js` file can exit 0 on a syntax error. CI does the same
 - [ ] `node tools/gen-docs.mjs --check` passes
-- [ ] `python3 tests/smoke.py`, `tests/orders_test.py` and `tests/input_test.py` pass
+- [ ] `python3 tests/smoke.py`, `tests/orders_test.py`, `tests/input_test.py` and `tests/determinism_test.py` pass
 - [ ] `tests/smoke.py` passes; gameplay changes also pass `tests/ai_vs_ai.py`
 - [ ] Command view, third person and first person still work for a soldier, a tank and a harvester
 - [ ] CHANGELOG, CONTROLS, README, roadmap and ADRs updated where relevant

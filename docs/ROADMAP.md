@@ -20,7 +20,7 @@ timeline
     v0.3.1 Polish and images : Sight alignment and tracer fixes : Staged screenshots and gameplay GIF
     v0.4 Tactics : AI sieges, scouting and flanking : Pathfinding rebuild and fair map : Suppression and cover : Waypoints, control groups and stances : Repair
     v0.5 Combined arms : Power grid and engineers : Walls and gates : APC transport : Artillery and spotting
-    v0.6 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep
+    v0.6 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep, seeded : Key rebinding : Battle feedback
     v0.7 Content : Two more maps : Skirmish setup : AI personalities and difficulty
     v1.0 Release : Saves : Tutorial mission : Encyclopedia
 ```
@@ -113,15 +113,15 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **APC** | L | ✅ | Carries one squad. A possessed squad leader can mount and dismount with F. Shipped: board by right-click or F, Unload button, orders to a riding squad drive its APC, passengers bail out hurt when it's destroyed; the AI uses one as its engineers' taxi ([ADR 0031](adr/0031-apc-transport.md)) |
 | **Artillery** | M | ✅ | Long range and needs spotting. Arrives with **grid fog of war**, which replaces the proximity model in ADR 0014. Shipped: a 4 m visibility grid per side drawn on the ground and minimap; artillery that fires at what its side can see or has spotted, 35–150 m, aimed by camera pitch when you drive it ([ADR 0032](adr/0032-grid-fog-and-artillery.md)) |
 
-## v0.6 — Feel and performance 🟡
+## v0.6 — Feel and performance ✅
 
 | Feature | Size | Notes |
 |---|:-:|---|
 | **Instanced infantry** | L | ✅ One `InstancedMesh` per body part per team. Target: under 400 draw calls at the population cap. Shipped for vehicles too: about 190 units on the field went from **1,227 draw calls to 47** ([ADR 0034](adr/0034-instanced-units.md)) |
-| Fixed 30 Hz timestep with interpolation | M | Supersedes ADR 0013. Unblocks replays and saves. |
+| **Fixed 30 Hz timestep with interpolation** | M | ✅ Supersedes ADR 0013. Shipped with a seeded simulation: the same seed plays the same match, drawn or not ([ADR 0037](adr/0037-fixed-timestep-and-seeded-simulation.md)). Unblocks replays and saves. |
 | **Settings menu** | S | ✅ Sensitivity, invert Y, shadow quality, render scale, volume, all stored in localStorage. Opens from the start screen and on pause; controller-navigable ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | **More audio** | M | ✅ Engines, ambience, short voice lines ("Unit ready", "Base under attack"). Builds on the layered gunfire from v0.3 ([ADR 0021](adr/0021-weapon-feel.md)). Shipped: four engine voices on the nearest vehicles, wind by camera height, a distant-battle rumble, spoken alerts through the browser's speech, all procedural ([ADR 0035](adr/0035-soundscape.md)) |
-| **Control rebinding and sensitivity** | S | 🟡 Sensitivity per device and invert Y shipped with Settings. Keyboard rebinding shipped: 18 actions, swaps on a clash, kept with the settings ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)). Controller button remapping still to do (#52). |
+| **Control rebinding and sensitivity** | S | ✅ Sensitivity per device and invert Y shipped with Settings. Keyboard rebinding shipped: 18 actions, swaps on a clash, kept with the settings ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)). Controller button remapping moved to v0.7 (#52). |
 | **Alerts** | S | ✅ Minimap pings, and the space bar jumps to the last alert. Shipped: located alerts for attacks, losses, units ready and squads under fire; Space or a click on the toast jumps there, again for older ones ([ADR 0033](adr/0033-settings-and-alerts.md)) |
 | **Hit decals, rubble, better deaths** | M | ✅ Visual feedback. Shipped: scorch marks where shells land, rubble where structures fall (one draw call each), soldiers falling away from the hit or thrown by blasts, tank turrets popping ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)) |
 
@@ -149,8 +149,8 @@ Honest list, roughly by impact. Each has an owner milestone.
 | # | Issue | Where | Impact | Plan |
 |---|---|---|---|---|
 | 1 | ~~AT team outclasses the tank, and the scout car can't raid~~ | `config.js` | — | ✅ Fixed in 0.2.2 |
-| 2 | Infantry aren't instanced, so draw calls grow with army size. Improved in v0.3: 6 visible merged meshes per soldier instead of 7 simple ones | `models.js` | Medium at the population cap, not yet measured on real hardware | v0.6 instancing; measure first |
-| 3 | The simulation isn't deterministic (variable `dt`, `Math.random`) | `main.js`, `sim.js` | Blocks replays, saves and multiplayer | v0.6 fixed timestep (ADR 0013) |
+| 2 | ~~Infantry aren't instanced, so draw calls grow with army size~~ | `models.js` | — | ✅ Fixed in v0.6: 47 draw calls with about 190 units (ADR 0034) |
+| 3 | ~~The simulation isn't deterministic (variable `dt`, `Math.random`)~~ | `main.js`, `sim.js` | — | ✅ Fixed in 0.6.0: fixed 30 Hz tick and seeded randomness (ADR 0037). Cross-browser is #54 |
 | 4 | ~~Enemy structures are visible in 3D before they're scouted~~ | `sim.js` / ADR 0014 | — | ✅ Fixed in v0.5: unknown enemy structures aren't drawn (ADR 0032) |
 | 5 | ~~Followers stand in front of you in first person after you turn in place~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
 | 6 | ~~AI shots ignore cover once a target is chosen~~ | `sim.js` `fireAt` | — | ✅ Fixed in v0.4: cover cuts AI hit chance by 35% |
@@ -175,7 +175,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 25 | ~~The touch command card clipped its hint on short screens~~ | `css/style.css` | — | ✅ Fixed in 0.3.1 |
 | 26 | In first person, the upper arms of the shared rig show at the screen edges when aiming down sights | `models.js`, `player.js` | Cosmetic | v0.6, with the separate viewmodel pass (#19) |
 | 27 | ~~The AI knows where every enemy structure is without scouting~~ | `ai.js` | — | ✅ Fixed in v0.4: AI scouting |
-| 28 | Match randomness isn't seeded, so a single soak match can't be replayed exactly | `Math.random` everywhere | Low: debugging | Seeded RNG when a bug needs exact replays ([ADR 0023](adr/0023-fast-soak-runs.md)) |
+| 28 | ~~Match randomness isn't seeded, so a single soak match can't be replayed exactly~~ | — | — | ✅ Fixed in 0.6.0: `?seed=N` replays a match (ADR 0037) |
 | 29 | Attack-move now passes structures with rifles instead of halting: players who relied on rifles stopping at buildings will notice | `sim.js` | Low | Watch playtest feedback; an attack order still targets a building |
 | 30 | ~~A\* pathfinding never found a path (heap arguments swapped since v0.2); units walked straight at their goal~~ | `world.js` | — | ✅ Fixed in v0.4 (ADR 0024) |
 | 31 | ~~A harvester could loop a few metres short of a crowded dock, freezing that side's income~~ | `sim.js`, `world.js` | — | ✅ Fixed in v0.4: final approach to tight targets |
@@ -201,6 +201,8 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 51 | Voice lines use the browser's speech synthesis, so the voice varies by system (and some have none); there's no positional (stereo) audio | `soundscape.js` | Low | A recorded voice pack and panning, if assets are added |
 | 52 | Controller buttons can't be remapped (only keys can) | `input.js` | Low | v0.7, with a controller layout picker |
 | 53 | Scorch marks and rubble ignore fog, so one made out of sight shows dimly under the shroud | `fx.js` | Low | Stamp them only where the player's side can see, or reveal them when scouted |
+| 54 | Determinism holds within one browser engine; `Math.sin`, `Math.atan2` and friends may differ in the last bit between engines, so the same seed can drift between, say, Chrome and Firefox | `sim.js`, `ai.js` | Low until multiplayer | Replace transcendental calls in the simulation with fixed implementations before co-op |
+| 55 | Since the fixed tick, fast weapons (including tower guns) fire at their exact listed rate, and sieges got slower: 16 of 24 soak matches ended in 10–25 minutes (median 21.6; was 11 of 12, median 17.9), 8 ran long, up to 53 minutes | `config.js` | Medium: pacing | Balance pass first thing in v0.7: tower and MG rate of fire, AI siege thresholds |
 
 ## Risks
 

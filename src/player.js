@@ -1,9 +1,10 @@
 // Possession: drive any soldier or vehicle in first or third person, plus the camera for every mode.
 import { THREE, scene, camera, ghost, sky, sun, SUN, setShadow, V, clamp, lerp, smooth, fwd, rgt, rand, wrapA } from './engine.js';
 import { G } from './state.js';
+import { R, rr } from './rng.js';
 import { groundY, rayGround, rayObs, raySph, EDGE } from './world.js';
 import { setLeader, tclass, dmgMult, consume, captureBuilding, board, unload } from './entities.js';
-import { muzzle, launch, clearGoal, engReach, capturable } from './sim.js';
+import { muzzle, launch, clearGoal, engReach, capturable, carry } from './sim.js';
 import { makeViewmodel, EYE_Y } from './models.js';
 import { sound } from './fx.js';
 import { toast } from './hud.js';
@@ -92,9 +93,9 @@ function playerFire(u) {
   if (u.mag <= 0) { sound(null, 'empty'); G.fireQueued = false; if (W.reload) startReload(u); else u.rl = 0.1; return; }
   G.fireQueued = false;
   if (u.kind === 'veh' && Math.abs(wrapA(G.yaw - u.th)) > 0.12) return;   // turret still turning
-  u.cool = W.rof; if (--u.mag <= 0) { if (W.reload > 0) u.rl = W.reload; else u.mag = W.mag; }
+  u.cool = carry(u.cool) + W.rof; if (--u.mag <= 0) { if (W.reload > 0) u.rl = W.reload; else u.mag = W.mag; }
   const moving = u.spd > 0.4, sp = W.spread * (G.aiming ? 0.35 : 1) * (moving ? 1.7 : 1) + G.kick * 0.012;
-  camera.getWorldDirection(TD); TD.x += rand(-sp, sp); TD.y += rand(-sp, sp); TD.z += rand(-sp, sp); TD.normalize();
+  camera.getWorldDirection(TD); TD.x += rr(-sp, sp); TD.y += rr(-sp, sp); TD.z += rr(-sp, sp); TD.normalize();
   const O = camera.position.clone(), minT = G.mode === 'tp' ? G.tpDist - 0.3 : (u.kind === 'veh' ? 2 : 0.2);
   let bt = 340, bu = null, hd = false;
   for (const e of G.units) {
@@ -131,7 +132,7 @@ export function artyAim(u) {
   const x = u.p.x + fx * d, z = u.p.z + fz * d; return { x, z, d: Math.round(d) };
 }
 function artyFire(u, W) {
-  const a = artyAim(u), sc = a.d * W.scatter * 0.5 * Math.sqrt(Math.random()), ang = Math.random() * Math.PI * 2;
+  const a = artyAim(u), sc = a.d * W.scatter * 0.5 * Math.sqrt(R()), ang = R() * Math.PI * 2;
   const x = a.x + Math.cos(ang) * sc, z = a.z + Math.sin(ang) * sc, to = V(x, groundY(x, z) + 0.2, z);
   let hit = null;
   for (const b of G.buildings) if (b.alive && b.team !== u.team && Math.hypot(b.x - x, b.z - z) < b.r) hit = b;
@@ -198,7 +199,7 @@ function camDesired() {
     const c = G.cmd, pa = lerp(0.72, 1.18, clamp((c.dist - 25) / 170, 0, 1)), [fx, fz] = fwd(c.yaw), gy = groundY(c.x, c.z);
     CL.set(c.x, gy, c.z); CP.set(c.x - fx * Math.cos(pa) * c.dist, gy + Math.sin(pa) * c.dist, c.z - fz * Math.cos(pa) * c.dist); return;
   }
-  const cp = Math.cos(G.pitch), dx = Math.sin(G.yaw) * cp, dy = Math.sin(G.pitch), dz = Math.cos(G.yaw) * cp, [rx, rz] = rgt(G.yaw), p = P.p;
+  const cp = Math.cos(G.pitch), dx = Math.sin(G.yaw) * cp, dy = Math.sin(G.pitch), dz = Math.cos(G.yaw) * cp, [rx, rz] = rgt(G.yaw), p = P.rp || P.p;   // where it's drawn, between ticks (ADR 0037)
   if (P.kind === 'inf') {
     if (G.mode === 'fp') CP.set(p.x + Math.sin(G.yaw) * 0.1, p.y + EYE_Y, p.z + Math.cos(G.yaw) * 0.1);
     else { const px = p.x + rx * 0.7, py = p.y + 1.62, pz = p.z + rz * 0.7; CP.set(px - dx * G.tpDist, py - dy * G.tpDist + 0.25, pz - dz * G.tpDist); }
@@ -264,7 +265,7 @@ export function updateCamera(dt) {
   const zoom = G.mode !== 'cmd' && G.aiming && P && P.W ? (P.W.zoom || 38) : 55;
   camera.fov = lerp(camera.fov, zoom, 1 - Math.exp(-12 * dt)); camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
-  const f = G.mode === 'cmd' || !P ? CL : P.p;
+  const f = G.mode === 'cmd' || !P ? CL : P.rp || P.p;
   sun.target.position.set(f.x, f.y, f.z); sun.position.copy(sun.target.position).addScaledVector(SUN, 220);
   setShadow(G.mode === 'cmd' ? clamp(G.cmd.dist * 0.85, 50, 150) : 60);
   updateViewmodel(dt);

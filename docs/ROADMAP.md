@@ -202,7 +202,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 52 | Controller buttons can't be remapped (only keys can) | `input.js` | Low | v0.7, with a controller layout picker |
 | 53 | Scorch marks and rubble ignore fog, so one made out of sight shows dimly under the shroud | `fx.js` | Low | Stamp them only where the player's side can see, or reveal them when scouted |
 | 54 | Determinism holds within one browser engine; `Math.sin`, `Math.atan2` and friends may differ in the last bit between engines, so the same seed can drift between, say, Chrome and Firefox | `sim.js`, `ai.js` | Low until multiplayer | Replace transcendental calls in the simulation with fixed implementations before co-op |
-| 55 | Since the fixed tick, fast weapons (including tower guns) fire at their exact listed rate, and sieges got slower: 16 of 24 soak matches ended in 10–25 minutes (median 21.6; was 11 of 12, median 17.9), 8 ran long, up to 53 minutes | `config.js` | Medium: pacing | Balance pass first thing in v0.7: tower and MG rate of fire, AI siege thresholds |
+| 55 | ~~Since the fixed tick, sieges got slower: 16 of 24 soak matches in 10–25 minutes, median 21.6~~ | `sim.js` | — | ✅ Fixed in 0.6.1: harvesters drove home with partial loads (they checked for mining before braking). Now 24 of 24, median 15.3; fire rates unchanged |
 
 ## Risks
 

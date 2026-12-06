@@ -57,8 +57,9 @@
   - **Players aren't recorded:** your own input is read once per tick but not recorded. Replaying a match you played needs an input log (v1.0 saves and replays).
   - **Latency:** drawn positions run up to one tick (33 ms) behind the simulation. Your own aim isn't affected (the camera turns every frame), but your soldier's movement is drawn from the interpolated position.
   - **Fast soaks:** they take about 1.5× longer in real time (33 ms ticks instead of 50 ms).
-  - **Balance:** machine guns and other fast weapons now fire at their listed rate, which in soak runs is up to a third more often than before. That includes tower guns, and sieges got slower:
-    - **Before:** 11 of 12 matches ended in 10–25 minutes, median 17.9.
-    - **After:** 16 of 24, median 21.6, and 8 ran long (up to 53 minutes).
-    - A balance pass is next (known issue #55).
+  - **Balance:** machine guns and other fast weapons now fire at their listed rate, which in soak runs is up to a third more often than before.
+  - **A harvester bug surfaced:** the first soak on the new tick ran long (16 of 24 on target, median 21.6), and fire rates were suspected first. Restoring the old effective rates barely helped. The real cause was harvesters:
+    - **What happened:** they checked whether they were mining before braking and acted on it after, so one that slowed below the mining speed during a tick drove home with a sliver of a load. The 30 Hz brake step hit that gap far more often, and income fell by almost half.
+    - **The fix (0.6.1):** a harvester in ore with room waits until it has stopped.
+    - **Result:** 24 of 24 on target, median 15.3. Fire rates were left at their listed values.
 - **Related:** [ADR 0013](0013-variable-timestep.md), [ADR 0023](0023-fast-soak-runs.md), [ADR 0017](0017-testing-strategy.md).

@@ -251,6 +251,9 @@ function harvestTick(u, dt) {
     if (Math.random() < dt * 4) dust(V(u.p.x + rand(-1, 1), u.p.y + 0.4, u.p.z + rand(-1, 1)));
     return 'mining';
   }
+  // in ore with room, but still rolling: not a reason to leave. (Checked before this tick's braking, so a harvester
+  // that slowed below the threshold this tick used to read as 'not mining' and drove home with a sliver of a load.)
+  if (f && u.carry < cap && f.amt > 0) return 'slowing';
   const r = nearestRef(u);
   if (r && u.carry > 0 && Math.hypot(r.dock.x - u.p.x, r.dock.z - u.p.z) < 4.5 && u.spd < 1.5) {
     u.unloadT += dt;
@@ -283,6 +286,7 @@ function harvesterAI(u, dt) {
   } else if (u.hs === 'mine') {
     brake(u, dt);
     if (u.spd > 1.4) return;
+    if (t === 'slowing') return;
     if (u.carry >= ECON.harvesterLoad || (t !== 'mining' && u.carry > 0)) { u.hs = 'toRef'; u.spot = null; }
     else if (t !== 'mining') { u.hs = 'toField'; u.field = null; u.spot = null; }
   } else if (u.hs === 'toRef') {

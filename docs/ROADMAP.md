@@ -129,10 +129,10 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 
 | Item | Size | Notes |
 |---|---|---|
-| **Skirmish setup screen** | M | 🟡 Shipped: difficulty (4 levels), enemy commander (4 personalities or random, revealed at the end) and starting credits, kept between matches ([ADR 0038](adr/0038-skirmish-setup-and-ai-personalities.md)). Map choice and 1v2 come with the new maps. |
+| **Skirmish setup screen** | M | ✅ Map, difficulty (4 levels), enemy commander (4 personalities or random, revealed at the end) and starting credits, kept between matches ([ADR 0038](adr/0038-skirmish-setup-and-ai-personalities.md), [ADR 0039](adr/0039-maps-river-and-pass.md)). 1v2 is its own item. |
 | **AI personalities** | M | ✅ Balanced, Turtle, Rusher, Tech: each a plan (build order, wave timing and size, army mix), tuned until no plan wins more than about 60% against another ([ADR 0038](adr/0038-skirmish-setup-and-ai-personalities.md)) |
 | **Difficulty** | S | ✅ Easy, Normal, Hard, Brutal: how often the AI thinks, when it attacks, its fire rate against you and its income, each stated on screen |
-| Two more maps: a river crossing and a mountain pass | L | Map choice on the setup screen; a map with a third start position for 1v2 |
+| **Two more maps: a river crossing and a mountain pass** | L | ✅ A winding river crossed at three fords, and a ridge cut by three passes; impassable water and cliffs on the nav grid; chosen on the setup screen ([ADR 0039](adr/0039-maps-river-and-pass.md)) |
 | 1v2 | L | Needs three teams in fog, nav maps, defeat and the HUD, and a map that seats three |
 | Controller button remapping | S | Known issue #52 |
 
@@ -211,6 +211,8 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 54 | Determinism holds within one browser engine; `Math.sin`, `Math.atan2` and friends may differ in the last bit between engines, so the same seed can drift between, say, Chrome and Firefox | `sim.js`, `ai.js` | Low until multiplayer | Replace transcendental calls in the simulation with fixed implementations before co-op |
 | 55 | ~~Since the fixed tick, sieges got slower: 16 of 24 soak matches in 10–25 minutes, median 21.6~~ | `sim.js` | — | ✅ Fixed in 0.6.1: harvesters drove home with partial loads (they checked for mining before braking). Now 24 of 24, median 15.3; fire rates unchanged |
 | 56 | Towers are poor value: a gun tower (450) deals about 47 damage per second against infantry and can't move, a rifle squad (350) about 150, and AI sieges rally outside tower range anyway. AI plans that spent most on towers lost every game (ADR 0038) | `config.js` | Medium: defending is weak for players too | Playtest first; candidates are cheaper towers, more health, or AI sieges that must pass towers |
+| 57 | Terrain doesn't block line of sight or fog: units either side of the mountain ridge see each other when in range | `fog.js`, `world.js` | Low: the ridge is wide | Height-aware sight on the fog grid |
+| 58 | Changing map on the start screen reloads the page, because the world is built at load | `config.js`, `skirmish.js` | Low: about a second | Rebuild the world in place if maps multiply |
 
 ## Risks
 

@@ -5,17 +5,32 @@ export const TEAM = [
   { name: 'Red', color: 0xff5a3c, body: 0xd8543a, dark: 0x5b2a22, css: '#ff5a3c' },
 ];
 
-export const MAP = {
-  size: 440, seg: 110,
-  bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }],
-  points: [{ n: 'A', x: -112, z: -12 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 112, z: 12 }],
-  // mirrored pairs: blue-side field first
-  ore: [
-    { x: 58, z: -148 }, { x: -58, z: 148 },   // home fields
-    { x: -66, z: -62 }, { x: 66, z: 62 },     // forward fields
-    { x: -160, z: 70 }, { x: 160, z: -70 },   // flank fields (risky)
-  ],
+// Maps (ADR 0039). Every map is point-symmetric through the centre: bases, capture points (A mirrors C, B sits at the
+// centre) and ore fields come in mirrored pairs, and so does the terrain, so neither side gets better ground.
+// `terrain` names a shape in world.js laid over the rolling hills: a river with fords, or a ridge with passes.
+// `bags`: sandbag emplacements in the field (each mirrored); `woods`/`rocks`: how much scenery to scatter
+export const MAPS = {
+  valley: { name: 'Valley', blurb: 'Rolling open ground between the bases, three capture points across the middle.',
+    size: 440, seg: 110, bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }],
+    points: [{ n: 'A', x: -112, z: -12 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 112, z: 12 }],
+    ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -66, z: -62 }, { x: 66, z: 62 }, { x: -160, z: 70 }, { x: 160, z: -70 }],
+    bags: [[40, -70], [-70, -50], [130, -80], [-20, -110]], woods: 17, rocks: 35 },
+  river: { name: 'River crossing', blurb: 'A river splits the map. Ground forces cross only at three fords, and the capture points sit on them.',
+    size: 440, seg: 110, bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }], terrain: 'river',
+    points: [{ n: 'A', x: -110, z: 16.33 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 110, z: -16.33 }],   // on the fords
+    ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -60, z: -66 }, { x: 60, z: 66 }, { x: 170, z: -62 }, { x: -170, z: 62 }],
+    bags: [[-110, -34], [0, -26], [110, -48], [-60, -100]], woods: 22, rocks: 26 },
+  pass: { name: 'Mountain pass', blurb: 'A ridge splits the map. Three passes cross it: a narrow one in the middle and two wider ones on the flanks.',
+    size: 440, seg: 110, bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }], terrain: 'pass',
+    points: [{ n: 'A', x: -128, z: 10 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 128, z: -10 }],   // in the passes
+    ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -72, z: -76 }, { x: 72, z: 76 }, { x: 175, z: -80 }, { x: -175, z: 80 }],
+    bags: [[-128, -40], [0, -38], [128, -54], [60, -100]], woods: 14, rocks: 45 },
 };
+// the map for this page load: ?map= for one match, otherwise the one saved by the skirmish setup. Changing it on the
+// start screen reloads the page, because terrain, the nav grid and ore are built once at load
+const chosenMap = (() => { try { return new URLSearchParams(location.search).get('map') || JSON.parse(localStorage.getItem('spearpoint.skirmish.v1') || '{}').map; } catch (e) { return null; } })();
+export const MAP_KEY = chosenMap in MAPS ? chosenMap : 'valley';
+export const MAP = MAPS[MAP_KEY];
 
 export const ECON = {
   startCredits: 2000,

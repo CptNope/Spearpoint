@@ -73,7 +73,7 @@ function checkEnd() {
   G.over = true; G.firing = false; if (document.pointerLockElement) document.exitPointerLock();
   const m = Math.floor(G.time / 60), s = String(Math.floor(G.time % 60)).padStart(2, '0');
   $('#endT').textContent = win ? 'Victory' : 'Defeat';
-  $('#endS').textContent = (win ? 'The enemy base has fallen. ' : 'Your base has been destroyed. ') + `Enemy: ${describeEnemy()} · Match time ${m}:${s} · ${G.stats.destroyed} enemy structures destroyed${G.stats.captured ? ` and ${G.stats.captured} captured` : ''} · ${G.stats.kills} enemies downed in person · ${Math.round(G.players[0].mined).toLocaleString('en-US')} credits mined.`;
+  $('#endS').textContent = (win ? 'The enemy base has fallen. ' : 'Your base has been destroyed. ') + `${MAP.name} · Enemy: ${describeEnemy()} · Match time ${m}:${s} · ${G.stats.destroyed} enemy structures destroyed${G.stats.captured ? ` and ${G.stats.captured} captured` : ''} · ${G.stats.kills} enemies downed in person · ${Math.round(G.players[0].mined).toLocaleString('en-US')} credits mined.`;
   $('#end').classList.remove('gone');
 }
 

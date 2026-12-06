@@ -26,19 +26,19 @@ async def main():
         browser, page, errors = await open_game(p, '')
 
         r = await page.evaluate("""() => [...document.querySelectorAll('#skirmish .skrow')].map(row => [row.dataset.row, row.querySelectorAll('button').length, (row.querySelector('button.on') || {}).textContent])""")
-        check(r == [['diff', 4, 'Normal'], ['ai', 5, 'Balanced'], ['credits', 3, 'Standard']], f'the panel offers 4 difficulties, 5 commanders and 3 credit levels, set to the defaults ({r})')
+        check(r == [['map', 3, 'Valley'], ['diff', 4, 'Normal'], ['ai', 5, 'Balanced'], ['credits', 3, 'Standard']], f'the panel offers 3 maps, 4 difficulties, 5 commanders and 3 credit levels, set to the defaults ({r})')
 
         await page.click('#skirmish [data-v="hard"]')
         await page.click('#skirmish [data-v="turtle"]')
         await page.click('#skirmish [data-v="5000"]')
         r = await page.evaluate("""() => [[...document.querySelectorAll('#skirmish button.on')].map(b => b.textContent), [...document.querySelectorAll('#skirmish .skhint')].map(h => h.textContent), document.querySelectorAll('#skirmish [aria-checked="true"]').length]""")
-        check(r[0] == ['Hard', 'Turtle', 'Rich'] and r[2] == 3, f'clicking an option selects it, one per row ({r[0]})')
-        check('20% more' in r[1][0] and 'towers' in r[1][1] and '5,000' in r[1][2], f'each row explains the current choice ({r[1]})')
+        check(r[0] == ['Valley', 'Hard', 'Turtle', 'Rich'] and r[2] == 4, f'clicking an option selects it, one per row ({r[0]})')
+        check('20% more' in r[1][1] and 'towers' in r[1][2] and '5,000' in r[1][3], f'each row explains the current choice ({r[1]})')
 
         await page.reload()
         await page.wait_for_function('() => window.__spearpoint && window.__spearpointDebug', timeout=20000)
         r = await page.evaluate("() => [...document.querySelectorAll('#skirmish button.on')].map(b => b.textContent)")
-        check(r == ['Hard', 'Turtle', 'Rich'], f'the choice is kept for the next match ({r})')
+        check(r == ['Valley', 'Hard', 'Turtle', 'Rich'], f'the choice is kept for the next match ({r})')
 
         await page.click('#deploy')
         await page.wait_for_function('() => window.__spearpoint.started')

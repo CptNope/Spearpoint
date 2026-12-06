@@ -68,7 +68,7 @@ A side is **defeated when it has no headquarters, barracks or vehicle factory le
 
 ![Overview of the map from above](img/map.jpg)
 
-One 440 m map, point-symmetric through the centre: terrain, trees, rocks and sandbags at (x, z) are matched at (−x, −z), so neither side has better ground ([ADR 0026](adr/0026-fair-map.md)). Blue starts at the bottom (south) and red at the top.
+The valley: a 440 m map, point-symmetric through the centre: terrain, trees, rocks and sandbags at (x, z) are matched at (−x, −z), so neither side has better ground ([ADR 0026](adr/0026-fair-map.md)). Blue starts at the bottom (south) and red at the top.
 
 | Feature | Blue side | Centre | Red side |
 |---|---|---|---|
@@ -79,6 +79,18 @@ One 440 m map, point-symmetric through the centre: terrain, trees, rocks and san
 | Capture points | A (−112, −12) | B (0, 0) | C (112, 12) |
 
 The terrain is a seeded procedural heightfield, so it's the same every match. Rock clusters ring each capture point, and tree clusters break up lines of sight in the mid-field. Each capture point has two sandbag arcs, one facing each base, and three more pairs of arcs sit in the field.
+
+### Three maps
+
+Every map is point-symmetric in the same way, with bases at (0, ±170) and capture points on a centre line ([ADR 0039](adr/0039-maps-river-and-pass.md)). Pick one on the start screen.
+
+| Map | What splits it | Crossings | Capture points |
+|---|---|---|---|
+| Valley | Nothing: rolling open ground | Anywhere | A (−112, −12), B (0, 0), C (112, 12) |
+| River crossing | A river 22 m wide and 5.5 m deep, winding through the middle | Three shallow fords, about 20 m wide | On the fords: (−110, 16.3), (0, 0), (110, −16.3) |
+| Mountain pass | A ridge of about 20–34 m | A narrow central pass (about 14 m) and two flank passes (about 30 m) | In the passes: (−128, 10), (0, 0), (128, −10) |
+
+Deep water, cliffs and the ridge are impassable for every unit, and nothing can be built on them. On the river and pass maps the crossings are where fights happen, so holding the points means holding the crossings.
 
 ### Fog of war
 

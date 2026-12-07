@@ -2,6 +2,7 @@
 import { THREE, scene, camera, clamp } from './engine.js';
 import { G } from './state.js';
 import { groundY } from './world.js';
+import { visibleTo } from './fog.js';
 
 const ADD = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), _c = new THREE.Vector3();
@@ -50,11 +51,26 @@ const scorchMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX
 scorchMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scorchMesh.frustumCulled = false; scorchMesh.count = 0; scorchMesh.renderOrder = 1;
 scorchMesh.setColorAt(0, new THREE.Color(0, 0, 0)); scene.add(scorchMesh);
 const scorches = []; let scorchDirty = false;
-export function scorch(x, z, r) {
+// marks made where your side can't see (#53) wait, unstamped, until it does; they keep the age they'd have had, so
+// they fade on schedule (and one that would have faded already never appears)
+const unseen = []; let unseenT = 0;
+const hideIfUnseen = (kind, x, z, r) => { if (visibleTo(0, x, z, r)) return false; unseen.push({ kind, x, z, r, age: 0 }); return true; };
+function revealUnseen(dt) {
+  if (!unseen.length || (unseenT += dt) < 0.5) return;
+  for (let i = unseen.length - 1; i >= 0; i--) {
+    const u = unseen[i]; u.age += unseenT;
+    if (u.age > (u.kind === 'rubble' ? RLIFE : DLIFE)) { unseen.splice(i, 1); continue; }
+    if (visibleTo(0, u.x, u.z, u.r)) { unseen.splice(i, 1); if (u.kind === 'rubble') rubble(u.x, u.z, u.r, u.age); else scorch(u.x, u.z, u.r, u.age); }
+  }
+  unseenT = 0;
+}
+export const unseenMarks = () => unseen.length;   // for tests
+export function scorch(x, z, r, age = -1) {
+  if (age < 0 && hideIfUnseen('scorch', x, z, r)) return;
   // lie on the ground: tilt to the slope from two height samples
   const y = groundY(x, z), nx = groundY(x - 1, z) - groundY(x + 1, z), nz = groundY(x, z - 1) - groundY(x, z + 1);
   const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y + 0.06, z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx / 2, 1, nz / 2).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28)), new THREE.Vector3(r * 2, 1, r * 2));
-  scorches.push({ m, t: 0, seed: Math.random() }); if (scorches.length > DMAX) scorches.shift();
+  scorches.push({ m, t: Math.max(0, age), seed: Math.random() }); if (scorches.length > DMAX) scorches.shift();
   scorchDirty = true;
 }
 const _col = new THREE.Color();
@@ -72,7 +88,8 @@ const rubbleMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new T
 rubbleMesh.castShadow = true; rubbleMesh.receiveShadow = true; rubbleMesh.frustumCulled = false; rubbleMesh.count = 0;
 rubbleMesh.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(rubbleMesh);
 const piles = [];
-export function rubble(x, z, r) {
+export function rubble(x, z, r, age = -1) {
+  if (age < 0 && hideIfUnseen('rubble', x, z, r)) return;
   const n = Math.round(clamp(r * 3.2, 3, 28)), chunks = [];
   for (let i = 0; i < n; i++) {
     const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r * 0.85, cx = x + Math.sin(a) * d, cz = z + Math.cos(a) * d;
@@ -80,8 +97,8 @@ export function rubble(x, z, r) {
     chunks.push({ p: new THREE.Vector3(cx, groundY(cx, cz) + s * 0.3 + hy, cz), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3)),
       s: new THREE.Vector3(s, s * (0.4 + Math.random() * 0.5), s * (0.6 + Math.random() * 0.6)), c: new THREE.Color().setHSL(0.08, 0.06, 0.32 + Math.random() * 0.25) });
   }
-  piles.push({ chunks, t: 0 }); while (piles.reduce((k, p) => k + p.chunks.length, 0) > RMAX) piles.shift();
-  scorch(x, z, r * 1.3);
+  piles.push({ chunks, t: Math.max(0, age) }); while (piles.reduce((k, p) => k + p.chunks.length, 0) > RMAX) piles.shift();
+  scorch(x, z, r * 1.3, Math.max(0, age));
 }
 function updateRubble(dt) {
   if (!piles.length && !rubbleMesh.count) return;
@@ -144,7 +161,7 @@ ping.visible = false; scene.add(ping); let pingT = 0;
 export function doPing(x, z, col = 0x8dffb0) { ping.position.set(x, groundY(x, z) + 0.3, z); ping.material.color.setHex(col); pingT = 1; ping.visible = true; }
 
 export function updateFx(dt) {
-  updateScorch(dt); updateRubble(dt);
+  revealUnseen(dt); updateScorch(dt); updateRubble(dt);
   // tracers
   let n = 0;
   for (let i = tracers.length - 1; i >= 0; i--) { const t = tracers[i]; t.t += TSPEED * dt; if (t.t - t.streak > t.len) tracers.splice(i, 1); }

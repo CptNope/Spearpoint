@@ -41,10 +41,12 @@ async def main():
           const a = D.spawnSquad(1, 'rifle', 0, 60, 0), b = D.spawnSquad(2, 'rifle', 8, 60, 0);
           const hp = () => [...a.units, ...b.units].reduce((n, u) => n + u.hp, 0), h0 = hp();
           D.step(undefined, 150); const allied = h0 - hp();
-          const me = D.spawnSquad(0, 'rifle', 4, 30, 0); D.step(undefined, 150);
-          return [allied, me.units.reduce((n, u) => n + u.maxhp - u.hp, 0), [...a.units, ...b.units].filter(u => u.tgt && u.tgt.team === 0).length]; }""")
+          // which enemy teams shoot at it over 5 s (checked each step: the squad can be wiped before the end)
+          const me = D.spawnSquad(0, 'rifle', 4, 30, 0), by = new Set();
+          for (let i = 0; i < 150; i++) { D.step(undefined, 1); [...a.units, ...b.units].forEach(u => { if (u.alive && u.tgt && u.tgt.team === 0) by.add(u.team); }); }
+          return [allied, me.units.reduce((n, u) => n + u.maxhp - Math.max(0, u.hp), 0), [...by].sort()]; }""")
         check(r[0] == 0, f'allied squads side by side don\'t shoot each other (damage {r[0]})')
-        check(r[1] > 0 and r[2] >= 2, f'both enemies engage your squad (damage {r[1]:.0f}, {r[2]} enemy soldiers targeting it)')
+        check(r[1] > 0 and r[2] == [1, 2], f'both enemies engage your squad (damage {r[1]:.0f}, targeted by teams {r[2]})')
 
         # shared sight: what team 2 sees, team 1 sees
         r = await page.evaluate("""async () => { const G = window.__spearpoint, D = window.__spearpointDebug, f = await import('./src/fog.js');

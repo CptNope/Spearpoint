@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, POWER, ENGINEER, WALL, TRANSPORT, VISION, upgradeCostFor } from '../src/config.js';
+import { ECON, WEAPONS, INFANTRY, SQUADS, VEHICLES, BUILDINGS, BUILD_MENU, RESEARCH, AI, MAP, COMBAT, POWER, ENGINEER, WALL, TRANSPORT, VISION, PERSONALITIES, upgradeCostFor } from '../src/config.js';
 import { upgradeEffects, researchEffects, researchSummary, lineText, dps, squadDps, squadHp } from '../src/effects.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -181,8 +181,10 @@ B.ai = table(['Setting', 'Value'], [
   ['Power', 'builds a power plant (behind its HQ when there is room) before any structure that would leave it short, and first of all when it is already short'],
   ['Engineers', `one team once it has an armory. It repairs structures below ${Math.round(AI.engineerFixBelow * 100)}% with no enemy within ${n(AI.repairSafe)} m. When a siege targets a barracks or factory, the team follows the wave to its rally and goes in once the objective is below ${Math.round(AI.captureSendAt * 100)}%; within ${n(AI.spareWithin)} m of it, the wave stops shooting the objective so it can be captured`],
   ['APC', `one, once it has an engineer team, as their taxi: it never joins a wave. On a siege the engineers ride to the rally, then right up to the objective once it's weak, and get out within ${n(AI.apcDropAt)} m of it. With no siege it brings them home`],
-  ['Artillery', `up to ${n(AI.artyMax)} artillery piece once it has two tanks. It goes with the wave like a tank and shells from range`],
-  ['Walls', 'it doesn\'t build walls. If a tank can\'t reach its siege target, the wave breaks the wall or gate segment that lies most nearly on its way, and keeps widening the gap until tanks fit'],
+  ['Artillery', `up to ${n(AI.artyMax)} artillery piece (the Tech commander ${n(PERSONALITIES.tech.artyMax)}) once it has two tanks. It goes with the wave like a tank and shells from range`],
+  ['Walls', `the Turtle walls in once its barracks is upgraded: an arc about ${n(AI.wallRadii[0])} m out across the approach to its base (closer if that doesn't fit), ${Math.round(AI.wallSpan * 2 * 180 / Math.PI)}° wide, a gate in the middle and the ends open. Other plans don't build walls. If a tank can't reach its siege target, the wave breaks the wall or gate segment that lies most nearly on its way, and keeps widening the gap until tanks fit`],
+  ['Assault APC', `the Rusher keeps ${n(PERSONALITIES.rusher.assaultApcs)} more APC. It loads an infantry squad when a wave launches, rides to the rally, and when the assault starts drives at the target and lets them out within ${n(AI.assaultDropAt)} m of it (or sooner, below 40% health)`],
+  ['Spotter', `the Tech commander keeps up to ${n(PERSONALITIES.tech.artyMax)} artillery pieces and a scout car. During a siege the car parks about ${n(AI.spotFrom)} m from the objective, out of every known tower's reach, so the artillery can shell the defenders it sees; hurt below half health it goes home, and after losing one it waits 2 minutes before sending another`],
   ['Repair', `repairs structures below ${Math.round(AI.repairBelow * 100)}% with no enemy within ${n(AI.repairSafe)} m, when it has ${n(AI.repairSpare)} credits beyond its savings`],
 ]);
 

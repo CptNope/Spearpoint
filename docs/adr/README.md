@@ -51,6 +51,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0045](0045-encyclopedia-from-config.md) | An in-game encyclopedia worked out from config.js | UI, docs | Accepted |
 | [0046](0046-tutorial-mission.md) | A guided tutorial match | UI, gameplay | Accepted |
 | [0047](0047-allied-commanders-attack-together.md) | Allied AI commanders attack together | AI | Accepted |
+| [0048](0048-personality-tactics.md) | A tactic for each personality: walls, an assault APC, a spotter | AI | Accepted |
 
 ## How the decisions connect
 
@@ -98,6 +99,7 @@ flowchart LR
       A0010[0010 Scripted AI] --> A0017[0017 AI-vs-AI testing]
       A0010 -->|amended by| A0022[0022 AI sieges]
       A0022 --> A0038[0038 Skirmish, personalities]
+      A0038 -->|amended by| A0048[0048 Personality tactics]
       A0038 --> A0039[0039 River and pass maps]
       A0039 --> A0042[0042 1v2, teams and sides]
       A0042 -->|amended by| A0047[0047 Allies attack together]

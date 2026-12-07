@@ -205,6 +205,13 @@ export const AI = {
   flankChance: 0.4,       // waves of 4+ squads split into two prongs this often
   flankAngle: 0.7,        // radians: how far round the objective the second prong's approach swings (about 40 degrees)
   vehicleReady: 0.75,     // repaired vehicles rejoin waves above this health
+  // personality tactics (#45, #48, #50); off unless a personality turns them on
+  wallRadii: [60, 52, 46], // 'wall' in a build order: an arc this far from the HQ (the first radius where 60% of it fits)…
+  wallSpan: 0.5,          // …this many radians either side of the line to the map centre, a gate in the middle
+  assaultApcs: 0,         // APCs kept to carry a squad of each wave up to its target
+  assaultDropAt: 22,      // an assault APC lets its squad out this close to the target's edge
+  spotter: false,         // during a siege a scout car parks where it can see the objective, for the artillery
+  spotFrom: 86,           // metres from the objective the spotter parks (a scout car sees 95), clear of every known tower's reach
 };
 
 // Skirmish setup (ADR 0038). A personality reshapes the enemy commander's plan; anything it leaves out comes from AI.
@@ -212,15 +219,15 @@ export const AI = {
 const TAIL = ['up:hq', 'gtower', 'up:gtower', 'up:ctower'];
 export const PERSONALITIES = {
   balanced: { name: 'Balanced', blurb: 'Builds, defends and attacks in step.' },
-  turtle: { name: 'Turtle', blurb: 'Digs in with upgraded towers and armour, then attacks late and in strength.',
-    buildOrder: ['factory', 'gtower', 'up:factory', 'refinery', 'armory', 'res:infArmor', 'ctower', 'up:barracks', 'res:vehArmor', 'up:gtower', 'up:refinery', 'res:oreProc', 'res:infWeapons', 'barracks', ...TAIL],
+  turtle: { name: 'Turtle', blurb: 'Walls in behind upgraded towers and armour, then attacks late and in strength.',
+    buildOrder: ['factory', 'gtower', 'up:factory', 'refinery', 'armory', 'res:infArmor', 'ctower', 'up:barracks', 'wall', 'res:vehArmor', 'up:gtower', 'up:refinery', 'res:oreProc', 'res:infWeapons', 'barracks', ...TAIL],
     firstWaveAt: 420, waveBase: 5, waveMax: 10, tanksPerInfantry: 0.7, dominance: 2 },
-  rusher: { name: 'Rusher', blurb: 'Hits early and often with infantry, and keeps the pressure on.',
+  rusher: { name: 'Rusher', blurb: 'Hits early and often with infantry, riding one squad in by APC, and keeps the pressure on.',
     buildOrder: ['factory', 'gtower', 'refinery', 'ctower', 'up:barracks', 'armory', 'res:infWeapons', 'up:factory', 'barracks', 'res:infArmor', 'res:vehArmor', 'up:refinery', 'res:oreProc', ...TAIL],
-    firstWaveAt: 270, waveBase: 2, waveInterval: 75, maxInfantrySquads: 8, tanksPerInfantry: 0.3, dominanceAfter: 420 },
-  tech: { name: 'Tech', blurb: 'Researches and upgrades early, then rolls in behind armour.',
+    firstWaveAt: 270, waveBase: 2, waveInterval: 75, maxInfantrySquads: 8, tanksPerInfantry: 0.3, dominanceAfter: 420, assaultApcs: 1 },
+  tech: { name: 'Tech', blurb: 'Researches and upgrades early, then rolls in behind armour and spotted artillery.',
     buildOrder: ['factory', 'gtower', 'up:factory', 'ctower', 'refinery', 'armory', 'res:vehArmor', 'res:infWeapons', 'up:refinery', 'res:oreProc', 'up:barracks', 'res:infArmor', 'barracks', ...TAIL],
-    firstWaveAt: 360, maxInfantrySquads: 5, tanksPerInfantry: 1 },
+    firstWaveAt: 360, maxInfantrySquads: 5, tanksPerInfantry: 1, artyMax: 2, spotter: true },
 };
 // difficulty scales the enemy commander: how often it thinks, how soon it attacks, how fast it shoots against a human
 // (fire: × time between shots; 1.1 is the long-standing handicap), and how much each load of ore is worth to it

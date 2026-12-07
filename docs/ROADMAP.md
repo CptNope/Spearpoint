@@ -207,12 +207,12 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 42 | ~~The AI never uses engineers to capture, only to repair~~ | `ai.js` | — | ✅ Fixed in v0.5: engineers follow sieges and capture the objective (6 of 24 matches) |
 | 43 | ~~An engineer you control can't capture~~ | `player.js` | — | ✅ Fixed in v0.5: F (controller A, touch Capture) |
 | 44 | Two of 48 AI-vs-AI matches ended under 10 minutes (shortest 8:12), after one side lost an early fight; the previous minimum was 9:45. Not linked to power | `ai.js` | Low | Watch in the next soak batches |
-| 45 | The AI never builds walls or gates; it only breaks through yours | `ai.js` | Low | Not covered by personalities (ADR 0038); a Turtle that walls in is the natural fit |
+| 45 | ~~The AI never built walls or gates~~ | `ai.js` | — | ✅ Fixed in 1.0.0-alpha.7: the Turtle walls in, an arc across its approach with a gate in the middle and the ends open ([ADR 0048](adr/0048-personality-tactics.md)) |
 | 46 | When breaching, the AI breaks the wall segment most directly on its way, not the weakest one (it ignores a gate that would fall sooner) | `ai.js` | Low | Revisit after playtests |
 | 47 | Passengers can't fire from an APC (no firing ports) | `sim.js` | Low | Decide after playtests |
-| 48 | The AI uses its APC only to carry engineers, never to ferry infantry into an assault | `ai.js` | Low | Not covered by personalities (ADR 0038); a Rusher that rides in is the natural fit |
+| 48 | ~~The AI used its APC only to carry engineers~~ | `ai.js` | — | ✅ Fixed in 1.0.0-alpha.7: the Rusher keeps an assault APC that rides one squad of each wave to its target ([ADR 0048](adr/0048-personality-tactics.md)) |
 | 49 | ~~Sight isn't blocked by hills or trees (the fog grid has no line-of-sight occlusion)~~ | — | — | ✅ Hills, ridges and banks block sight since 0.7.0-alpha.4 (ADR 0041). Trees still don't: #59 |
-| 50 | The AI uses artillery lightly (8–14 shells a match) and never places spotters on purpose | `ai.js` | Low | Not covered by personalities (ADR 0038); a Tech commander with spotters is the natural fit |
+| 50 | ~~The AI used artillery lightly (8–14 shells a match) and never placed spotters~~ | `ai.js` | — | ✅ Fixed in 1.0.0-alpha.7: the Tech commander keeps two artillery pieces and a scout car that spots for them during sieges; about 35 shells a match ([ADR 0048](adr/0048-personality-tactics.md)) |
 | 51 | Voice lines use the browser's speech synthesis, so the voice varies by system (and some have none); there's no positional (stereo) audio | `soundscape.js` | Low | A recorded voice pack and panning, if assets are added |
 | 52 | ~~Controller buttons can't be remapped (only keys can)~~ | — | — | ✅ Fixed in 0.7.0-alpha.3 (ADR 0040) |
 | 53 | Scorch marks and rubble ignore fog, so one made out of sight shows dimly under the shroud | `fx.js` | Low | Stamp them only where the player's side can see, or reveal them when scouted |
@@ -225,6 +225,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 60 | Long matches (about 1 in 12 past 30 minutes) are even midgames, not a stalled attacker: in every long soak match both commanders kept launching waves, and the end came within 0–5 minutes of the loser's army falling | `ai.js` | Low | Re-described in 1.0.0-alpha.6 after reading the soak logs; the original "one side stops attacking" wasn't borne out. Revisit if a human match drags |
 | 61 | ~~In 1v2 the two AI commanders didn't coordinate~~ | `ai.js` | — | ✅ Fixed in 1.0.0-alpha.6: a commander targets its ally's objective, joins a gathering attack early with a smaller wave, and the two assaults go in together. Joint attacks 41% → 85–97% of enemy assaults, with blue's results unchanged ([ADR 0047](adr/0047-allied-commanders-attack-together.md)) |
 | 62 | 1v2's difficulty (each enemy mines 55%) was calibrated against an AI defender, not a person | `skirmish.js` | Medium | Release checklist: play 1v2 on Normal |
+| 63 | The Rusher beats every other plan 67–75% in AI-vs-AI (against Balanced 83% before this round, 63% when personalities were tuned); Balanced is now the weakest plan. Likely since the cannon-tower change (1.0.0-alpha.4), which hurts tank-heavy plans and not infantry-heavy ones. Three tweaks to the Rusher's plan didn't move it | `config.js`, `ai.js` | Medium: Rusher on Normal may feel harder than Hard | A rebalancing round: measure all six pairings, then look past the plans (for example, extra towers that answer the enemy's army mix) |
 
 ## Risks
 

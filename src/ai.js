@@ -1,7 +1,7 @@
 // Enemy commander: economy, build order, production, upgrades, defence and attack waves.
 import { dxz, clamp } from './engine.js';
 import { R, rr } from './rng.js';
-import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER, TEAMS, side, foe } from './config.js';
+import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER, TEAMS, WALL, side, foe } from './config.js';
 import { aiParams } from './skirmish.js';
 import { G, pop } from './state.js';
 import { canPlace, placeBuilding, upgradeCost, unload } from './entities.js';
@@ -39,6 +39,29 @@ function findSpot(type, anchor) {
   }
   return null;
 }
+// walls (#45): an arc across the approach to the base, a gate in the middle and the ends left open, so the base has a
+// front door without sealing its own traffic in. Tries a few radii and takes the first where most segments fit
+function wallPlan(anchor) {
+  const toC = Math.atan2(-anchor.x, -anchor.z);
+  for (const R0 of A.wallRadii) {
+    const n = Math.floor(R0 * A.wallSpan * 2 / WALL.seg), segs = [];
+    for (let i = 0; i <= n; i++) { const a = toC - A.wallSpan + 2 * A.wallSpan * i / n; segs.push({ x: anchor.x + Math.sin(a) * R0, z: anchor.z + Math.cos(a) * R0, rot: a, mid: Math.abs(i - n / 2) < 0.5 }); }
+    const gate = { x: anchor.x + Math.sin(toC) * R0, z: anchor.z + Math.cos(toC) * R0, rot: toC };
+    if (canPlace(T, 'gate', gate.x, gate.z)) continue;
+    const ok = segs.filter(p => Math.hypot(p.x - gate.x, p.z - gate.z) > BUILDINGS.gate.r + 1 && !canPlace(T, 'wall', p.x, p.z));
+    if (ok.length >= (n + 1) * 0.6) return { gate, segs: ok, cost: BUILDINGS.gate.cost + ok.length * BUILDINGS.wall.cost };
+  }
+  return null;
+}
+function layWall(pl, anchor) {
+  const w = wallPlan(anchor);
+  if (!w) { S.walled = true; note('no room for a wall'); return 0; }   // nowhere suitable: give it up rather than stall the build order
+  if (pl.credits < w.cost) return w.cost;
+  placeBuilding(T, 'gate', w.gate.x, w.gate.z, false, w.gate.rot); pl.credits -= BUILDINGS.gate.cost;
+  let n = 0; for (const p of w.segs) if (!canPlace(T, 'wall', p.x, p.z)) { placeBuilding(T, 'wall', p.x, p.z, false, p.rot); pl.credits -= BUILDINGS.wall.cost; n++; }
+  S.walled = true; note(`walled in: ${n} segments and a gate`);
+  return 0;
+}
 // walks the build order; returns the credits it is saving for (0 if nothing to save for)
 function tryBuild(pl, mine, anchor) {
   const have = t => mine.filter(b => b.type === t).length, lvls = t => mine.filter(b => b.type === t).reduce((n, b) => n + b.lvl - 1, 0);
@@ -46,6 +69,7 @@ function tryBuild(pl, mine, anchor) {
   let next = null;
   for (const it of A.buildOrder) {
     if (it.startsWith('res:')) { const k = it.slice(4); if (!pl.research[k] && !pl.researching[k]) { next = it; break; } continue; }
+    if (it === 'wall') { if (!S.walled) { next = it; break; } continue; }
     if (it.startsWith('up:')) { const t = it.slice(3); needUp[t] = (needUp[t] || 0) + 1; if (have(t) && lvls(t) < needUp[t] + (mine.some(b => b.type === t && b.queue.some(q => q.kind === 'upgrade')) ? -1 : 0)) { next = it; break; } }
     else { need[it] = (need[it] || 0) + 1; if (have(it) < need[it]) { next = it; break; } }
   }
@@ -55,7 +79,7 @@ function tryBuild(pl, mine, anchor) {
   }
   // power (ADR 0029): a plant comes first when we're short (a plant was lost or damaged), or when the next
   // structure would leave us short. Only finished structures count, and only one is built at a time
-  const pw = pl.power, nb = next && !next.includes(':') ? BUILDINGS[next] : null;
+  const pw = pl.power, nb = next && !next.includes(':') && next !== 'wall' ? BUILDINGS[next] : null;
   if (pw.f < 1 || (nb && nb.draw && pw.draw + nb.draw > pw.supply)) next = 'power';
   if (!next) return 0;
   if (next.startsWith('res:')) {
@@ -75,6 +99,7 @@ function tryBuild(pl, mine, anchor) {
     return 0;
   }
   if (mine.some(b => b.built < 1)) return 0;          // one construction at a time
+  if (next === 'wall') return layWall(pl, anchor);
   const cost = BUILDINGS[next].cost;
   if (pl.credits < cost) return cost;                 // save up for it
   const spot = findSpot(next, anchor);
@@ -123,6 +148,11 @@ export function aiTick(dt, team = 1) {
   // an APC as the engineers' taxi (ADR 0031): one, once there's an engineer team; it never joins a wave
   const apcSq = G.squads.find(s => s.team === T && !s.dead && s.type === 'veh' && s.units[0].type === 'apc'), apc = apcSq && apcSq.units[0].alive ? apcSq.units[0] : null;
   if (!apcSq && engs.length && fa && !mine.some(b => b.queue.some(q => q.key === 'apc')) && pl.credits > VEHICLES.apc.cost + reserve) enqueue(fa, 'veh', 'apc');
+  // personality extras: the Rusher's assault APCs (#48), the Tech commander's spotter car (#50)
+  const apcs = G.squads.filter(s => s.team === T && !s.dead && s.type === 'veh' && s.units[0].type === 'apc').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'apc').length, 0);
+  if (A.assaultApcs && fa && fa.queue.length === 0 && apcs < (engs.length ? 1 : 0) + A.assaultApcs && pl.credits > VEHICLES.apc.cost + reserve) enqueue(fa, 'veh', 'apc');
+  const scouts = G.squads.filter(s => s.team === T && !s.dead && s.type === 'veh' && s.units[0].type === 'scout').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'scout').length, 0);
+  if (A.spotter && fa && fa.queue.length === 0 && !scouts && meets(T, VEHICLES.arty.req) && pl.credits > VEHICLES.scout.cost + reserve) enqueue(fa, 'veh', 'scout');
   for (const s of engs) {
     if (!s.leader) continue;
     // capture (ADR 0030): engineers follow a siege on a capturable objective to its rally, go in once the objective is
@@ -275,6 +305,62 @@ function scoutTick(army, stage, mine, anchor) {
     sc.order = { type: 'move', x: clamp(p.x + rr(-15, 15), -180, 180), z: clamp(p.z + rr(-15, 15), -180, 180) };
   }
 }
+// Tech (#50): during a siege a scout car parks where it can see the objective but no known tower can reach it, so the
+// artillery (which fires at whatever its side can see) can shell the defenders as well as the towers
+function spotPoint(obj, rally) {
+  const towers = G.buildings.filter(t => t.alive && foe(t.team, T) && isTower(t) && knows(t)), base = Math.atan2(rally.x - obj.x, rally.z - obj.z);
+  for (const da of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) {
+    const a = base + da, x = clamp(obj.x + Math.sin(a) * A.spotFrom, -200, 200), z = clamp(obj.z + Math.cos(a) * A.spotFrom, -200, 200);
+    if (towers.every(t => dxz(t, { x, z }) > towerRange(t) + 15)) return { x, z };
+  }
+  return { x: rally.x, z: rally.z };
+}
+function spotTick(army, stage) {
+  const sg = S.siege; let sp = S.spotter && !S.spotter.dead && S.spotter.leader ? S.spotter : null;
+  if (S.spotter && !sp) S.spotLost = G.time;   // lost one: wait before risking another
+  // stand down with no siege, or when hurt (it goes home and the factory repairs it)
+  if (!sg || !sg.obj || !sg.obj.alive || (sp && strength(sp) < 0.5)) { if (sp) { sp.spotting = false; sp.order = { type: 'move', x: stage.x, z: stage.z }; } S.spotter = null; return; }
+  if (!sp) {
+    if (G.time - (S.spotLost || -1e9) < 120) return;
+    sp = army.find(s => s.type === 'veh' && s.units[0].type === 'scout' && !s.scouting && strength(s) > A.vehicleReady); if (!sp) return;
+    S.spotter = sp; sp.spotting = true; sp.wave = false; sg.squads = sg.squads.filter(q => q !== sp); note(`${sp.call} spotting for the artillery`);
+  }
+  const p = spotPoint(sg.obj, sg.rallies[0]);
+  if (!sp.order || sp.order.type !== 'move' || Math.hypot(sp.order.x - p.x, sp.order.z - p.z) > 6) sp.order = { type: 'move', x: p.x, z: p.z };
+}
+// Rusher (#48): an APC carries one infantry squad of each wave: it loads at the start, rides to the rally, and when the
+// assault begins drives at the target and lets them out close to it
+function assaultApcs() {
+  const all = G.squads.filter(s => s.team === T && !s.dead && s.type === 'veh' && s.units[0].type === 'apc' && s.units[0].alive);
+  const taxi = G.squads.some(s => s.team === T && !s.dead && s.type === 'eng') ? all[0] : null;   // the first one is the engineers' taxi
+  return all.filter(q => q !== taxi).slice(0, A.assaultApcs);
+}
+function apcTick(stage) {
+  const sg = S.siege;
+  for (const q of assaultApcs()) {
+    const apc = q.units[0], rider = apc.cargo;
+    const home = () => { if (dxz(apc.p, stage) > 20 && (!q.order || dxz(q.order, stage) > 15)) q.order = { type: 'move', x: stage.x + rr(-8, 8), z: stage.z + rr(-8, 8) }; };
+    if (!sg || !sg.obj || !sg.obj.alive) { if (rider && dxz(apc.p, stage) < 25) unload(apc); home(); continue; }
+    if (!rider) {
+      if (sg.phase === 'gather' && !G.squads.some(s => s.order && s.order.type === 'board' && s.order.tgt === apc)) {
+        const s = sg.squads.find(s => (s.type === 'rifle' || s.type === 'at') && !s.inApc && s.leader && dxz(s.leader.p, apc.p) < 60);
+        if (s) { s.order = { type: 'board', tgt: apc }; q.order = null; note(`${s.call} boarding ${q.call}`); }
+      }
+      if (sg.phase !== 'gather') home();
+      continue;
+    }
+    const k = rider.prong || 0, Rp = sg.rallies[k];
+    if (sg.phase === 'gather') { if (!q.order || dxz(q.order, Rp) > 8) q.order = { type: 'move', x: Rp.x, z: Rp.z }; continue; }
+    const t = sg.tgts[k] || sg.obj, edge = dxz(apc.p, t) - (t.r || 0);
+    if (edge < A.assaultDropAt || apc.hp < apc.maxhp * 0.4) {
+      unload(apc); rider.order = { type: 'amove', x: t.x + rr(-4, 4), z: t.z + rr(-4, 4) };
+      note(`${q.call} dropped ${rider.call} ${Math.round(edge)} m from ${t.type}`); q.order = { type: 'move', x: Rp.x, z: Rp.z };
+    } else {
+      const d = dxz(t, apc.p) || 1, r = (t.r || 0) + A.assaultDropAt - 8, x = t.x + (apc.p.x - t.x) / d * r, z = t.z + (apc.p.z - t.z) / d * r;
+      if (!q.order || Math.hypot(q.order.x - x, q.order.z - z) > 6) q.order = { type: 'move', x, z };
+    }
+  }
+}
 function military(dt) {
   S.milT -= dt; if (S.milT > 0) return; S.milT = 1.5;
   const mine = G.buildings.filter(b => b.alive && b.team === T);
@@ -282,6 +368,8 @@ function military(dt) {
   const army = G.squads.filter(isArmy);
   const toC = Math.atan2(-anchor.x, -anchor.z), stage = { x: anchor.x + Math.sin(toC) * 50, z: anchor.z + Math.cos(toC) * 50 };
   scoutTick(army, stage, mine, anchor);
+  if (A.spotter) spotTick(army, stage);
+  if (A.assaultApcs) apcTick(stage);
   const healthy = s => strength(s) >= A.retreatAt;
   const ready = s => strength(s) >= (s.type === 'veh' ? A.vehicleReady : A.retreatAt);
   const factory = mine.find(b => b.type === 'factory' && b.built >= 1);
@@ -299,7 +387,7 @@ function military(dt) {
     sg.squads = sg.squads.filter(s => s.wave);
     if (!sg.squads.length) { note('siege spent'); S.siege = sg = null; S.nextWave = G.time + A.waveInterval; }
   }
-  const atStage = army.filter(s => !s.wave && !s.raid && !s.scouting && s.leader && ready(s) && (!s.order || s.retreat) && dxz(s.leader.p, stage) < 70);
+  const atStage = army.filter(s => !s.wave && !s.raid && !s.scouting && !s.spotting && s.leader && ready(s) && (!s.order || s.retreat) && dxz(s.leader.p, stage) < 70);
   const rallyOf = (sg, s) => sg.rallies[s.prong || 0];
   const toRally = (sg, s) => { const r = rallyOf(sg, s); s.order = { type: 'move', x: r.x + rr(-10, 10), z: r.z + rr(-10, 10) }; };
   if (!sg) {
@@ -362,7 +450,7 @@ function military(dt) {
         if (G.time - sg.progressT > A.stallTime) { note(`stalled on ${tg[0].type} hp ${Math.round(tg[0].hp)}`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + A.waveInterval / 2; return; }
         const lead = G.time - sg.go < A.infantryLead && sg.squads.some(s => s.type === 'veh');
         for (const s of sg.squads) {
-          if (!s.leader) continue;
+          if (!s.leader || s.inApc || (s.order && s.order.type === 'board')) continue;   // riding in, or getting in, an assault APC
           const k = s.prong || 0, tgt = tg[k] || tg[0], ch = changed[k];
           const heavy = s.type === 'veh' || s.type === 'at';   // tanks and rockets break structures; rifles screen them
           if (heavy) { if (ch || !s.order || s.order.tgt !== tgt) s.order = { type: 'attack', tgt }; }
@@ -378,7 +466,7 @@ function military(dt) {
   // idle squads: contest capture points with up to two squads, the rest gather at the staging point
   let raiders = army.filter(s => s.raid && !s.dead).length;
   for (const s of army) {
-    if (s.order || s.wave || s.scouting || !s.leader) continue;
+    if (s.order || s.wave || s.scouting || s.spotting || !s.leader) continue;
     const pts = POINTS.filter(p => p.own !== side(T)).sort((a, b) => dxz(a, s.leader.p) - dxz(b, s.leader.p));
     if (raiders < 2 && pts.length && s.type !== 'veh' && healthy(s)) { s.raid = true; raiders++; const p = pts[0]; s.order = { type: 'amove', x: p.x + rr(-4, 4), z: p.z + rr(-4, 4) }; continue; }
     if (s.raid) { if (pts.length) { const p = pts[0]; s.order = { type: 'amove', x: p.x + rr(-4, 4), z: p.z + rr(-4, 4) }; } continue; }

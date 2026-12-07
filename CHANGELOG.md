@@ -7,6 +7,18 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.7] — 2026-12-06
+
+A tactic for each enemy personality (ADR 0048).
+
+### Added
+- **Turtle walls in:** once its barracks is upgraded, an arc of wall across the approach to its base, with a gate in the middle and the ends open.
+- **Rusher rides in:** an extra APC carries one squad of each wave to its rally, then drives at the target and lets them out close to it.
+- **Tech spots for its artillery:** it keeps two artillery pieces and a scout car that parks out of tower range during a siege, so the artillery shells the defenders it can see. A hurt car goes home and another takes over.
+
+### Known issues
+- **The Rusher is too strong:** it now beats every other plan in AI-vs-AI tests (67–75%), and Balanced is the weakest plan. This started with the cannon-tower change in alpha.4 and is next on the list (#63).
+
 ## [1.0.0-alpha.6] — 2026-12-06
 
 Allied commanders in 1v2 attack together (ADR 0047).

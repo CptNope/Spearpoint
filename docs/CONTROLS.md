@@ -179,7 +179,10 @@ Every button below can be moved ([ADR 0040](adr/0040-controller-remapping.md)): 
 | **X** | Move, attack, harvest or set the rally point at the cursor (like right-click) |
 | **RT** + **X** | Attack-move |
 | **Y** | Take control of the selected group's leader |
-| **LB / RB** | Previous / next group (selects and centres) |
+| **LB / RB** (tap) | Previous / next squad (selects and centres, on release) |
+| Hold **LB** + **X** | Queue the order after the current one (like Shift + right-click); add **RT** to queue an attack-move |
+| Hold **RB** + d-pad | Save the selection as group 1–4 (up 1, right 2, down 3, left 4) |
+| Hold **LB** + d-pad | Select group 1–4 (or the 1st–4th squad if you haven't saved that group); twice quickly centres on it |
 | **LT** | Halt the selected groups |
 | **B** | Cancel placement, or clear the selection |
 | **Left stick click** | Jump to the latest alert, then older ones |
@@ -219,6 +222,8 @@ Panels fold on small screens; tap a panel title (**Army**, **Build**) to open or
 | Twist two fingers | Rotate |
 | **Box select** button, then drag | Box-select |
 | **Attack-move** button, then tap | Attack-move to that point |
+| **Queue** button | While it's lit, each order you tap joins the queue behind the current one; tap it again to go back to replacing orders |
+| **1**–**4** buttons | Tap: select that group (or the 1st–4th squad); twice quickly centres on it. Long-press: save the selection as that group |
 | **Take control**, **Halt**, **Clear**, **Home**, **Pause**, **Full screen** | As named. Pause opens the settings. Tap an alert's toast to jump to it |
 | Build menu, then tap the map, then **Place here** | Build (drag or tap to move the ghost first; **Cancel** to stop) |
 

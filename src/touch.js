@@ -6,12 +6,12 @@ import { G, mineSquads, selectedSquads } from './state.js';
 import { EDGE } from './world.js';
 import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, aimFriction, startTrans, interact } from './player.js';
 import { S as SET, pitchSign } from './settings.js';
-import { setDevice, clickAt, commandAt, boxSelect, pickAt, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn } from './input.js';
+import { setDevice, clickAt, commandAt, boxSelect, pickAt, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn, assignGroup, recallGroup } from './input.js';
 import { toast } from './hud.js';
 
 const $ = s => document.querySelector(s), cv = renderer.domElement;
 const pts = new Map();                 // active touches on the canvas: id -> { x, y, sx, sy, t0, role }
-let gesture = null, boxMode = false, amoveMode = false, longT = null, stick = null, look = null;
+let gesture = null, boxMode = false, amoveMode = false, queueMode = false, longT = null, stick = null, look = null;
 const touchNow = () => { G.lastTouch = performance.now(); };
 
 function haveSelection() { return selectedSquads().length > 0 || (G.selB && G.selB.team === 0 && (G.selB.B.trains || G.selB.B.builds)); }
@@ -37,7 +37,7 @@ function onDown(e) {
   clearTimeout(longT);
   longT = setTimeout(() => {        // long press: attack-move to that point
     const q = pts.get(e.pointerId); if (!q || q.moved || pts.size !== 1 || !haveSelection()) return;
-    q.long = true; commandAt(q.x, q.y, true); toast('Attack-move');
+    q.long = true; commandAt(q.x, q.y, true, queueMode); toast(queueMode ? 'Attack-move queued' : 'Attack-move');
   }, 520);
 }
 function onMove(e) {
@@ -85,7 +85,7 @@ function onUp(e) {
   // tap: units and structures select (double-tap takes control); with a selection, a tap elsewhere is an order
   const hit = pickAt(p.x, p.y);
   if (hit && hit.team === 0) { clickAt(p.x, p.y, false); return; }
-  if (haveSelection()) { commandAt(p.x, p.y, amoveMode); if (amoveMode) setAmove(false); return; }
+  if (haveSelection()) { commandAt(p.x, p.y, amoveMode, queueMode); if (amoveMode) setAmove(false); return; }
   clickAt(p.x, p.y, false);
 }
 function showStick(ox, oy, vx, vy) { const s = $('#tstick'); s.classList.remove('idle'); s.style.transform = `translate(${ox}px,${oy}px)`; $('#tstick i').style.transform = `translate(${vx * 44}px,${vy * 44}px)`; }
@@ -107,6 +107,15 @@ export function bindTouch() {
   const on = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); touchNow(); fn(e); });
   on('#tBox', () => { boxMode = !boxMode; $('#tBox').classList.toggle('on', boxMode); toast(boxMode ? 'Drag to box-select' : 'Drag to pan'); });
   on('#tAmove', () => setAmove(!amoveMode));
+  // queued orders and control groups on touch (#38): Queue stays on until tapped again, so a run of taps queues a route;
+  // a group button recalls group N with a tap (twice centres on it) and saves the selection as group N with a long press
+  on('#tQueue', () => { queueMode = !queueMode; $('#tQueue').classList.toggle('on', queueMode); $('#tQueue').setAttribute('aria-pressed', queueMode); toast(queueMode ? 'Orders queue up: tap each stop' : 'Orders replace the current one'); });
+  for (const b of document.querySelectorAll('#tbar [data-g]')) {
+    let t = null, saved = false;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); touchNow(); saved = false; b.classList.add('on'); t = setTimeout(() => { saved = true; assignGroup(+b.dataset.g); }, 550); });
+    const end = recall => { clearTimeout(t); b.classList.remove('on'); if (recall && !saved) recallGroup(+b.dataset.g); saved = true; };
+    b.addEventListener('pointerup', () => end(true)); b.addEventListener('pointercancel', () => end(false)); b.addEventListener('pointerleave', () => end(false));
+  }
   on('#tControl', () => { const s = selectedSquads()[0] || mineSquads(0).find(q => q.type !== 'veh'); if (s && s.leader) possess(s.leader); });
   on('#tHalt', () => selectedSquads().forEach(s => { s.order = null; }));
   on('#tClear', () => clearSel());

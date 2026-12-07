@@ -63,7 +63,7 @@ export const PB = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8,
 export const PAD_ACTIONS = [
   ['p_select', 'Select (hold to box)', PB.A, 'command'], ['p_order', 'Order', PB.X, 'command'], ['p_take', 'Take control', PB.Y, 'command'],
   ['p_clear', 'Clear / cancel', PB.B, 'command'], ['p_halt', 'Halt', PB.LT, 'command'], ['p_attack', 'Attack-move (hold with Order)', PB.RT, 'command'],
-  ['p_prevGroup', 'Previous squad', PB.LB, 'command'], ['p_nextGroup', 'Next squad', PB.RB, 'command'], ['p_alert', 'Jump to alert', PB.LS, 'command'],
+  ['p_prevGroup', 'Previous squad (hold: queue with Order, recall group with the d-pad)', PB.LB, 'command'], ['p_nextGroup', 'Next squad (hold: save group with the d-pad)', PB.RB, 'command'], ['p_alert', 'Jump to alert', PB.LS, 'command'],
   ['p_zoomIn', 'Zoom in', PB.UP, 'command'], ['p_zoomOut', 'Zoom out', PB.DOWN, 'command'], ['p_rotL', 'Rotate left', PB.LEFT, 'command'], ['p_rotR', 'Rotate right', PB.RIGHT, 'command'],
   ['p_fire', 'Fire', PB.RT, 'field'], ['p_aim', 'Aim', PB.LT, 'field'], ['p_reload', 'Reload', PB.X, 'field'], ['p_view', 'First / third person', PB.Y, 'field'],
   ['p_command', 'Command view', PB.B, 'field'], ['p_interact', 'Interact (board, capture, repair)', PB.A, 'field'], ['p_sprint', 'Sprint (click the stick)', PB.LS, 'field'],

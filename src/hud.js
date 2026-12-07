@@ -79,7 +79,7 @@ const HELP = {
   cmd: () => `<kbd>Left-click</kbd> select · drag box · <kbd>Right-click</kbd> move, attack, harvest or set rally · <kbd>Ctrl</kbd>+right attack-move · <kbd>Shift</kbd>+right queue · <kbd>Alt</kbd>+<kbd>1–9</kbd> save group · <kbd>Double-click</kbd>/${kb('interact')} take control · ${move()} pan · ${kb('prev')}${kb('next')} rotate · ${kb('alert')} alerts`,
   direct: () => `${move()} move or drive · <kbd>Click</kbd> fire · <kbd>Right</kbd> aim · ${kb('reload')} reload · ${kb('view')} view · ${kb('send')} send squad · ${kb('follow')} follow/hold · ${kb('prev')}${kb('next')} switch soldier · ${kb('command')} command`,
   place: () => '<kbd>Left-click</kbd> place · <kbd>Shift</kbd>+click place another · <kbd>Right-click</kbd> or <kbd>Esc</kbd> cancel',
-  'cmd-pad': () => `<kbd>${stick('L')}</kbd> cursor · <kbd>${stick('R')}</kbd> pan · ${pk('p_zoomIn')}${pk('p_zoomOut')} zoom · ${pk('p_rotL')}${pk('p_rotR')} rotate · ${pk('p_select')} select (hold to box) · ${pk('p_order')} order · ${pk('p_attack')}+${pk('p_order')} attack-move · ${pk('p_take')} take control · ${pk('p_prevGroup')}${pk('p_nextGroup')} squads · ${pk('p_clear')} clear`,
+  'cmd-pad': () => `<kbd>${stick('L')}</kbd> cursor · <kbd>${stick('R')}</kbd> pan · ${pk('p_zoomIn')}${pk('p_zoomOut')} zoom · ${pk('p_rotL')}${pk('p_rotR')} rotate · ${pk('p_select')} select (hold to box) · ${pk('p_order')} order · ${pk('p_attack')}+${pk('p_order')} attack-move · ${pk('p_take')} take control · ${pk('p_prevGroup')}${pk('p_nextGroup')} squads · ${pk('p_prevGroup')}+${pk('p_order')} queue · ${pk('p_nextGroup')}+<kbd>D-pad</kbd> save group, ${pk('p_prevGroup')}+<kbd>D-pad</kbd> recall · ${pk('p_clear')} clear`,
   'direct-pad': () => `<kbd>${stick('L')}</kbd> move (${pk('p_sprint')} sprint) · <kbd>${stick('R')}</kbd> look · ${pk('p_fire')} fire · ${pk('p_aim')} aim · ${pk('p_reload')} reload · ${pk('p_view')} view · ${pk('p_prev')}${pk('p_next')} switch soldier · ${pk('p_send')} send squad · ${pk('p_follow')} follow/hold · ${pk('p_command')} command`,
   'place-pad': () => `${pk('p_select')} place · ${pk('p_clear')} cancel`,
 };
@@ -149,7 +149,7 @@ function cardHTML() {
     const acts = [];
     if (B.trains) for (const k of B.trains) { const S = SQUADS[k], lock = canEnqueue(b, 'squad', k); acts.push(btn(`data-q="squad:${k}"`, S.name, fmt(S.cost), lock)); }
     if (B.builds) for (const k of B.builds) { const Vt = VEHICLES[k], lock = canEnqueue(b, 'veh', k); acts.push(btn(`data-q="veh:${k}"`, Vt.name, fmt(Vt.cost), lock)); }
-    if (B.research) for (const k in RESEARCH) { const R = RESEARCH[k], done = pl.research[k], going = pl.researching[k]; acts.push(btn(`data-q="research:${k}" data-wide="1"`, R.name, done ? 'Done' : going ? 'In progress' : `${fmt(R.cost)} · ${R.time} s`, canEnqueue(b, 'research', k), fxHTML(researchEffects(k, pl.research)))); }
+    if (B.research) for (const k in RESEARCH) { const R = RESEARCH[k], done = pl.research[k], going = pl.researching[k]; acts.push(btn(`data-q="research:${k}" data-wide="1"`, R.name, done ? 'Done' : going ? 'In progress' : `${fmt(R.cost)} · ${R.time} s`, canEnqueue(b, 'research', k), `<span class="fx sum">${esc(researchSummary(k))}</span>` + fxHTML(researchEffects(k, pl.research)))); }
     const up = upCost(b);
     if (up) acts.push(btn('data-q="upgrade:" data-wide="1"', 'Upgrade to level ' + (b.lvl + 1), `${fmt(up.cost)} · ${up.time} s`, canEnqueue(b, 'upgrade'), fxHTML(upgradeEffects(b.type, b.lvl, pl.research))));
     else if (!B.noUpgrade && (b.type !== 'hq' || b.lvl >= 3)) acts.push(`<p class="tip maxed">Level ${b.lvl}: fully upgraded</p>`);
@@ -192,7 +192,7 @@ import { sound } from './fx.js';
 import { label, padLabel } from './bindings.js';
 import { S as SET } from './settings.js';
 import { say } from './soundscape.js';
-import { upgradeEffects, researchEffects, repairEffects, placePowerText } from './effects.js';
+import { upgradeEffects, researchEffects, repairEffects, placePowerText, researchSummary } from './effects.js';
 // exact effects, in order: each run of changing values on one wrapped line (new value bold), other lines on their own
 function fxHTML(lines) {
   const out = []; let vals = [];

@@ -2,7 +2,7 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.4 · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.5 · keyboard and mouse, controller, or touch · no build step
 
 ![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
 
@@ -56,7 +56,7 @@ A base-building real-time strategy game in the browser, built with Three.js. Har
 | **Settings and alerts** | Look sensitivity per device, invert Y, shadows, render scale, volume, every keyboard key and controller button, and a southpaw stick swap, kept in the browser. Alerts ping the minimap, and Space jumps to them. |
 | **Performance** | Soldiers and vehicles are drawn instanced: a full battle of about 190 units costs under 50 draw calls. |
 | **Sound** | Layered procedural gunfire, engines that rise with speed, wind, a distant-battle rumble, and spoken announcements ("Unit ready", "Base under attack"). No audio files. |
-| **Orders** | Queue orders with Shift, save control groups with Alt + 1–9, and set each squad's stance: defensive, aggressive or hold fire. Every upgrade and research button says exactly what it changes. |
+| **Orders** | Queue orders with Shift, save control groups with Alt + 1–9 (on a controller, LB and RB with X and the d-pad; on touch, the Queue and 1–4 buttons), and set each squad's stance: defensive, aggressive or hold fire. Every upgrade and research button says exactly what it changes. |
 | **Tactics** | Machine guns, towers and blasts suppress infantry: pinned soldiers fire at half rate, slow down and dive behind rocks and sandbags, where they're 35% harder to hit. Flank them or bring a cannon. |
 | **Pathfinding** | Size-aware routes on a 2 m clearance grid: tanks only take gaps they fit, and placement rules keep bases drivable. |
 | **Fog of war** | Each side sees only what its units see. Unexplored ground is dark, ground out of sight is dimmed, and enemy structures appear once you find them. Scout cars see furthest, and artillery shells whatever your side has spotted from up to 150 m. |

@@ -133,7 +133,9 @@ export function aiTick(dt, team = 1) {
   const tanks = G.units.filter(u => u.alive && u.team === T && u.type === 'tank').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'tank').length, 0);
   const wantTank = meets(T, VEHICLES.tank.req) && tanks < infSquads * A.tanksPerInfantry && !!idle('factory');
   const br = idle('barracks');
-  if (br && infSquads < A.maxInfantrySquads + Math.min(S.waveN, A.infantryCapGrowth) && (infSquads < (wantTank ? 2 : 3) || (!wantTank && pl.credits > 360 + reserve))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && R() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
+  // saving for a tank no longer starves the barracks (#63): it keeps three squads either way, and trains more once it
+  // has a tank's price beyond its savings (it used to stop at two squads, so tank-leaning plans fielded half an army)
+  if (br && infSquads < A.maxInfantrySquads + Math.min(S.waveN, A.infantryCapGrowth) && (infSquads < 3 || pl.credits > 360 + reserve + (wantTank ? VEHICLES.tank.cost : 0))) enqueue(br, 'squad', meets(T, SQUADS.at.req) && R() < (playerVehicles() > 2 ? 0.6 : 0.3) ? 'at' : 'rifle');
   const fa = idle('factory');
   // artillery (ADR 0032): one once there are two tanks; it shells towers from outside their range
   const arty = G.units.filter(u => u.alive && u.team === T && u.type === 'arty').length + mine.reduce((n, b) => n + b.queue.filter(q => q.key === 'arty').length, 0);

@@ -7,6 +7,15 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.8] — 2026-12-07
+
+AI personalities rebalanced (#63).
+
+### Changed
+- **Barracks while saving for a tank:** enemy commanders no longer stop it at two squads. It keeps three, and trains more once it has a tank's price to spare. Tank-leaning plans (Balanced, Tech, Turtle) now field a full army.
+- **Rusher:** builds its second refinery after its armory instead of third, so a rush no longer out-earns everyone as well.
+- **Result:** in AI-vs-AI tests every personality now wins 42–67% against every other. Before, the Rusher won 67–83% against all of them.
+
 ## [1.0.0-alpha.7] — 2026-12-06
 
 A tactic for each enemy personality (ADR 0048).

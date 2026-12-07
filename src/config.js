@@ -223,7 +223,7 @@ export const PERSONALITIES = {
     buildOrder: ['factory', 'gtower', 'up:factory', 'refinery', 'armory', 'res:infArmor', 'ctower', 'up:barracks', 'wall', 'res:vehArmor', 'up:gtower', 'up:refinery', 'res:oreProc', 'res:infWeapons', 'barracks', ...TAIL],
     firstWaveAt: 420, waveBase: 5, waveMax: 10, tanksPerInfantry: 0.7, dominance: 2 },
   rusher: { name: 'Rusher', blurb: 'Hits early and often with infantry, riding one squad in by APC, and keeps the pressure on.',
-    buildOrder: ['factory', 'gtower', 'refinery', 'ctower', 'up:barracks', 'armory', 'res:infWeapons', 'up:factory', 'barracks', 'res:infArmor', 'res:vehArmor', 'up:refinery', 'res:oreProc', ...TAIL],
+    buildOrder: ['factory', 'gtower', 'ctower', 'up:barracks', 'armory', 'refinery', 'res:infWeapons', 'up:factory', 'barracks', 'res:infArmor', 'res:vehArmor', 'up:refinery', 'res:oreProc', ...TAIL],
     firstWaveAt: 270, waveBase: 2, waveInterval: 75, maxInfantrySquads: 8, tanksPerInfantry: 0.3, dominanceAfter: 420, assaultApcs: 1 },
   tech: { name: 'Tech', blurb: 'Researches and upgrades early, then rolls in behind armour and spotted artillery.',
     buildOrder: ['factory', 'gtower', 'up:factory', 'ctower', 'refinery', 'armory', 'res:vehArmor', 'res:infWeapons', 'up:refinery', 'res:oreProc', 'up:barracks', 'res:infArmor', 'barracks', ...TAIL],

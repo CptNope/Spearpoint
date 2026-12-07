@@ -23,7 +23,7 @@ How strong each unit is, what it costs, and how the economy pays for it. Every t
 | Scout car | 450 | 21.8 | 17.6 | 8.4 | 39 |
 | Battle tank | 1,000 | 25 | 44.6 | 64.2 | 44.6 |
 | Gun tower L1 | 450 | 33.2 | 10.4 | 6 | 23.1 |
-| Cannon tower L1 | 750 | 12.3 | 28.2 | 33.2 | 37.5 |
+| Cannon tower L1 | 750 | 12.3 | 66.5 | 33.2 | 88.7 |
 <!-- /gen:dps -->
 
 ## Time to kill
@@ -38,7 +38,7 @@ How long one attacker takes to destroy one target on its own. "—" means more t
 | Scout car | 29 s | 20 s | 22 s | 1m 20s | 51 s | 1m 47s | 3m 34s | 7m 55s |
 | Battle tank | 25 s | 17 s | 9 s | 31 s | 20 s | 14 s | 28 s | 1m 02s |
 | Gun tower L1 | 19 s | 13 s | 37 s | 2m 15s | 1m 27s | 2m 31s | 5m 01s | — |
-| Cannon tower L1 | 51 s | 35 s | 13 s | 50 s | 32 s | 27 s | 54 s | 2m 01s |
+| Cannon tower L1 | 51 s | 35 s | 6 s | 21 s | 14 s | 27 s | 54 s | 2m 01s |
 <!-- /gen:ttk -->
 
 ### What the tables say
@@ -203,3 +203,4 @@ Credits per minute for one harvester as a function of how far the field is from 
 | 2026-12-06 | 1v2: each enemy's ore worth 70% | Two bases double the economy | 12 of 12, median 10.6 (like 1v1 Brutal) |
 | 2026-12-06 | River reworked: B on an island reached by two bridges, A and C on dry gravel fords (ADR 0043) | Points stood in the water; bridges add a chokepoint | River 11 of 12 on target, median 18.1 (was 15.3), blue 4. 1v2 on the river: enemies 6 of 6. B changes hands in traced matches |
 | 2026-12-06 | 1v2: each enemy's ore worth 55% (`VS_INCOME`) | Aim near 1v1 Hard | Valley 11 of 12, median 14.1; River 4 of 6; Pass 3 of 6. 1v1 unchanged: 12 of 12 on target, median 16.7 |
+| 2026-12-06 | Cannon tower ×2.6 against vehicles (was ×1.1), 1,450 health (was 1,300) | #56: a tank (1,000) beat a cannon tower (750) in every staged duel, with 130–940 health left | Duels on 8 seeds: one tank loses 8 of 8, two tanks win 8 of 8, infantry duels unchanged. Soak: Valley 12 of 12 on target (median 17.6), River 11 of 12 (20.4), Pass 9 of 12 (17.1); 32 of 36, as before. A first try with more health (1,700, ×2.2) made infantry waves grind against level-2 cannon towers (one 39:48), so the gain went into damage against vehicles instead |

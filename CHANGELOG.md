@@ -7,6 +7,17 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.4] — 2026-12-06
+
+Tower balance (#56).
+
+### Changed
+- **Cannon tower:** it now hits vehicles 2.6× as hard (was 1.1×) and has 1,450 health (was 1,300).
+  - One level-1 cannon tower now beats a lone battle tank. Before, the tank won every staged duel.
+  - Two tanks still beat it.
+  - It is no better against infantry, so infantry waves don't grind against it.
+- **Gun tower:** unchanged. It already beats a rifle squad when it has power.
+
 ## [1.0.0-alpha.3] — 2026-12-06
 
 The tutorial (ADR 0046).

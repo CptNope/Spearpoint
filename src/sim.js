@@ -427,6 +427,7 @@ export function fireAt(u, t, d) {
 }
 // shared by AI and player: tracer or projectile
 export function launch(u, W, from, to, hitT, dmg) {
+  if (W.arc && G.aiDebug) (G.aiLog = G.aiLog || []).push(`${Math.round(G.time)} T${u.team} shell`);   // soak statistics only
   u.flash = 0.06; u.recoil = 1;
   muzzleLight(from, W.proj ? 2.2 : u.kind === 'veh' || u.isBuilding ? 1.3 : 1);
   sound(from, W.proj === 'rocket' ? 'rocket' : W.proj === 'shell' ? 'cannon' : u.type || 'rifle', u === G.P);

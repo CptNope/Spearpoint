@@ -7,6 +7,20 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.6] — 2026-12-06
+
+Allied commanders in 1v2 attack together (ADR 0047).
+
+### Changed
+- **1v2:** the two enemy commanders now coordinate.
+  - **One target:** a commander attacks its ally's target, from its own side.
+  - **Joining early:** it sends a smaller wave early to join an attack that's still gathering.
+  - **Together:** both waves go in at the same time.
+- **The result:** in AI-vs-AI tests, 85–97% of enemy attacks are now joint (41% before, by chance). Difficulty is unchanged.
+
+### Notes
+- **Roadmap #60 re-described:** the long matches it described are even midgames, not a commander that stops attacking. The soak logs show both sides launching waves throughout.
+
 ## [1.0.0-alpha.5] — 2026-12-06
 
 Controller and touch catch up with the keyboard (#38, #37).

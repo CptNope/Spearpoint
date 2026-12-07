@@ -222,8 +222,8 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 57 | ~~Terrain doesn't block line of sight or fog: units either side of the mountain ridge see each other when in range~~ | — | — | ✅ Fixed in 0.7.0-alpha.4 (ADR 0041) |
 | 58 | Changing map on the start screen reloads the page, because the world is built at load | `config.js`, `skirmish.js` | Low: about a second | Rebuild the world in place if maps multiply |
 | 59 | Trees don't block sight on the fog grid (they do block shots), so you can see into a wood you can't shoot into | `fog.js` | Low | Stamp tree clusters as low walls on the fog grid if playtests want it |
-| 60 | With terrain blocking sight, about 1 match in 12 on the valley and the pass becomes a siege grind past 30 minutes: one side builds 4–5 towers and stops attacking | `ai.js` | Low: 32 of 36 on target | An AI that stops attacking should still raid; ties in with the tower question (#56) |
-| 61 | In 1v2 the two AI commanders don't coordinate: each picks its own objectives, so joint attacks happen by coincidence | `ai.js` | Low | Share a target between allied commanders |
+| 60 | Long matches (about 1 in 12 past 30 minutes) are even midgames, not a stalled attacker: in every long soak match both commanders kept launching waves, and the end came within 0–5 minutes of the loser's army falling | `ai.js` | Low | Re-described in 1.0.0-alpha.6 after reading the soak logs; the original "one side stops attacking" wasn't borne out. Revisit if a human match drags |
+| 61 | ~~In 1v2 the two AI commanders didn't coordinate~~ | `ai.js` | — | ✅ Fixed in 1.0.0-alpha.6: a commander targets its ally's objective, joins a gathering attack early with a smaller wave, and the two assaults go in together. Joint attacks 41% → 85–97% of enemy assaults, with blue's results unchanged ([ADR 0047](adr/0047-allied-commanders-attack-together.md)) |
 | 62 | 1v2's difficulty (each enemy mines 55%) was calibrated against an AI defender, not a person | `skirmish.js` | Medium | Release checklist: play 1v2 on Normal |
 
 ## Risks

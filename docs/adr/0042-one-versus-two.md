@@ -1,6 +1,6 @@
 # ADR 0042: 1v2: three teams on two sides
 
-- **Status:** Accepted
+- **Status:** Accepted · Amended by [ADR 0047](0047-allied-commanders-attack-together.md) (the two enemy commanders attack together)
 - **Date:** 2026-12-06
 - **Area:** Game flow, AI, simulation
 - **Extends:** [ADR 0038](0038-skirmish-setup-and-ai-personalities.md) (setup), [ADR 0039](0039-maps-river-and-pass.md) (maps), [ADR 0032](0032-grid-fog-and-artillery.md) (fog)

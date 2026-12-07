@@ -245,6 +245,12 @@ function breachFor(t, rally) {
   for (const w of G.buildings) { if (!w.alive || !foe(w.team, T) || !w.B.wall) continue; const d = dxz(w, rally) + dxz(w, t); if (d < bd) { bd = d; best = w; } }
   return best;
 }
+// 1v2 (#61): the other AI commanders on our side, and an attack one of them has under way
+const allies = () => STATES.map((st, t) => (t !== T && side(t) === side(T) && st.A ? t : -1)).filter(t => t >= 0);
+function allySiege() {
+  for (const a of allies()) { const sg = STATES[a].siege; if (sg && sg.obj && sg.obj.alive && foe(sg.obj.team, T)) return { a, sg }; }
+  return null;
+}
 const note = msg => { if (G.aiDebug) (G.aiLog = G.aiLog || []).push(`${Math.round(G.time)} T${T} ${msg}`); };
 function leaveSiege(s, stage) { s.wave = false; s.retreat = true; s.order = { type: 'move', x: stage.x + rr(-12, 12), z: stage.z + rr(-12, 12) }; }
 const toFactory = (s, f) => { s.order = { type: 'move', x: f.x + rr(-12, 12), z: f.z + rr(-12, 12) }; };
@@ -299,8 +305,10 @@ function military(dt) {
   if (!sg) {
     const size = Math.min(A.waveMax, A.waveBase + S.waveN * A.waveGrowth), strong = dominant(T);
     const available = army.filter(s => !s.raid && !s.scouting && s.leader && ready(s)).length;   // a dominant AI still waits for most of its army
-    if ((G.time > S.nextWave && atStage.length >= size) || (strong && G.time > A.dominanceAfter && atStage.length >= Math.max(3, Math.ceil(available * 0.6)))) {
-      const obj = pickObjective(stage);
+    // an ally's wave is gathering: join it with a smaller wave, a little early, so the two arrive together (#61)
+    const ally = allySiege(), join = ally && ally.sg.phase === 'gather' && G.time > S.nextWave - A.waveInterval * 0.6 && atStage.length >= Math.max(2, Math.ceil(size / 2));
+    if (join || (G.time > S.nextWave && atStage.length >= size) || (strong && G.time > A.dominanceAfter && atStage.length >= Math.max(3, Math.ceil(available * 0.6)))) {
+      const obj = ally ? ally.sg.obj : pickObjective(stage);   // with an ally attacking, the same target from our side
       if (obj) {
         const rallies = [rallyFor(obj, stage)];
         // flanking: sometimes a second prong comes in on an approach swung round the objective (ADR 0028)
@@ -314,7 +322,8 @@ function military(dt) {
         // split heavy units first so each prong gets its share of tanks and rockets
         const order = [...atStage].sort((x, y) => (y.type !== 'rifle') - (x.type !== 'rifle'));
         order.forEach((s, i) => { s.wave = true; s.retreat = false; s.prong = rallies.length > 1 ? i % 2 : 0; toRally(sg, s); });
-        S.waveN++; note(`launch ${atStage.length} squads at ${obj.type}${strong ? ' (dominant)' : ''}${rallies.length > 1 ? ' in two prongs' : ''}`);
+        if (ally) { sg.partner = ally.a; if (ally.sg.partner === undefined) ally.sg.partner = T; }   // a team number, not the siege itself, so saves stay acyclic
+        S.waveN++; note(`launch ${atStage.length} squads at ${obj.type}#${obj.id}${strong ? ' (dominant)' : ''}${rallies.length > 1 ? ' in two prongs' : ''}${ally ? ` with T${ally.a}${join ? ' (joining)' : ''}` : ''}`);
       }
     }
   } else {
@@ -326,7 +335,10 @@ function military(dt) {
     }
     if (sg.phase === 'gather') {
       const here = sg.squads.filter(s => s.leader && dxz(s.leader.p, rallyOf(sg, s)) < 24).length;
-      if (here >= Math.ceil(sg.squads.length * 0.75) || sg.t > sg.wait) { sg.phase = 'assault'; sg.go = G.time; sg.progressT = G.time; sg.power0 = sg.squads.reduce((n, s) => n + strength(s) * (s.type === 'veh' ? POWER[s.units[0].type] || 1 : 6), 0); note(`assault with ${sg.squads.length}, ${here} at rally`); }
+      // a joint attack goes in together: each waits for the other to be ready too, up to 30 s past its own wait
+      sg.ready = here >= Math.ceil(sg.squads.length * 0.75) || sg.t > sg.wait;
+      const p = sg.partner !== undefined ? STATES[sg.partner].siege : null, partnerHolds = p && p.phase === 'gather' && !p.ready && p.squads.length && sg.t < sg.wait + 30;
+      if (sg.ready && !partnerHolds) { sg.phase = 'assault'; sg.go = G.time; sg.progressT = G.time; sg.power0 = sg.squads.reduce((n, s) => n + strength(s) * (s.type === 'veh' ? POWER[s.units[0].type] || 1 : 6), 0); note(`assault with ${sg.squads.length}, ${here} at rally, on ${sg.obj.type}#${sg.obj.id} team ${sg.obj.team}`); }
     }
     if (sg.phase === 'assault') {
       // each prong clears the towers on its own side first, then both converge on the objective

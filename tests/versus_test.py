@@ -87,6 +87,20 @@ async def main():
         check(not errors, f'no page errors ({errors[:3]})')
         await browser.close()
 
+        # the two enemy commanders attack together (#61): an AI-vs-AI 1v2 run to 12 minutes
+        browser, page, errors = await open_game(p, '?vs=1v2&auto=1&fast=1&speed=48&seed=7')
+        await page.evaluate('() => { window.__spearpoint.aiDebug = [{}, {}, {}]; window.__spearpoint.haltAt = 21600; }')
+        await page.click('#deploy')
+        await page.wait_for_function('() => window.__spearpoint.tick >= 21600 || window.__spearpoint.over', timeout=180000, polling=500)
+        log = await page.evaluate('() => window.__spearpoint.aiLog || []')
+        launches = [l for l in log if ' launch ' in l and (' T1 ' in l or ' T2 ' in l)]
+        joined = [l for l in launches if ' with T' in l]
+        targets = {l.split(' at ')[1].split(' ')[0] for l in joined}
+        check(len(launches) >= 4 and len(joined) >= len(launches) // 2 and any(' T1 ' in l for l in joined) and any(' T2 ' in l for l in joined),
+              f'the two enemy commanders launch together on a shared target: {len(joined)} of {len(launches)} launches ({sorted(targets)[:3]})')
+        check(not errors, f'no page errors ({errors[:3]})')
+        await browser.close()
+
     print(f'\n{"FAILED" if failures else "VERSUS PASSED"}: {len(failures)} failure(s)')
     sys.exit(1 if failures else 0)
 

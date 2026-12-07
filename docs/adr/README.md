@@ -50,6 +50,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0044](0044-save-and-load.md) | Save and load: a whole-match snapshot that carries on exactly | Simulation, UI | Accepted |
 | [0045](0045-encyclopedia-from-config.md) | An in-game encyclopedia worked out from config.js | UI, docs | Accepted |
 | [0046](0046-tutorial-mission.md) | A guided tutorial match | UI, gameplay | Accepted |
+| [0047](0047-allied-commanders-attack-together.md) | Allied AI commanders attack together | AI | Accepted |
 
 ## How the decisions connect
 
@@ -99,6 +100,7 @@ flowchart LR
       A0022 --> A0038[0038 Skirmish, personalities]
       A0038 --> A0039[0039 River and pass maps]
       A0039 --> A0042[0042 1v2, teams and sides]
+      A0042 -->|amended by| A0047[0047 Allies attack together]
       A0039 -->|amended by| A0043[0043 River island, bridges, water]
       A0022 --> A0028[0028 Scouting and flanking]
       A0017 --> A0023[0023 Fast soak runs]

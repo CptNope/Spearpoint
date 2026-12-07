@@ -96,7 +96,7 @@ Deep water, cliffs and the ridge are impassable for every unit, and nothing can 
 
 ### 1v2
 
-Pick *Two* opponents on the start screen to face two allied enemy commanders ([ADR 0042](adr/0042-one-versus-two.md)). On any map, their bases sit side by side on the far half, at (−110, 165) and (110, 165), each with its own home ore field. They share sight, gates and capture points (a point's income is split between them), and they never shoot each other. Both use the difficulty and personality you chose. You win when both are beaten.
+Pick *Two* opponents on the start screen to face two allied enemy commanders ([ADR 0042](adr/0042-one-versus-two.md)). On any map, their bases sit side by side on the far half, at (−110, 165) and (110, 165), each with its own home ore field. They share sight, gates and capture points (a point's income is split between them), and they never shoot each other. Both use the difficulty and personality you chose. They attack together: one joins the other's attack on the same target, from its own side, and the two waves go in at the same time ([ADR 0047](adr/0047-allied-commanders-attack-together.md)). You win when both are beaten.
 
 Two bases would double the enemy's economy, so in 1v2 each enemy's ore is worth 55%. That puts 1v2 on Normal just past 1v1 on Hard in AI-vs-AI tests. It's easier on the river and pass maps, where the chokepoints help you defend.
 

@@ -232,7 +232,7 @@ flowchart TD
 | Vehicle factory | 1,200 | 25 s | 2,600 | −25 | 8 | 7 | builds Harvester, Scout car, APC, Battle tank, Artillery |
 | Armory | 800 | 20 s | 1,500 | −20 | 5.5 | 6 | researches upgrades |
 | Gun tower | 450 | 10 s | 900 | −10 | 2.4 | 6 | weapon: towerMg |
-| Cannon tower | 750 | 14 s | 1,300 | −20 | 2.8 | 6.5 | weapon: towerGun |
+| Cannon tower | 750 | 14 s | 1,450 | −20 | 2.8 | 6.5 | weapon: towerGun |
 | Wall | 20 | 2 s | 600 | — | 1.15 | 2.2 | per 2 m segment; no levels |
 | Gate | 200 | 8 s | 1,500 | — | 3.6 | 3.2 | opens for your side only; no levels |
 <!-- /gen:structures -->
@@ -251,7 +251,7 @@ Every structure can be upgraded twice. An upgrade uses the structure's queue, so
 | Vehicle factory | 600 | 26 s | 1,200 | 34 s | 2,600 / 3,380 / 4,160 | production ×1/×1.25/×1.5 |
 | Armory | 400 | 22 s | 800 | 28 s | 1,500 / 1,950 / 2,400 | — |
 | Gun tower | 250 | 14 s | 450 | 17 s | 900 / 1,350 / 1,800 | damage ×1/×1.4/×1.9; range ×1/×1.12/×1.25 |
-| Cannon tower | 400 | 17 s | 750 | 21 s | 1,300 / 1,950 / 2,600 | damage ×1/×1.4/×1.9; range ×1/×1.12/×1.25 |
+| Cannon tower | 400 | 17 s | 750 | 21 s | 1,450 / 2,175 / 2,900 | damage ×1/×1.4/×1.9; range ×1/×1.12/×1.25 |
 <!-- /gen:upgrades -->
 
 **What each upgrade does, exactly.** The command card shows the same lines on every upgrade button, worked out from the same numbers ([`src/effects.js`](../src/effects.js)):
@@ -273,8 +273,8 @@ Every structure can be upgraded twice. An upgrade uses the structure's queue, so
 | Armory | 2 → 3 | 800 | 28 s | Health: 1,950 → 2,400<br>Also repairs 25% of its health |
 | Gun tower | 1 → 2 | 250 | 14 s | Health: 900 → 1,350<br>Damage per round: 12 → 16.8<br>Range: 50 m → 56 m<br>Also repairs 25% of its health |
 | Gun tower | 2 → 3 | 450 | 17 s | Health: 1,350 → 1,800<br>Damage per round: 16.8 → 22.8<br>Range: 56 m → 62.5 m<br>Also repairs 25% of its health |
-| Cannon tower | 1 → 2 | 400 | 17 s | Health: 1,300 → 1,950<br>Damage per shell: 150 → 210<br>Range: 62 m → 69.4 m<br>Also repairs 25% of its health |
-| Cannon tower | 2 → 3 | 750 | 21 s | Health: 1,950 → 2,600<br>Damage per shell: 210 → 285<br>Range: 69.4 m → 77.5 m<br>Also repairs 25% of its health |
+| Cannon tower | 1 → 2 | 400 | 17 s | Health: 1,450 → 2,175<br>Damage per shell: 150 → 210<br>Range: 62 m → 69.4 m<br>Also repairs 25% of its health |
+| Cannon tower | 2 → 3 | 750 | 21 s | Health: 2,175 → 2,900<br>Damage per shell: 210 → 285<br>Range: 69.4 m → 77.5 m<br>Also repairs 25% of its health |
 <!-- /gen:upgradeEffects -->
 
 ### Research (Armory)
@@ -430,7 +430,7 @@ Damage is multiplied by the target class (infantry, vehicle or building). AI hit
 | cannon | Battle tank | semi | 58 m | 230 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash | 40% per blast |
 | smg | Engineer | automatic | 30 m | 9 | 0.12 s | 40% | 30 / 1.8 s | 1 | 0.08 | 0.05 | hitscan | 4% per round |
 | towerMg | Gun tower | automatic | 50 m | 12 | 0.14 s | 55% | ∞ | 1 | 0.25 | 0.1 | hitscan | 6% per round |
-| towerGun | Cannon tower | automatic | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 1.1 | 0.9 | shell, 90 m/s, 3 m splash | 35% per blast |
+| towerGun | Cannon tower | automatic | 62 m | 150 | 3.2 s | 62% | ∞ | 0.6 | 2.6 | 0.9 | shell, 90 m/s, 3 m splash | 35% per blast |
 <!-- /gen:weapons -->
 
 ### Orders, control groups and stances

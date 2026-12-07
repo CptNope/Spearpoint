@@ -90,7 +90,7 @@ export const WEAPONS = {
   cannon:   { range: 58, dmg: 230, rof: 3.0,  acc: 0.66, spread: 0.006, mag: 1,  reload: 0,   vs: { inf: 0.7, veh: 1, bld: 1 }, proj: 'shell', speed: 90, splash: 3.2, pref: { inf: 1.3, veh: 0.6, bld: 0.8 }, zoom: 30, semi: true, sup: 0.4 },
   smg:      { range: 30, dmg: 9,   rof: 0.12, acc: 0.40, spread: 0.040, mag: 30, reload: 1.8, vs: { inf: 1, veh: 0.08, bld: 0.05 }, sup: 0.04 },
   towerMg:  { range: 50, dmg: 12,  rof: 0.14, acc: 0.55, spread: 0, mag: 999, reload: 0, vs: { inf: 1, veh: 0.25, bld: 0.1 }, sup: 0.06 },
-  towerGun: { range: 62, dmg: 150, rof: 3.2,  acc: 0.62, spread: 0, mag: 999, reload: 0, vs: { inf: 0.6, veh: 1.1, bld: 0.9 }, proj: 'shell', speed: 90, splash: 3, pref: { inf: 1.4, veh: 0.5, bld: 1 }, sup: 0.35 },
+  towerGun: { range: 62, dmg: 150, rof: 3.2,  acc: 0.62, spread: 0, mag: 999, reload: 0, vs: { inf: 0.6, veh: 2.6, bld: 0.9 }, proj: 'shell', speed: 90, splash: 3, pref: { inf: 1.4, veh: 0.5, bld: 1 }, sup: 0.35 },
 };
 
 export const INFANTRY = {
@@ -136,7 +136,7 @@ export const BUILDINGS = {
   factory:  { name: 'Vehicle factory', hp: 2600, r: 8, h: 7, cost: 1200, time: 25, draw: 25, lvlHp: [1, 1.3, 1.6], lvlSpeed: [1, 1.25, 1.5], builds: ['harvester', 'scout', 'apc', 'tank', 'arty'] },
   armory:   { name: 'Armory',       hp: 1500, r: 5.5, h: 6,  cost: 800,  time: 20, draw: 20, lvlHp: [1, 1.3, 1.6], research: true },
   gtower:   { name: 'Gun tower',    hp: 900,  r: 2.4, h: 6,  cost: 450,  time: 10, draw: 10, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerMg' },
-  ctower:   { name: 'Cannon tower', hp: 1300, r: 2.8, h: 6.5, cost: 750, time: 14, draw: 20, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerGun' },
+  ctower:   { name: 'Cannon tower', hp: 1450, r: 2.8, h: 6.5, cost: 750, time: 14, draw: 20, lvlHp: [1, 1.5, 2], lvlDmg: [1, 1.4, 1.9], lvlRange: [1, 1.12, 1.25], weapon: 'towerGun' },
   // walls and gates (ADR 0030): no levels or power. A wall is laid as 2 m segments; a gate opens for its own side only
   wall:     { name: 'Wall',         hp: 600,  r: 1.15, h: 2.2, cost: 20,  time: 2,  wall: true, noUpgrade: true },
   gate:     { name: 'Gate',         hp: 1500, r: 3.6, h: 3.2, cost: 200, time: 8,  wall: true, gate: true, noUpgrade: true },

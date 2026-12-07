@@ -35,7 +35,7 @@ const ABOUT = {
   factory: 'Builds vehicles and repairs your own vehicles parked nearby. Upgrading it builds faster, and level 2 unlocks the battle tank and artillery.',
   armory: 'Researches improvements for your whole army. Each research is bought once and applies to units already in the field.',
   gtower: 'A machine-gun tower that shreds infantry. Upgrades add health, damage and range.',
-  ctower: 'A cannon tower that holds off vehicles. Upgrades add health, damage and range.',
+  ctower: 'A cannon tower built to stop vehicles: one beats a lone battle tank, though two tanks or artillery will bring it down, and its shells do little to infantry. Upgrades add health, damage and range.',
   wall: `Laid by dragging, in ${WALL.seg} m segments up to ${WALL.maxLen} m at a time. Blocks movement, so it funnels attackers toward your towers; a gate lets your own side through.`,
   gate: 'Dropped onto a wall, it replaces the segments under it. It opens for your own side only.',
 };

@@ -298,3 +298,8 @@ body.dev-touch .panel.collapsed h2::after{content:" \25BE"}
 #tut .tuthead span{margin-right:auto}
 body.tutorial #toasts{top:240px}
 @media(max-width:900px){#tut{width:min(420px,calc(100% - 24px));min-width:0;top:58px}#tut p{font-size:13px}}
+#tbar .tgroups{grid-column:1 / 3;display:grid;grid-template-columns:1.6fr repeat(4,1fr);gap:5px}
+#tbar .tgroups button{padding:4px 6px;min-height:38px}
+/* phones (#37): research buttons two to a row with a one-line summary; the full breakdown is in the encyclopedia */
+.ab .fx.sum{display:none}
+@media(max-height:560px){body.dev-touch .ab[data-q^="research:"]{grid-column:auto}body.dev-touch .ab[data-q^="research:"] .fx{display:none}body.dev-touch .ab[data-q^="research:"] .fx.sum{display:block}}

@@ -7,7 +7,7 @@ import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, ai
 import { S as SET, pitchSign, padNav, takePadPress } from './settings.js';
 import { nav as codexNav, scroll as codexScroll, close as codexClose } from './codex.js';
 import { btn, setPadFamily, phys } from './bindings.js';
-import { setDevice, clickAt, commandAt, boxSelect, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn, selectSquad } from './input.js';
+import { setDevice, clickAt, commandAt, boxSelect, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn, selectSquad, assignGroup, recallGroup } from './input.js';
 import { toast, nextAlert } from './hud.js';
 
 // fixed buttons, for menus and the settings panel only; everything in play goes through btn(action) (ADR 0040)
@@ -15,7 +15,8 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START
 const DZ = 0.2;
 const axis = v => (Math.abs(v) < DZ ? 0 : Math.sign(v) * ((Math.abs(v) - DZ) / (1 - DZ)));
 const curve = v => Math.sign(v) * v * v;                     // finer control near the centre
-let prev = [], aDown = null, groupIdx = -1, sprintLatch = false;
+let prev = [], aDown = null, groupIdx = -1, sprintLatch = false, lbUsed = true, rbUsed = true;
+const DPAD = [12, 15, 13, 14];   // up, right, down, left: groups 1–4 with LB or RB held (#38)
 export const cursor = { x: innerWidth / 2, y: innerHeight / 2 };
 const $ = s => document.querySelector(s);
 
@@ -82,8 +83,15 @@ export function pollGamepad(dt) {
     if (cursor.x < 12 && lx < 0) px = -1; if (cursor.x > innerWidth - 13 && lx > 0) px = 1;
     if (cursor.y < 12 && ly < 0) pz = 1; if (cursor.y > innerHeight - 13 && ly > 0) pz = -1;
     c.x = clamp(c.x + (fx * pz + sx * px) * sp, -EDGE, EDGE); c.z = clamp(c.z + (fz * pz + sz * px) * sp, -EDGE, EDGE);
-    if (now[btn('p_zoomIn')]) c.dist = clamp(c.dist * (1 - 1.4 * dt), 22, 200); if (now[btn('p_zoomOut')]) c.dist = clamp(c.dist * (1 + 1.4 * dt), 22, 200);
-    if (now[btn('p_rotL')]) c.yaw += 1.7 * dt; if (now[btn('p_rotR')]) c.yaw -= 1.7 * dt;
+    // LB and RB double as modifiers while held (#38): LB + X queues the order, LB + d-pad recalls group 1–4,
+    // RB + d-pad saves the selection as group 1–4; tapped alone they still step through your squads (on release)
+    const LB = btn('p_prevGroup'), RB = btn('p_nextGroup'), lb = now[LB], rb = now[RB];
+    if (pressed(LB)) lbUsed = false; if (pressed(RB)) rbUsed = false;
+    if (lb || rb) DPAD.forEach((b, i) => { if (pressed(b)) { if (rb) { assignGroup(i + 1); rbUsed = true; } else { recallGroup(i + 1); lbUsed = true; } } });
+    else {
+      if (now[btn('p_zoomIn')]) c.dist = clamp(c.dist * (1 - 1.4 * dt), 22, 200); if (now[btn('p_zoomOut')]) c.dist = clamp(c.dist * (1 + 1.4 * dt), 22, 200);
+      if (now[btn('p_rotL')]) c.yaw += 1.7 * dt; if (now[btn('p_rotR')]) c.yaw -= 1.7 * dt;
+    }
     if (G.placing) updatePlacing(cursor.x, cursor.y);
     // A: click / place / box select (hold and move)
     if (pressed(btn('p_select'))) {
@@ -94,13 +102,12 @@ export function pollGamepad(dt) {
       if (moved) { b.display = 'block'; b.left = Math.min(aDown.x, cursor.x) + 'px'; b.top = Math.min(aDown.y, cursor.y) + 'px'; b.width = Math.abs(cursor.x - aDown.x) + 'px'; b.height = Math.abs(cursor.y - aDown.y) + 'px'; }
       if (released(btn('p_select'))) { if (moved) boxSelect(aDown.x, aDown.y, cursor.x, cursor.y, false); else clickAt(cursor.x, cursor.y, false); aDown = null; b.display = 'none'; }
     }
-    if (pressed(btn('p_order')) && !pressHud(cursor.x, cursor.y, true)) commandAt(cursor.x, cursor.y, now[btn('p_attack')]);   // RT + X = attack-move
+    if (pressed(btn('p_order')) && !pressHud(cursor.x, cursor.y, true)) { commandAt(cursor.x, cursor.y, now[btn('p_attack')], lb); if (lb) lbUsed = true; }   // RT + X attack-move, LB + X queue
     if (pressed(btn('p_take'))) { const s = selectedSquads()[0] || mineSquads(0).find(q => q.type !== 'veh'); if (s && s.leader) possess(s.leader); }
     if (pressed(btn('p_clear'))) { if (G.placing) cancelPlacing(); else clearSel(); }
     if (pressed(btn('p_halt'))) selectedSquads().forEach(s => { s.order = null; });
-    if (pressed(btn('p_prevGroup')) || pressed(btn('p_nextGroup'))) {
-      const ms = mineSquads(0); if (ms.length) { groupIdx = (groupIdx + (pressed(btn('p_nextGroup')) ? 1 : -1) + ms.length) % ms.length; selectSquad(ms[groupIdx], false); centerOn([ms[groupIdx]]); }
-    }
+    const step = (released(LB) && !lbUsed) ? -1 : (released(RB) && !rbUsed) ? 1 : 0;
+    if (step) { const ms = mineSquads(0); if (ms.length) { groupIdx = (groupIdx + step + ms.length) % ms.length; selectSquad(ms[groupIdx], false); centerOn([ms[groupIdx]]); } }
   } else {
     cur.style.display = 'none';
     const I = G.input;

@@ -91,6 +91,13 @@ export function setStance(st) {
 /* ---------- control groups ---------- */
 // number N: control group N if you've made one, otherwise the Nth squad in the army list
 export function numbered(n) { const g = groupSquads(n); if (g.length) return g; const s = listOrder()[n - 1]; return s ? [s] : []; }
+// N (keyboard), LB + d-pad (controller), a group button (touch): select group N, or the Nth squad; twice quickly centres on it
+export function recallGroup(n, add = false) {
+  const list = numbered(n); if (!list.length) return [];
+  if (!add) clearSel(); G.selB = null; list.forEach(s => (s.sel = true));
+  const now = performance.now(); if (numTap.k === n && now - numTap.t < 400) centerOn(list); numTap = { k: n, t: now };
+  return list;
+}
 // Ctrl or Alt + N: the selected squads become group N (Chrome keeps Ctrl + number for tabs outside full screen)
 export function assignGroup(n) {
   const sel = selectedSquads();
@@ -212,11 +219,7 @@ export function bindInput(callbacks) {
     if (G.mode === 'cmd') {
       if (k === 'escape') { if (G.placing) cancelPlacing(); else clearSel(); }
       else if (num && (e.ctrlKey || e.metaKey || e.altKey)) { e.preventDefault(); assignGroup(num); }
-      else if (num) {
-        const list = numbered(num); if (!list.length) return;
-        if (!e.shiftKey) clearSel(); G.selB = null; list.forEach(s => (s.sel = true));
-        const now = performance.now(); if (numTap.k === num && now - numTap.t < 400) centerOn(list); numTap = { k: num, t: now };
-      }
+      else if (num) recallGroup(num, e.shiftKey);
       else if (is(e, 'interact') || is(e, 'command')) { const s = selectedSquads()[0] || mineSquads(0).find(q => q.type !== 'veh') || mineSquads(0)[0]; if (s && s.leader) possess(s.leader); }
       else if (is(e, 'alert')) { if (!nextAlert()) centerOn(selectedSquads().length ? selectedSquads() : mineSquads(0)); }   // alerts first (ADR 0033)
       else if (is(e, 'halt')) selectedSquads().forEach(s => { s.order = null; s.queue = []; s.post = null; s.units.forEach(clearGoal); });

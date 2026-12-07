@@ -7,6 +7,20 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.5] — 2026-12-06
+
+Controller and touch catch up with the keyboard (#38, #37).
+
+### Added
+- **Controller:**
+  - Hold **LB** and press **X** to queue an order after the current one. Add **RT** to queue an attack-move.
+  - Hold **RB** and press the d-pad to save the selection as group 1–4. Hold **LB** and press the d-pad to recall one; do it twice quickly to centre on it.
+- **Touch:** a **Queue** toggle (while it's lit, each tapped order joins the route) and group buttons **1**–**4**. Tap a group button to recall that group, or long-press to save the selection to it.
+
+### Changed
+- **LB and RB:** tapped on their own they still step through your squads, but now on release, so they can double as modifiers.
+- **The armory card on phones:** research buttons sit three to a row with a one-line summary, so all four fit without scrolling.
+
 ## [1.0.0-alpha.4] — 2026-12-06
 
 Tower balance (#56).

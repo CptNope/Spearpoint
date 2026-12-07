@@ -528,7 +528,7 @@ stateDiagram-v2
 | First wave no earlier than | 5:00 |
 | Wave size | 3 groups, +1 per wave, max 8 |
 | Infantry squad cap | 7 + 1 per wave sent (up to +3) |
-| Tank priority | once tanks unlock, the barracks waits while tanks < 0.5 × infantry squads (it always keeps 3 squads, or 2 while saving for a tank) |
+| Tank priority | once tanks unlock, while tanks < 0.5 × infantry squads it saves for a tank: the barracks keeps 3 squads and trains more only with a tank's price (1,000) beyond its savings |
 | Defends against units within | 55 m of a structure |
 | Between sieges | 90 s after a siege ends; sooner when dominant (after 10:00, with army power 1.6× the enemy's and 60% of its army home) |
 | Rally point | 12 m outside the range of every enemy tower it has spotted, on the line back from the objective |
@@ -549,7 +549,7 @@ stateDiagram-v2
 | Repair | repairs structures below 75% with no enemy within 70 m, when it has 600 credits beyond its savings |
 <!-- /gen:ai -->
 
-The commander **saves up** for the next build-order item (structures, upgrades and research) and only trains infantry with money beyond that reserve, always keeping at least 3 squads. Once tanks unlock, the barracks waits while it has fewer tanks than half its infantry squads, and the first two tanks skip the savings queue. It stops building extra towers while it is dominant. The same AI can play blue with `?auto=1` ([ADR 0010](adr/0010-ai-commander.md)).
+The commander **saves up** for the next build-order item (structures, upgrades and research) and only trains infantry with money beyond that reserve, always keeping at least 3 squads. Once tanks unlock, while it has fewer tanks than half its infantry squads it saves for one: the barracks keeps three squads and trains more only with a tank's price to spare, and the first two tanks skip the savings queue. It stops building extra towers while it is dominant. The same AI can play blue with `?auto=1` ([ADR 0010](adr/0010-ai-commander.md)).
 
 **Sieges** ([ADR 0022](adr/0022-ai-siege.md)) replace the old waves, which walked into towers one squad at a time:
 

@@ -7,6 +7,16 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.9] — 2026-12-07
+
+Small fixes.
+
+### Fixed
+- **Scorch marks and rubble in fog (#53):** made out of your sight, they used to show dimly through the fog of war. Now they appear when your side sees the spot, already as faded as they would have been.
+
+### Notes
+- **Shared refinery docks (#7):** measured and left as they are. Four harvesters on one refinery earn 85% of four times one. A dock queue made no difference, so the loss comes from sharing ore fields and travel, not jostling at the dock.
+
 ## [1.0.0-alpha.8] — 2026-12-07
 
 AI personalities rebalanced (#63).

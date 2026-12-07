@@ -92,6 +92,20 @@ async def main():
           const pr = mine(); return [!!pr, pr ? Math.round(Math.hypot(pr.to.x - aim.x, pr.to.z - aim.z)) : null]; }}""")
         check(r[0] and r[1] is not None and r[1] <= 4, f'firing sends a shell to the marked spot (scatter {r[1]} m)')
 
+        # scorch marks and rubble made out of your side's sight wait until it sees the spot (#53)
+        r = await page.evaluate("""async () => { const G = window.__spearpoint, D = window.__spearpointDebug, fx = await import('./src/fx.js'), fog = await import('./src/fog.js');
+          const hq = G.buildings.find(b => b.team === 1 && b.type === 'hq'), x = hq.x + 30, z = hq.z;   // beside the enemy base, unseen
+          const seen0 = fog.visibleTo(0, x, z, 4), n0 = fx.unseenMarks(), c0 = D.fxStats().scorch;
+          fx.scorch(x, z, 4); fx.rubble(x + 8, z, 5);
+          const hidden = [fx.unseenMarks() - n0, D.fxStats().scorch - c0];
+          const s = D.spawnSquad(0, 'rifle', x, z - 6, 0); G.frozen = false; await new Promise(r => setTimeout(r, 1500)); G.frozen = true;
+          const seen1 = fog.visibleTo(0, x, z, 4), after = [fx.unseenMarks() - n0, D.fxStats().scorch - c0];
+          s.units.forEach(u => { u.alive = false; });
+          return { seen0, hidden, seen1, after }; }""")
+        check(not r['seen0'] and r['hidden'] == [2, 0], f'a scorch mark and rubble made out of sight are held back, not drawn ({r["hidden"]} held, drawn)')
+        check(r['seen1'] and r['after'][0] <= 0 and r['after'][1] >= 2,   # earlier marks waiting elsewhere may be revealed too
+               f'they appear once your side sees the spot ({r["after"]} held, drawn)')
+
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
         await browser.close()
     print('\nFOG AND ARTILLERY ' + ('PASSED' if not failures else f'FAILED ({len(failures)})'))

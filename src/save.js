@@ -130,7 +130,8 @@ export function save(slot) {
   const S = snapshot(), text = JSON.stringify(S);
   try { localStorage.setItem(KEY(slot), text); return { ok: true, size: text.length }; } catch (e) { return { ok: false, error: 'The browser refused to store it (storage full or disabled)' }; }
 }
-export function read(slot) { try { const S = JSON.parse(localStorage.getItem(KEY(slot)) || 'null'); return S && S.version === VERSION ? S : null; } catch (e) { return null; } }
+// a save whose map is gone (a custom map since deleted) can't be loaded, so it reads as empty
+export function read(slot) { try { const S = JSON.parse(localStorage.getItem(KEY(slot)) || 'null'); return S && S.version === VERSION && S.map in MAPS ? S : null; } catch (e) { return null; } }
 export function remove(slot) { try { localStorage.removeItem(KEY(slot)); } catch (e) { /* nothing to remove */ } }
 // a one-line description for the menus: "River crossing · 1v2 · Hard · 12:34"
 export function describe(S) {

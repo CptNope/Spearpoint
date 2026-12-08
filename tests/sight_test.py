@@ -41,20 +41,23 @@ async def main():
         await page.click('#deploy')
         await page.wait_for_function('() => window.__spearpoint.started')
         await page.evaluate(SETUP)
-        r = await page.evaluate("""async () => { const w = window.__w, f = window.__f; const x = 60; let z = w.midZ(x) - 6; while (w.terrainBlocked(x, z)) z -= 1; z -= 4;
+        r = await page.evaluate("""async () => { const midZ = x => /map=pass/.test(location.search) ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);   // the river's (or ridge's) centre line, as the shipped maps were drawn
+  const w = window.__w, f = window.__f; const x = 60; let z = midZ(x) - 6; while (w.terrainBlocked(x, z)) z -= 1; z -= 4;
           window.__foot = [x, z]; return [x, z]; }""")
         await page.evaluate(SEE, r)
-        r2 = await page.evaluate("""() => { const w = window.__w, f = window.__f, [x, z] = window.__foot; let near = 0, nearT = 0, far = 0, farT = 0;
+        r2 = await page.evaluate("""() => { const midZ = x => /map=pass/.test(location.search) ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);   // the river's (or ridge's) centre line, as the shipped maps were drawn
+  const w = window.__w, f = window.__f, [x, z] = window.__foot; let near = 0, nearT = 0, far = 0, farT = 0;
           for (let a = 0; a < 90; a++) for (let d = 6; d < 58; d += 3) { const px = x + Math.cos(a / 90 * 6.283) * d, pz = z + Math.sin(a / 90 * 6.283) * d;
-            if (pz > w.midZ(px) + 20) { farT++; if (f.visibleTo(0, px, pz)) far++; } else if (pz < z) { nearT++; if (f.visibleTo(0, px, pz)) near++; } }
+            if (pz > midZ(px) + 20) { farT++; if (f.visibleTo(0, px, pz)) far++; } else if (pz < z) { nearT++; if (f.visibleTo(0, px, pz)) near++; } }
           return [near / nearT, far, farT]; }""")
         check(r2[1] == 0 and r2[2] > 20, f'pass: at the foot of the ridge, none of the far side is visible (0 of {r2[2]} samples)')
         check(r2[0] > 0.85, f'pass: the open ground behind him is visible ({r2[0]:.0%})')
         r3 = await page.evaluate("""() => { const f = window.__f, [x, z] = window.__foot; return [[0, 0], [4, 0], [0, 4], [-4, 0], [0, -4]].every(([a, b]) => f.visibleTo(0, x + a, z + b)); }""")
         check(r3, 'pass: the ground right around an eye is always visible')
         # an enemy behind the ridge isn't a target: fog says no, and so does the shot's line of sight
-        r4 = await page.evaluate("""() => { const G = window.__spearpoint, D = window.__spearpointDebug, w = window.__w, f = window.__f, [x, z] = window.__foot;
-          const e = D.spawnSquad(1, 'rifle', x, w.midZ(x) + 34, 0), v = e.units[0];
+        r4 = await page.evaluate("""() => { const midZ = x => /map=pass/.test(location.search) ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);   // the river's (or ridge's) centre line, as the shipped maps were drawn
+  const G = window.__spearpoint, D = window.__spearpointDebug, w = window.__w, f = window.__f, [x, z] = window.__foot;
+          const e = D.spawnSquad(1, 'rifle', x, midZ(x) + 34, 0), v = e.units[0];
           return [f.visibleTo(0, v.p.x, v.p.z), w.los({ x, y: D.groundY(x, z), z }, v.p)]; }""")
         check(r4 == [False, False], f'pass: an enemy over the ridge is neither seen nor in line of fire ({r4})')
         r5 = await page.evaluate("async () => { const f = window.__f, G = window.__spearpoint; f.stats.ms = 0; G.frozen = true; const t = performance.now(); for (let i = 0; i < 10; i++) { f.stamp(0); f.stamp(1); } return (performance.now() - t) / 10; }")
@@ -67,9 +70,10 @@ async def main():
         await page.click('#deploy')
         await page.wait_for_function('() => window.__spearpoint.started')
         await page.evaluate(SETUP)
-        r = await page.evaluate("() => { const w = window.__w, x = 60; let z = w.midZ(x); while (w.terrainBlocked(x, z)) z -= 1; return [x, z - 8]; }")
+        r = await page.evaluate("() => { const midZ = x => -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035), w = window.__w, x = 60; let z = midZ(x); while (w.terrainBlocked(x, z)) z -= 1; return [x, z - 8]; }")
         await page.evaluate(SEE, r)
-        r2 = await page.evaluate("""([x, z]) => { const w = window.__w, f = window.__f; const mid = w.midZ(x); return [f.visibleTo(0, x, mid), f.visibleTo(0, x, mid + 20)]; }""", r)
+        r2 = await page.evaluate("""([x, z]) => { const midZ = x => /map=pass/.test(location.search) ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);   // the river's (or ridge's) centre line, as the shipped maps were drawn
+  const w = window.__w, f = window.__f; const mid = midZ(x); return [f.visibleTo(0, x, mid), f.visibleTo(0, x, mid + 20)]; }""", r)
         check(r2 == [True, True], f'river: from the bank, the water and the far bank are visible ({r2})')
         check(not errors, f'river: no page errors ({errors[:3]})')
         await browser.close()

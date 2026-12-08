@@ -1,4 +1,4 @@
-"""Maps test (v0.7, ADR 0039).
+"""Maps test (v0.7, ADR 0039; map data, ADR 0050).
 
 For each map: it loads by ?map=, the terrain and impassable ground mirror through the centre, a tank can drive from
 base to base on open ground, the centre line has exactly three crossings, capture points and ore fields stand on open
@@ -14,11 +14,12 @@ from playwright.async_api import async_playwright
 
 from harness import open_game
 
-GEO = """async () => { const w = await import('./src/world.js'), c = await import('./src/config.js'), M = c.MAP;
+GEO = """async () => { const midZ = x => /map=pass/.test(location.search) ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);   // the river's (or ridge's) centre line, as the shipped maps were drawn
+  const w = await import('./src/world.js'), c = await import('./src/config.js'), M = c.MAP;
   let asym = 0; for (let i = 0; i < 600; i++) { const x = Math.sin(i * 12.9898) * 190, z = Math.cos(i * 78.233) * 190;
     if (Math.abs(w.hgt(x, z) - w.hgt(-x, -z)) > 1e-6 || w.terrainBlocked(x, z) !== w.terrainBlocked(-x, -z)) asym++; }
   const path = w.findPath(M.bases[0].x, M.bases[0].z + 30, M.bases[1].x, M.bases[1].z - 30, 2.2);
-  const runs = []; let open = false; for (let x = -190; x <= 190; x += 1) { const o = !w.terrainBlocked(x, w.midZ(x)); if (o && !open) runs.push([x, x]); if (o) runs[runs.length - 1][1] = x; open = o; }
+  const runs = []; let open = false; for (let x = -190; x <= 190; x += 1) { const o = !w.terrainBlocked(x, midZ(x)); if (o && !open) runs.push([x, x]); if (o) runs[runs.length - 1][1] = x; open = o; }
   return { key: c.MAP_KEY, asym, path: path ? path.length : 0, wet: path ? path.filter(q => w.terrainBlocked(q.x, q.z)).length : -1,
     runs, points: M.points.filter(p => w.terrainBlocked(p.x, p.z)).length, ore: M.ore.filter(o => w.terrainBlocked(o.x, o.z)).length }; }"""
 
@@ -44,17 +45,19 @@ async def main():
                 check(len(widths) == 3 and min(widths) >= 12, f'{key}: exactly three crossings, each at least 12 m wide ({r["runs"]})')
             check(r['points'] == 0 and r['ore'] == 0, f'{key}: capture points and ore fields are on open ground')
             if key != 'valley':
-                r = await page.evaluate("""async () => { const G = window.__spearpoint, D = window.__spearpointDebug, w = await import('./src/world.js'), e = await import('./src/entities.js');
+                r = await page.evaluate("""async () => { const midZ = x => /map=pass/.test(location.search) ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);   // the river's (or ridge's) centre line, as the shipped maps were drawn
+  const G = window.__spearpoint, D = window.__spearpointDebug, w = await import('./src/world.js'), e = await import('./src/entities.js');
                   // a power plant at the near edge of the crossing zone, then try to build into the river / onto the ridge beside it
-                  const x = 60; let zw = w.midZ(x); while (w.terrainBlocked(x, zw)) zw -= 0.5;   // zw: the near edge
+                  const x = 60; let zw = midZ(x); while (w.terrainBlocked(x, zw)) zw -= 0.5;   // zw: the near edge
                   D.placeBuilding(0, 'power', x, zw - 26, true);
                   return [e.canPlace(0, 'gtower', x, zw + 1), e.canPlace(0, 'gtower', x + 14, zw - 26)]; }""")
                 check('water or cliffs' in str(r[0]) and not r[1], f'{key}: structures can\'t be placed on water or cliffs, but can on the bank ({r})')
                 await page.click('#deploy')
                 await page.wait_for_function('() => window.__spearpoint.started')
-                r = await page.evaluate("""async () => { const G = window.__spearpoint, D = window.__spearpointDebug, w = await import('./src/world.js');
+                r = await page.evaluate("""async () => { const midZ = x => /map=pass/.test(location.search) ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);   // the river's (or ridge's) centre line, as the shipped maps were drawn
+  const G = window.__spearpoint, D = window.__spearpointDebug, w = await import('./src/world.js');
                   G.frozen = true; const s = G.squads.find(q => q.team === 0 && q.type === 'rifle'), u = s.leader; D.possess(u); G.mode = 'tp';
-                  const x = 60, z0 = w.midZ(x); let z = z0 - 40; while (w.terrainBlocked(x, z + 3)) z -= 1; while (!w.terrainBlocked(x, z + 3)) z += 0.5;
+                  const x = 60, z0 = midZ(x); let z = z0 - 40; while (w.terrainBlocked(x, z + 3)) z -= 1; while (!w.terrainBlocked(x, z + 3)) z += 0.5;
                   u.p.set(x, D.groundY(x, z - 6), z - 6); G.yaw = 0; window.__u = u; return [+z.toFixed(1)]; }""")
                 await page.keyboard.down('KeyW')
                 await page.evaluate('() => window.__spearpointDebug.step(undefined, 150)')
@@ -79,6 +82,41 @@ async def main():
                 check(r['water'] and r['fogged'], f'river: the water is the depth-shaded surface, darkened by the fog of war ({r["water"]}, {r["fogged"]})')
             check(not errors, f'{key}: no page errors ({errors[:3]})')
             await browser.close()
+
+        # map data (ADR 0050): the format round-trips, and a map kept in the browser is offered and played like a
+        # shipped one; a broken one is left out, and a save on a map that's gone reads as empty
+        browser, page, errors = await open_game(p, '')
+        r = await page.evaluate("""async () => { const md = await import('./src/mapdata.js'), c = await import('./src/config.js');
+          const h = new Float32Array([0, 1.25, -3.5, 327.66, -0.01]), back = md.unpackHeights(md.packHeights(h), 5), bits = [1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1];
+          const ok = [...back].every((v, i) => Math.abs(v - h[i]) < 0.006) && md.unpackBits(md.packBits(bits), 11).join('') === bits.join('');
+          const shipped = Object.entries(c.BUILTIN_MAPS).map(([k, m]) => [k, md.checkMap(m)]);
+          const v = c.BUILTIN_MAPS.valley, H = md.unpackHeights(v.heights, 111 * 111);
+          for (let j = 0; j < 111; j++) for (let i = 0; i < 111; i++) { const x = i * 4 - 220, z = j * 4 - 220; if (Math.hypot(x - 60, z + 40) < 20 || Math.hypot(x + 60, z - 40) < 20) H[j * 111 + i] += 9; }   // two mesas
+          const mine = { ...v, name: 'Test mesas', blurb: 'Two mesas.', heights: md.packHeights(H), trees: [[60, -40, 1, 0], [-60, 40, 1, 0]] };
+          localStorage.setItem(c.CUSTOM_MAPS_KEY, JSON.stringify({ t1: mine, broken: { ...v, points: [] } }));
+          localStorage.setItem('spearpoint.save.1', JSON.stringify({ version: 1, map: 'custom:gone', vs: '1v1', savedAt: 1 }));
+          return { ok, shipped, bad: md.checkMap({ ...v, bases: [{ x: 0, z: 300 }, v.bases[1]] }) }; }""")
+        check(r['ok'], 'map data: heights and bitsets survive packing')
+        check(all(e is None for _, e in r['shipped']), f'map data: the three shipped maps pass the map check ({r["shipped"]})')
+        check('on the map' in str(r['bad']), f'map data: a base off the map is refused ({r["bad"]})')
+        await page.goto(page.url.split('?')[0] + '?map=custom:t1')
+        await page.wait_for_function('() => window.__spearpoint && window.__spearpointDebug', timeout=20000)
+        r = await page.evaluate("""async () => { const c = await import('./src/config.js'), w = await import('./src/world.js'), s = await import('./src/save.js');
+          return { key: c.MAP_KEY, maps: [...document.querySelectorAll('#skirmish [data-k="map"]')].map(b => b.textContent), mesa: +(w.hgt(60, -40) - w.hgt(60, -80)).toFixed(1),
+            tree: w.trees.some(t => t.x === 60 && t.z === -40), slot: s.read(1) }; }""")
+        check(r['key'] == 'custom:t1' and 'Test mesas' in r['maps'] and len(r['maps']) == 4, f'a custom map is listed after the shipped ones and loads ({r["key"]}, {r["maps"]})')
+        check(r['mesa'] > 6 and r['tree'], f'a custom map\'s terrain and scenery are what it says (mesa {r["mesa"]} m, tree {r["tree"]})')
+        check(r['slot'] is None, 'a save on a map that no longer exists reads as an empty slot')
+        check(not errors, f'custom maps: no page errors ({errors[:3]})')
+        await browser.close()
+        # 1v2 on the river: the two enemy bases get level pads of their own, clear of trees
+        browser, page, errors = await open_game(p, '?map=river&vs=1v2')
+        r = await page.evaluate("""async () => { const c = await import('./src/config.js'), w = await import('./src/world.js');
+          return c.MAP.vs2bases.map(b => { let lo = 99, hi = -99; for (let a = 0; a < 6.28; a += 0.4) for (const d of [0, 15, 30]) { const h = w.hgt(b.x + Math.sin(a) * d, b.z + Math.cos(a) * d); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+            return [+(hi - lo).toFixed(2), w.trees.filter(t => Math.hypot(t.x - b.x, t.z - b.z) < 50).length, w.terrainBlocked(b.x, b.z)]; }); }""")
+        check(all(d < 1.5 and n == 0 and not blk for d, n, blk in r), f'1v2: each enemy base stands on a level pad, clear of trees ([rise m, trees, blocked] {r})')
+        check(not errors, f'1v2 river: no page errors ({errors[:3]})')
+        await browser.close()
 
         # the setup panel: picking a map reloads into it; the end screen names it
         browser, page, errors = await open_game(p, '')

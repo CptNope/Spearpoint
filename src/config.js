@@ -6,38 +6,33 @@ export const TEAM = [
   { name: 'Magenta', color: 0xe0559c, body: 0xc04a86, dark: 0x4f2340, css: '#e0559c' },   // the second enemy in 1v2 (ADR 0042)
 ];
 
-// Maps (ADR 0039). Every map is point-symmetric through the centre: bases, capture points (A mirrors C, B sits at the
-// centre) and ore fields come in mirrored pairs, and so does the terrain, so neither side gets better ground.
-// `terrain` names a shape in world.js laid over the rolling hills: a river with fords, or a ridge with passes.
-// `bags`: sandbag emplacements in the field (each mirrored); `woods`/`rocks`: how much scenery to scatter
-export const MAPS = {
-  valley: { name: 'Valley', blurb: 'Rolling open ground between the bases, three capture points across the middle.',
-    size: 440, seg: 110, bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }],
-    points: [{ n: 'A', x: -112, z: -12 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 112, z: 12 }],
-    ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -66, z: -62 }, { x: 66, z: 62 }, { x: -160, z: 70 }, { x: 160, z: -70 }],
-    bags: [[40, -70], [-70, -50], [130, -80], [-20, -110]], woods: 17, rocks: 35 },
-  river: { name: 'River crossing', blurb: 'A river splits the map. Each side has a point on its own bank; cross at the fords on the flanks to take the other, or over the bridges to the island in the middle.',
-    size: 440, seg: 110, bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }], terrain: 'river',
-    points: [{ n: 'A', x: -110, z: 46 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 110, z: -46 }],   // A, C on dry bank beyond the fords, one on each side; B on the island
-    ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -60, z: -66 }, { x: 60, z: 66 }, { x: 170, z: -62 }, { x: -170, z: 62 }],
-    bags: [[-110, -34], [0, -26], [-110, 30], [-60, -100]], woods: 22, rocks: 26 },   // mirrored: cover on each bank of a ford, between it and its point
-  pass: { name: 'Mountain pass', blurb: 'A ridge splits the map and blocks sight. Three passes cross it: a narrower one in the middle and two wider ones on the flanks.',
-    size: 440, seg: 110, bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }], terrain: 'pass',
-    points: [{ n: 'A', x: -128, z: 10 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 128, z: -10 }],   // in the passes
-    ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -72, z: -76 }, { x: 72, z: 76 }, { x: 175, z: -80 }, { x: -175, z: 80 }],
-    bags: [[-128, -40], [0, -38], [128, -54], [60, -100]], woods: 14, rocks: 45 },
-};
+// Maps (ADR 0039, 0050). Each map is data (src/mapdata.js describes the format): terrain heights, water, cliffs,
+// bridges, bases, capture points, ore, cover and scenery. The three shipped maps live in src/maps/; maps made in the
+// editor are kept in the browser and listed after them as custom:<id>. Shipped maps are point-symmetric through the
+// centre (bases, points and ore in mirrored pairs, B at the centre), so neither side gets better ground
+import valley from './maps/valley.js';
+import river from './maps/river.js';
+import pass from './maps/pass.js';
+import { VS2_DEFAULT, checkMap } from './mapdata.js';
+export const BUILTIN_MAPS = { valley, river, pass };
+export const CUSTOM_MAPS_KEY = 'spearpoint.maps.v1';
+export function customMaps() {
+  try { const all = JSON.parse(localStorage.getItem(CUSTOM_MAPS_KEY) || '{}'); return Object.fromEntries(Object.entries(all).filter(([, m]) => !checkMap(m))); }
+  catch (e) { return {}; }
+}
+export const MAPS = { ...BUILTIN_MAPS, ...Object.fromEntries(Object.entries(customMaps()).map(([id, m]) => ['custom:' + id, m])) };
 // the map for this page load: ?map= for one match, otherwise the one saved by the skirmish setup. Changing it on the
 // start screen reloads the page, because terrain, the nav grid and ore are built once at load
 const saved = (() => { try { return JSON.parse(localStorage.getItem('spearpoint.skirmish.v1') || '{}'); } catch (e) { return {}; } })();
 const query = k => { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } };
 const chosenMap = query('map') || saved.map;
 export const MAP_KEY = chosenMap in MAPS ? chosenMap : 'valley';
-// 1v2 (ADR 0042): two enemy commanders, allied, with bases side by side on the far half of any map; the second gets
-// its own home ore field. Chosen like the map, at load, because bases shape the terrain and the teams the state
+// 1v2 (ADR 0042): two enemy commanders, allied, with bases side by side on the far half of the map (the map's own
+// pair, or the defaults); the second gets its own home ore field. Chosen like the map, at load
 export const VERSUS = (query('vs') || saved.vs) === '1v2' ? '1v2' : '1v1';
+const vs2 = MAPS[MAP_KEY].vs2 || VS2_DEFAULT;
 export const MAP = VERSUS === '1v2'
-  ? { ...MAPS[MAP_KEY], bases: [MAPS[MAP_KEY].bases[0], { x: -110, z: 165 }, { x: 110, z: 165 }], ore: [...MAPS[MAP_KEY].ore, { x: 58, z: 148 }] }
+  ? { ...MAPS[MAP_KEY], bases: [MAPS[MAP_KEY].bases[0], ...vs2.bases], ore: [...MAPS[MAP_KEY].ore, ...vs2.ore], vs2bases: vs2.bases }
   : MAPS[MAP_KEY];
 export const TEAMS = MAP.bases.length;   // 2, or 3 in 1v2
 // sides: you (team 0) against everyone else. Allies share sight, gates and capture points; only sides fight

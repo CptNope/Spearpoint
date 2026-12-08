@@ -52,6 +52,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0046](0046-tutorial-mission.md) | A guided tutorial match | UI, gameplay | Accepted |
 | [0047](0047-allied-commanders-attack-together.md) | Allied AI commanders attack together | AI | Accepted |
 | [0048](0048-personality-tactics.md) | A tactic for each personality: walls, an assault APC, a spotter | AI | Accepted |
+| [0049](0049-exact-obstacle-edges-and-infantry-avoidance.md) | Clearance from obstacles' real edges, and infantry that step around each other | Navigation | Accepted |
 
 ## How the decisions connect
 
@@ -76,6 +77,7 @@ flowchart LR
       A0006[0006 Grid A*] -->|amended by| A0024[0024 Clearance grid]
       A0016 --> A0025[0025 Suppression and cover]
       A0024 --> A0026[0026 Fair map]
+      A0024 -->|amended by| A0049[0049 Real edges, avoidance]
       A0005 --> A0029[0029 Power and engineers]
       A0029 --> A0030[0030 Walls, gates, AI capture]
       A0030 --> A0031[0031 APC]

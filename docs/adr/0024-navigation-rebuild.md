@@ -1,6 +1,6 @@
 # ADR 0024: Navigation on a 2 m clearance grid with size-aware paths
 
-- **Status:** Accepted, extended by ADR 0030 (a clearance map per team, for gates)
+- **Status:** Accepted, extended by ADR 0030 (a clearance map per team, for gates) · Amended by [ADR 0049](0049-exact-obstacle-edges-and-infantry-avoidance.md) (clearance from real edges, infantry avoidance)
 - **Date:** 2026-12-04
 - **Area:** Simulation
 

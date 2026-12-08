@@ -160,8 +160,8 @@ Rebuilt in v0.4 ([ADR 0024](adr/0024-navigation-rebuild.md)), in `world.js`:
 
 ```mermaid
 flowchart LR
-    OBS[addObs / removeObs] -->|mark cells the circle overlaps| BLOCK[(BLOCK<br/>2 m grid)]
-    BLOCK -->|lazy rebuild| CLR[(CLR clearance<br/>chamfer distance)]
+    OBS[addObs / removeObs] -->|exact distance to each edge| CLR[(CLR clearance<br/>chamfer distance)]
+    TB[(water, cliffs,<br/>map edge: 2 m cells)] -->|lazy rebuild| CLR
     CLR --> REG[(regions per<br/>size class)]
     Q[findPath x,z → x,z, radius] --> SC{size class}
     SC --> R1{target in the<br/>same region?}
@@ -174,13 +174,14 @@ flowchart LR
     RT -.->|target open but tight| FA[final approach leg] --> OUT
 ```
 
-- **Grid:** 2 m cells (220 × 220). Each obstacle marks every cell its circle overlaps, so trees, rocks, sandbags and buildings all register.
-- **Clearance:** a chamfer distance transform gives each cell its distance to the nearest blocked cell. It rebuilds lazily after an obstacle is added or removed (a few milliseconds).
+- **Grid:** 2 m cells (220 × 220).
+- **Clearance:** each cell near a round obstacle (tree, rock, sandbag, structure, wall, gate) starts from its exact distance to that obstacle's edge; a cell whose centre is inside one is blocked. Water, cliffs and the map edge are blocked whole cells. A chamfer distance transform spreads the distances outward, and rebuilds lazily after an obstacle is added or removed (a few milliseconds). Measuring from real edges keeps 3–8 m gaps between trees open ([ADR 0049](adr/0049-exact-obstacle-edges-and-infantry-avoidance.md)).
 - **Size classes:** infantry plan with 0.6 m clearance. Vehicles use their radius plus 0.3 m, so a tank only routes through gaps it fits.
 - **Regions:** connected regions are labelled per size class. An unreachable target becomes the nearest reachable cell, so there's no whole-map search and no straight-line fallback into a wall.
 - **Final approach:** if a target is open but too tight for the unit (a refinery dock), the path ends with one straight leg to it, and collision stops the unit where it touches.
 - **Search:** A* uses a typed-array binary heap, an octile heuristic and no corner cutting. A soft cost keeps paths about 2.5 m off walls when there's room. String pulling uses clearance-aware line checks.
 - **Movement:**
+  - Infantry step around a unit stopped, slow or oncoming just ahead in their lane, on the side away from it if that side is open (`avoid`, using an 8 m grid of units rebuilt each tick). Vehicles steer straight.
   - Pairwise separation between units (vehicles push infantry, not the other way round) and push-out from obstacles.
   - A unit that gets no closer for 1.5 s replans; a stuck vehicle reverses and turns first.
   - After 4 failures (6 for vehicles) the unit pauses 2.5 s and replans from where it stands. It keeps its order.

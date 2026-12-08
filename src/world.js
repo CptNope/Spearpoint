@@ -168,6 +168,17 @@ function rebuild() {
 function chamfer(CLR, foe) {
   const INF = 1e6, D = 1.4142;
   for (let k = 0; k < NCELL; k++) CLR[k] = BLOCK[k] > 0 || foe[k] > 0 ? 0 : INF;
+  // (#8) round obstacles: cells near one start from their exact distance to its edge, not to the edge of whole blocked
+  // cells. Marking every cell a trunk's circle touched cost up to a cell either side, and closed 2.5-3.5 m gaps between
+  // trees. A cell whose centre is inside the circle stays blocked; terrain and the map edge stay cell-based
+  const seed = new Float32Array(NCELL).fill(INF), t = CLR === CLRT[0] ? 0 : 1;
+  for (const o of OBS) {
+    if (o.gate !== undefined && o.gate === t) continue;   // our own side's gates are open to us
+    const reach = o.r + NC * 1.5, i0 = Math.max(0, Math.floor((o.x - reach + HALF) / NC)), i1 = Math.min(NN - 1, Math.floor((o.x + reach + HALF) / NC));
+    const j0 = Math.max(0, Math.floor((o.z - reach + HALF) / NC)), j1 = Math.min(NN - 1, Math.floor((o.z + reach + HALF) / NC));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * NN + i, v = Math.hypot(cellX(k) - o.x, cellZ(k) - o.z) - o.r; if (v < seed[k]) seed[k] = v; }
+  }
+  for (let k = 0; k < NCELL; k++) if (seed[k] < INF) CLR[k] = TB[k] ? 0 : seed[k] <= 0 ? 0 : (seed[k] + NC / 2) / NC;   // in cell units, as below (×NC − NC/2 at the end)
   for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) {
     const k = j * NN + i; let v = CLR[k]; if (!v) continue;
     if (i > 0) v = Math.min(v, CLR[k - 1] + 1); if (j > 0) { v = Math.min(v, CLR[k - NN] + 1); if (i > 0) v = Math.min(v, CLR[k - NN - 1] + D); if (i < NN - 1) v = Math.min(v, CLR[k - NN + 1] + D); }

@@ -1,7 +1,7 @@
 // Enemy commander: economy, build order, production, upgrades, defence and attack waves.
 import { dxz, clamp } from './engine.js';
 import { R, rr } from './rng.js';
-import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER, TEAMS, WALL, side, foe } from './config.js';
+import { AI, BUILDINGS, VEHICLES, SQUADS, RESEARCH, ECON, WEAPONS, ENGINEER, TEAMS, WALL, MAP, side, foe } from './config.js';
 import { aiParams } from './skirmish.js';
 import { G, pop } from './state.js';
 import { canPlace, placeBuilding, upgradeCost, unload } from './entities.js';
@@ -304,8 +304,16 @@ function scoutTick(army, stage, mine, anchor) {
     S.scout = sc; sc.scouting = true; sc.raid = false; sc.order = null; note(`scouting with ${sc.call}`);
   }
   if (!sc.order) {
-    const pts = S.scoutPts || (S.scoutPts = [{ x: -anchor.x, z: -anchor.z }, ...mine.map(b => ({ x: -b.x, z: -b.z })), ...POINTS.map(p => ({ x: p.x, z: p.z }))]);
-    const p = pts[(S.scoutI = (S.scoutI || 0) + 1) % pts.length];
+    // where to look (#41). On a mirrored map the enemy starts at the mirror of our base, so the mirror of our buildings
+    // is the right guess (kept as it was, so shipped 1v1 matches play exactly as before: the first visit is the mirror of
+    // our first building). Where an enemy starts elsewhere (a player's map that isn't mirrored, or 1v2), we scout the
+    // enemies' start positions first, nearest first: anyone looking at the map can see them
+    const home = MAP.bases[T], foes = MAP.bases.map((b, t) => ({ x: b.x, z: b.z, t })).filter(b => foe(b.t, T));
+    const guess = foes.every(f => Math.hypot(f.x + home.x, f.z + home.z) < 20);
+    const pts = S.scoutPts || (S.scoutPts = guess
+      ? [{ x: -anchor.x, z: -anchor.z }, ...mine.map(b => ({ x: -b.x, z: -b.z })), ...POINTS.map(p => ({ x: p.x, z: p.z }))]
+      : [...foes.sort((a, b) => dxz(a, anchor) - dxz(b, anchor)), ...mine.map(b => ({ x: -b.x, z: -b.z })), ...POINTS.map(p => ({ x: p.x, z: p.z }))]);
+    const p = pts[guess ? (S.scoutI = (S.scoutI || 0) + 1) % pts.length : (S.scoutI = S.scoutI === undefined ? 0 : S.scoutI + 1) % pts.length];
     sc.order = { type: 'move', x: clamp(p.x + rr(-15, 15), -180, 180), z: clamp(p.z + rr(-15, 15), -180, 180) };
   }
 }
@@ -386,13 +394,15 @@ function military(dt) {
   for (const u of G.units) if (u.alive && foe(u.team, T) && mine.some(b => dxz(b, u.p) < A.defendRadius + b.r)) { threat = u; break; }
   if (threat) for (const s of army) if (!s.wave && !s.scouting && s.leader && dxz(s.leader.p, threat.p) < 160 && (!s.order || s.order.type !== 'amove' || dxz(s.order, threat.p) > 25)) s.order = { type: 'amove', x: threat.p.x + rr(-5, 5), z: threat.p.z + rr(-5, 5) };
 
+  // what a wave achieved: enemy structures standing when it went in that have since fallen (for the AI log)
+  const razed = sg => sg && sg.foes0 ? ` razed ${sg.foes0.filter(id => !G.buildings.some(b => b.id === id && b.alive)).length}` : '';
   // siege: launch, gather, assault
   let sg = S.siege;
   if (sg) {
     sg.squads = sg.squads.filter(s => !s.dead && s.wave);
     for (const s of sg.squads) if (sg.phase === 'assault' && !healthy(s)) leaveSiege(s, stage);   // broken squads fall back
     sg.squads = sg.squads.filter(s => s.wave);
-    if (!sg.squads.length) { note('siege spent'); S.siege = sg = null; S.nextWave = G.time + A.waveInterval; }
+    if (!sg.squads.length) { note(`siege spent${razed(sg)}`); S.siege = sg = null; S.nextWave = G.time + A.waveInterval; }
   }
   const atStage = army.filter(s => !s.wave && !s.raid && !s.scouting && !s.spotting && s.leader && ready(s) && (!s.order || s.retreat) && dxz(s.leader.p, stage) < 70);
   const rallyOf = (sg, s) => sg.rallies[s.prong || 0];
@@ -433,12 +443,12 @@ function military(dt) {
       // a joint attack goes in together: each waits for the other to be ready too, up to 30 s past its own wait
       sg.ready = here >= Math.ceil(sg.squads.length * 0.75) || sg.t > sg.wait;
       const p = sg.partner !== undefined ? STATES[sg.partner].siege : null, partnerHolds = p && p.phase === 'gather' && !p.ready && p.squads.length && sg.t < sg.wait + 30;
-      if (sg.ready && !partnerHolds) { sg.phase = 'assault'; sg.go = G.time; sg.progressT = G.time; sg.power0 = sg.squads.reduce((n, s) => n + strength(s) * (s.type === 'veh' ? POWER[s.units[0].type] || 1 : 6), 0); note(`assault with ${sg.squads.length}, ${here} at rally, on ${sg.obj.type}#${sg.obj.id} team ${sg.obj.team}`); }
+      if (sg.ready && !partnerHolds) { sg.phase = 'assault'; sg.go = G.time; sg.progressT = G.time; sg.power0 = sg.squads.reduce((n, s) => n + strength(s) * (s.type === 'veh' ? POWER[s.units[0].type] || 1 : 6), 0); sg.foes0 = G.buildings.filter(b => b.alive && foe(b.team, T)).map(b => b.id); note(`assault with ${sg.squads.length}, ${here} at rally, on ${sg.obj.type}#${sg.obj.id} team ${sg.obj.team}`); }
     }
     if (sg.phase === 'assault') {
       // each prong clears the towers on its own side first, then both converge on the objective
       const tg = sg.rallies.map((r, k) => siegeTarget(sg, r));
-      if (!tg[0]) { for (const s of sg.squads) { s.wave = false; s.order = null; } S.siege = null; }
+      if (!tg[0]) { note(`objective down${razed(sg)}`); for (const s of sg.squads) { s.wave = false; s.order = null; } S.siege = null; }
       else {
         const changed = tg.map((t, k) => t !== sg.tgts[k]);
         tg.forEach((t, k) => { if (changed[k] && t) note(`prong ${k + 1} target ${t.type} hp ${Math.round(t.hp)}`); sg.tgts[k] = t; });
@@ -453,8 +463,8 @@ function military(dt) {
         if (moved || changed.some(Boolean)) sg.progressT = G.time;
         // a wave worn down below a third of its starting power pulls back rather than feeding the defence
         const power = sg.squads.reduce((n, s) => n + strength(s) * (s.type === 'veh' ? POWER[s.units[0].type] || 1 : 6), 0);
-        if (power < A.breakAt * sg.power0) { note(`wave broken (${power.toFixed(1)} of ${sg.power0.toFixed(1)})`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + A.waveInterval; return; }
-        if (G.time - sg.progressT > A.stallTime) { note(`stalled on ${tg[0].type} hp ${Math.round(tg[0].hp)}`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + A.waveInterval / 2; return; }
+        if (power < A.breakAt * sg.power0) { note(`wave broken (${power.toFixed(1)} of ${sg.power0.toFixed(1)})${razed(sg)}`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + A.waveInterval; return; }
+        if (G.time - sg.progressT > A.stallTime) { note(`stalled on ${tg[0].type} hp ${Math.round(tg[0].hp)}${razed(sg)}`); for (const s of sg.squads) leaveSiege(s, stage); for (const s of sg.squads) s.retreat = !healthy(s); S.siege = null; S.nextWave = G.time + A.waveInterval / 2; return; }
         const lead = G.time - sg.go < A.infantryLead && sg.squads.some(s => s.type === 'veh');
         for (const s of sg.squads) {
           if (!s.leader || s.inApc || (s.order && s.order.type === 'board')) continue;   // riding in, or getting in, an assault APC
@@ -476,6 +486,8 @@ function military(dt) {
     if (s.order || s.wave || s.scouting || s.spotting || !s.leader) continue;
     const pts = POINTS.filter(p => p.own !== side(T)).sort((a, b) => dxz(a, s.leader.p) - dxz(b, s.leader.p));
     if (raiders < 2 && pts.length && s.type !== 'veh' && healthy(s)) { s.raid = true; raiders++; const p = pts[0]; s.order = { type: 'amove', x: p.x + rr(-4, 4), z: p.z + rr(-4, 4) }; continue; }
+    // raiders with every point taken stay on the last one, holding it (#9: releasing them to the army made matches longer,
+    // 27 of 36 on target against 30, probably because unheld points change hands and keep the losing side's income up)
     if (s.raid) { if (pts.length) { const p = pts[0]; s.order = { type: 'amove', x: p.x + rr(-4, 4), z: p.z + rr(-4, 4) }; } continue; }
     if (s.type === 'veh' && factory && !ready(s)) { if (dxz(s.leader.p, factory) > ECON.repairRange) toFactory(s, factory); continue; }   // damaged vehicles wait at the factory
     if (dxz(s.leader.p, stage) > 14) s.order = { type: 'move', x: stage.x + rr(-12, 12), z: stage.z + rr(-12, 12) };

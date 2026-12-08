@@ -7,6 +7,19 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.13] — 2026-12-08
+
+### Fixed
+- **AI scouting (#41):** where your base isn't at the mirror of theirs (a player's map that isn't mirrored, or 1v2), enemy commanders scout your start position first instead of guessing. On the shipped maps in 1v1 the guess was already right, so those matches play exactly as before.
+
+### Changed
+- **AI log:** each wave's end now says how many enemy structures it razed (`wave broken (… ) razed 1`), and a wave that wins says so.
+- **Pacing (#64):** re-measured, and resolved by the River's point move in alpha.11: 31 of 36 AI-vs-AI matches end in 10–25 minutes.
+- **Tactics test:** notes how to re-pick its seeds when the AI's opening changes.
+
+### Not changed
+- **AI raiders (#9)** still stay on captured points once every point is taken. Sending them back to the army made matches longer.
+
 ## [1.0.0-alpha.12] — 2026-12-08
 
 A map editor (ADR 0051), built on maps that are data (ADR 0050).

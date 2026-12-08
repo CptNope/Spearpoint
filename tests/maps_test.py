@@ -92,7 +92,7 @@ async def main():
           const shipped = Object.entries(c.BUILTIN_MAPS).map(([k, m]) => [k, md.checkMap(m)]);
           const v = c.BUILTIN_MAPS.valley, H = md.unpackHeights(v.heights, 111 * 111);
           for (let j = 0; j < 111; j++) for (let i = 0; i < 111; i++) { const x = i * 4 - 220, z = j * 4 - 220; if (Math.hypot(x - 60, z + 40) < 20 || Math.hypot(x + 60, z - 40) < 20) H[j * 111 + i] += 9; }   // two mesas
-          const mine = { ...v, name: 'Test mesas', blurb: 'Two mesas.', heights: md.packHeights(H), trees: [[60, -40, 1, 0], [-60, 40, 1, 0]] };
+          const mine = { ...v, name: 'Test mesas', blurb: 'Two mesas.', heights: md.packHeights(H), trees: [[60, -40, 1, 0], [-60, 40, 1, 0]], bases: [v.bases[0], { x: 150, z: 120 }] };   // the enemy base off the mirror line
           localStorage.setItem(c.CUSTOM_MAPS_KEY, JSON.stringify({ t1: mine, broken: { ...v, points: [] } }));
           localStorage.setItem('spearpoint.save.1', JSON.stringify({ version: 1, map: 'custom:gone', vs: '1v1', savedAt: 1 }));
           return { ok, shipped, bad: md.checkMap({ ...v, bases: [{ x: 0, z: 300 }, v.bases[1]] }) }; }""")
@@ -107,6 +107,13 @@ async def main():
         check(r['key'] == 'custom:t1' and 'Test mesas' in r['maps'] and len(r['maps']) == 4, f'a custom map is listed after the shipped ones and loads ({r["key"]}, {r["maps"]})')
         check(r['mesa'] > 6 and r['tree'], f'a custom map\'s terrain and scenery are what it says (mesa {r["mesa"]} m, tree {r["tree"]})')
         check(r['slot'] is None, 'a save on a map that no longer exists reads as an empty slot')
+        # #41: on a map that isn't mirrored, the enemy's scout heads for your real start, not the mirror of its own
+        await page.click('#deploy')
+        await page.wait_for_function('() => window.__spearpoint.started')
+        r = await page.evaluate("""() => { const G = window.__spearpoint, D = window.__spearpointDebug; let first = null;
+          for (let i = 0; i < 40 && !first; i++) { D.step(undefined, 15); const s = G.squads.find(q => q.team === 1 && q.scouting && q.order); if (s) first = [Math.round(s.order.x), Math.round(s.order.z)]; }
+          return first; }""")
+        check(r and abs(r[0]) < 25 and abs(r[1] + 170) < 25, f'the enemy scout heads first for your real start at (0, -170), not the mirror spot (-150, -120) ({r})')
         check(not errors, f'custom maps: no page errors ({errors[:3]})')
         await browser.close()
         # 1v2 on the river: the two enemy bases get level pads of their own, clear of trees

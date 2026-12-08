@@ -7,7 +7,7 @@ import { fireFactor, incomeFactor } from './skirmish.js';
 import { stamp, visibleTo, refreshFogTexture } from './fog.js';
 import { detach } from './instancing.js';
 import { say } from './soundscape.js';
-import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt, groundBlocked, terrainBlocked } from './world.js';
+import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt, groundBlocked, terrainBlocked, walkable } from './world.js';
 import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
 import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
 import { MUZZLE, SHOULDER_Y, HIP_Y } from './models.js';
@@ -46,7 +46,41 @@ function follow(u, dt, arrive = 1.2) {
     } else u.stuck = 0;
     u.lastD = df; u.repath = 0;
   }
-  return [dx / d, dz / d, df];
+  return avoid(u, dx / d, dz / d, df);
+}
+// local avoidance (#33): units used to steer straight at their next waypoint and only get pushed apart on contact, so
+// crowds jammed in narrow gaps (two groups meeting head-on in the open could lock for good). Now a soldier that sees a
+// unit stopped, slow or oncoming just ahead in its lane edges past on the side away from it, harder the closer it is,
+// if that side is open. Vehicles keep straight steering: they turn slowly, already back off and turn when stuck, and
+// sidestepping made tanks weave (a staged 10 m gap took 42 s instead of 25). A grid of units, rebuilt each tick, keeps
+// the search local
+const UG = new Map(), UGC = 8, ugKey = (x, z) => ((x + 512) / UGC | 0) * 4096 + ((z + 512) / UGC | 0);
+function bucketUnits() {
+  UG.clear();
+  for (const u of G.units) { if (!u.alive || u.inApc) continue; const k = ugKey(u.p.x, u.p.z); let a = UG.get(k); if (!a) UG.set(k, a = []); a.push(u); }
+}
+function avoid(u, dx, dz, df) {
+  if (u.kind === 'veh') return [dx, dz, df];
+  const look = u.radius + 2.2, h = Math.atan2(dx, dz);
+  let near = 1e9, lat = 0;
+  const cx = (u.p.x + 512) / UGC | 0, cz = (u.p.z + 512) / UGC | 0;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const a = UG.get((cx + i) * 4096 + cz + j); if (!a) continue;
+    for (const o of a) {
+      if (o === u) continue;
+      const ox = o.p.x - u.p.x, oz = o.p.z - u.p.z, ahead = ox * dx + oz * dz, side = ox * dz - oz * dx;
+      if (ahead <= 0 || ahead > look + o.radius || Math.abs(side) > u.radius + o.radius + 0.3) continue;
+      if (o.spd > u.speed * 0.6 && Math.cos(o.mh - h) > 0.7) continue;   // going our way at speed: just follow
+      if (ahead < near) { near = ahead; lat = side; }
+    }
+  }
+  if (near === 1e9 || df < near + 1) return [dx, dz, df];           // nothing in the way (or it's standing on our goal)
+  const w = clamp(1.2 - near / (look + 1), 0.35, 1), probe = u.radius + 1.5;
+  for (const s of lat >= 0 ? [-1, 1] : [1, -1]) {                    // the side away from it first
+    const nx = dx + s * dz * w, nz = dz - s * dx * w, n = Math.hypot(nx, nz);
+    if (walkable(u.p.x + nx / n * probe, u.p.z + nz / n * probe, u.radius, u.team)) return [nx / n, nz / n, df];
+  }
+  return [dx, dz, df];
 }
 function moveInf(u, dx, dz, speed, dt) {
   if (pinned(u)) speed *= COMBAT.pinnedSpeed;
@@ -776,6 +810,7 @@ export function sim(dt) {
   G.time += dt; G.tick = (G.tick || 0) + 1;
   for (const u of G.units) if (u.sup && G.time - u.supT > COMBAT.supDelay) u.sup = Math.max(0, u.sup - COMBAT.supDecay * dt);
   for (const sq of G.squads) if (sq.stance && !sq.dead && !sq.inApc) stanceTick(sq, dt);
+  bucketUnits();
   for (const u of G.units) if (u.alive && u !== G.P) unitAI(u, dt);
   if (G.P && G.P.alive && G.P.kind === 'veh' && G.P.type === 'harvester') harvestTick(G.P, dt);
   separate();

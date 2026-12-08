@@ -170,7 +170,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 5 | ~~Followers stand in front of you in first person after you turn in place~~ | `player.js` | — | ✅ Fixed in 0.2.2 |
 | 6 | ~~AI shots ignore cover once a target is chosen~~ | `sim.js` `fireAt` | — | ✅ Fixed in v0.4: cover cuts AI hit chance by 35% |
 | 7 | Harvesters sharing a refinery earn less each: one earns 900 a minute, four together 3,070 (85% of 4 × 900) | `sim.js` | — | Measured in 1.0.0-alpha.9 and left alone: a dock queue (one harvester claims the dock, the rest wait 16 m back) earned 2,940–3,060, no better, so jostling isn't the cost. Unloading time grows in step with the number of harvesters, which points at shared fields and travel. Building a second refinery near another field is the answer, and the AI already does |
-| 8 | The 4 m nav grid closes narrow gaps between trees | `world.js` | Low: some odd detours | Revisit with bigger maps |
+| 8 | ~~The nav grid closed narrow gaps between trees~~ | `world.js` | — | ✅ Fixed in 1.0.0-alpha.10: clearance is measured from each obstacle's real edge. Every 3–8 m tree gap is open to a soldier on all three maps, and 48 of 54 5–8 m gaps to a tank (before: 34 gaps closed to soldiers, 40 to tanks). 2.6–2.9 m gaps still don't fit a soldier with margin ([ADR 0049](adr/0049-exact-obstacle-edges-and-infantry-avoidance.md)) |
 | 9 | AI raiders idle at captured points | `ai.js` | Low: wasted squads | Later, with smarter AI raids |
 | 10 | ~~No settings (sensitivity, invert Y, graphics)~~ | — | — | ✅ Fixed in v0.6 (ADR 0033) |
 | 11 | Pointer lock can be refused in embedded viewers | `input.js` | Low: drag-to-look fallback exists | Document only |
@@ -195,7 +195,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 30 | ~~A\* pathfinding never found a path (heap arguments swapped since v0.2); units walked straight at their goal~~ | `world.js` | — | ✅ Fixed in v0.4 (ADR 0024) |
 | 31 | ~~A harvester could loop a few metres short of a crowded dock, freezing that side's income~~ | `sim.js`, `world.js` | — | ✅ Fixed in v0.4: final approach to tight targets |
 | 32 | ~~The map wasn't mirrored: red's base sat 10 m higher~~ | `world.js` | — | ✅ Fixed in v0.4 (ADR 0026) |
-| 33 | Units don't steer around each other, only push apart, so crowds still jam briefly in narrow gaps (about 100 unit-seconds blocked per benchmark run) | `sim.js` `separate` | Low | Local avoidance (velocity obstacles) if playtests show jams |
+| 33 | ~~Units didn't steer around each other, only pushed apart~~ | `sim.js` | — | ✅ Fixed for infantry in 1.0.0-alpha.10: soldiers step around a unit stopped, slow or oncoming ahead. Three squads each way head-on in the open used to lock (none crossed in 2 minutes); they now cross in 11.5 s. Vehicles keep straight steering, which worked better for them in tests ([ADR 0049](adr/0049-exact-obstacle-edges-and-infantry-avoidance.md)) |
 | 34 | The AI doesn't use cover on purpose: only pinned soldiers seek it | `sim.js` | Low | Later: cover-seeking for defensive stances |
 | 35 | ~~The number keys selected squads in creation order while the army list numbered them by type~~ | `input.js`, `hud.js` | — | ✅ Fixed in v0.4: both use `listOrder()` |
 | 36 | ~~`node --check` on a plain `.js` file here exits 0 even on a syntax error (no package.json, so Node guesses the module type)~~ | tooling | — | ✅ CI already copies files to `.mjs`; CONTRIBUTING now says to check the same way |
@@ -226,6 +226,7 @@ Honest list, roughly by impact. Each has an owner milestone.
 | 61 | ~~In 1v2 the two AI commanders didn't coordinate~~ | `ai.js` | — | ✅ Fixed in 1.0.0-alpha.6: a commander targets its ally's objective, joins a gathering attack early with a smaller wave, and the two assaults go in together. Joint attacks 41% → 85–97% of enemy assaults, with blue's results unchanged ([ADR 0047](adr/0047-allied-commanders-attack-together.md)) |
 | 62 | 1v2's difficulty (each enemy mines 55%) was calibrated against an AI defender, not a person | `skirmish.js` | Medium | Release checklist: play 1v2 on Normal |
 | 63 | ~~The Rusher beat every other plan 67–75%; Balanced was the weakest~~ | `config.js`, `ai.js` | — | ✅ Fixed in 1.0.0-alpha.8. Two causes: saving for a tank stopped the barracks at two squads, so tank-leaning plans fielded half an army (about 16 infantry at 10:00 against the Rusher's 30–37); and the Rusher's second refinery came third in its build order, giving it 4 harvesters by 6:00 to Balanced's 2. The barracks now keeps three squads and trains with a tank's price to spare; the Rusher builds its refinery after its armory. Every pairing now 42–67% |
+| 64 | Since the alpha.8 rebalance (fuller armies), fewer AI-vs-AI matches land in 10–25 minutes: 27 of 36 across the three maps (River 6 of 12, median 21.9), against 89–93% before. That round's check covered the Valley only | `config.js`, `ai.js` | Medium: matches drag | Next: find where the time goes on the River (siege length, wave breaks, the mop-up) and adjust |
 
 ## Risks
 

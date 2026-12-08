@@ -7,6 +7,24 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.10] — 2026-12-07
+
+Units get through gaps and past each other (ADR 0049).
+
+### Fixed
+- **Gaps between trees (#8):** paths no longer treat narrow gaps between trees as closed.
+  - Clearance is now measured from each trunk's real edge, not from the whole 2 m grid cells it touches.
+  - Every 3–8 m gap is open to infantry, and most 5–8 m gaps to tanks.
+- **Infantry crowds (#33):** soldiers now step around a unit that's stopped, slow or coming the other way, instead of pushing into it.
+  - Three squads meeting head-on in the open used to lock up completely; they now pass in about 11 seconds.
+  - Through a 6 m gap it takes 16 s, down from 21.5 s.
+  - Vehicles steer as before.
+- **Rusher's APC:** it now lets its squad out before driving into a known tower's range, instead of being destroyed with them aboard.
+- **Turtle's wall:** it no longer gives up for the whole match when troops happen to stand on the gate spot; it tries again.
+
+### Known issues
+- **Match length (#64):** since alpha.8, more AI-vs-AI matches run past 25 minutes, especially on the River.
+
 ## [1.0.0-alpha.9] — 2026-12-07
 
 Small fixes.

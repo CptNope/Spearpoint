@@ -42,20 +42,22 @@ function findSpot(type, anchor) {
 // walls (#45): an arc across the approach to the base, a gate in the middle and the ends left open, so the base has a
 // front door without sealing its own traffic in. Tries a few radii and takes the first where most segments fit
 function wallPlan(anchor) {
-  const toC = Math.atan2(-anchor.x, -anchor.z);
+  const toC = Math.atan2(-anchor.x, -anchor.z); let busy = false;
   for (const R0 of A.wallRadii) {
     const n = Math.floor(R0 * A.wallSpan * 2 / WALL.seg), segs = [];
     for (let i = 0; i <= n; i++) { const a = toC - A.wallSpan + 2 * A.wallSpan * i / n; segs.push({ x: anchor.x + Math.sin(a) * R0, z: anchor.z + Math.cos(a) * R0, rot: a, mid: Math.abs(i - n / 2) < 0.5 }); }
-    const gate = { x: anchor.x + Math.sin(toC) * R0, z: anchor.z + Math.cos(toC) * R0, rot: toC };
-    if (canPlace(T, 'gate', gate.x, gate.z)) continue;
+    const gate = { x: anchor.x + Math.sin(toC) * R0, z: anchor.z + Math.cos(toC) * R0, rot: toC }, why = canPlace(T, 'gate', gate.x, gate.z);
+    if (why) { if (why === 'Units are in the way') busy = true; continue; }
     const ok = segs.filter(p => Math.hypot(p.x - gate.x, p.z - gate.z) > BUILDINGS.gate.r + 1 && !canPlace(T, 'wall', p.x, p.z));
     if (ok.length >= (n + 1) * 0.6) return { gate, segs: ok, cost: BUILDINGS.gate.cost + ok.length * BUILDINGS.wall.cost };
   }
-  return null;
+  return busy ? { busy } : null;   // troops standing on the gate spot move on: worth another try
 }
 function layWall(pl, anchor) {
   const w = wallPlan(anchor);
-  if (!w) { S.walled = true; note('no room for a wall'); return 0; }   // nowhere suitable: give it up rather than stall the build order
+  // nowhere suitable: give it up rather than stall the build order. Troops in the way only delay it (up to 40 tries, about 80 s)
+  if (!w || (w.busy && (S.wallTries = (S.wallTries || 0) + 1) > 40)) { S.walled = true; note('no room for a wall'); return 0; }
+  if (w.busy) return 0;
   if (pl.credits < w.cost) return w.cost;
   placeBuilding(T, 'gate', w.gate.x, w.gate.z, false, w.gate.rot); pl.credits -= BUILDINGS.gate.cost;
   let n = 0; for (const p of w.segs) if (!canPlace(T, 'wall', p.x, p.z)) { placeBuilding(T, 'wall', p.x, p.z, false, p.rot); pl.credits -= BUILDINGS.wall.cost; n++; }
@@ -354,7 +356,10 @@ function apcTick(stage) {
     const k = rider.prong || 0, Rp = sg.rallies[k];
     if (sg.phase === 'gather') { if (!q.order || dxz(q.order, Rp) > 8) q.order = { type: 'move', x: Rp.x, z: Rp.z }; continue; }
     const t = sg.tgts[k] || sg.obj, edge = dxz(apc.p, t) - (t.r || 0);
-    if (edge < A.assaultDropAt || apc.hp < apc.maxhp * 0.4) {
+    // let them out close to the target, or before it drives into a known tower's reach (a cannon tower can kill an APC
+    // between two of our thinks), or once it's badly hurt
+    const tower = G.buildings.some(b => b.alive && foe(b.team, T) && isTower(b) && knows(b) && dxz(b, apc.p) < towerRange(b) + 5);
+    if (edge < A.assaultDropAt || tower || apc.hp < apc.maxhp * 0.6) {
       unload(apc); rider.order = { type: 'amove', x: t.x + rr(-4, 4), z: t.z + rr(-4, 4) };
       note(`${q.call} dropped ${rider.call} ${Math.round(edge)} m from ${t.type}`); q.order = { type: 'move', x: Rp.x, z: Rp.z };
     } else {

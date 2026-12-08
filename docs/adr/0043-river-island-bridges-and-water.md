@@ -1,6 +1,6 @@
 # ADR 0043: The river reworked: an island with bridges, dry fords, and water with depth
 
-- **Status:** Accepted
+- **Status:** Accepted · Points A and C moved off the fords onto the banks in 1.0.0-alpha.11 (they looked like they were in the river; see the BALANCE log)
 - **Date:** 2026-12-06
 - **Area:** World, rendering
 - **Amends:** [ADR 0039](0039-maps-river-and-pass.md) (the River crossing's layout and water)

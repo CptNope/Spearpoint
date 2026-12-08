@@ -22,8 +22,8 @@ const FLAT = [
 // capture points sit on it at the crossings
 export const midZ = x => MAP.terrain === 'pass' ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);
 export const WATER = MAP.terrain === 'river' ? -2.5 : null;   // the river's surface
-// the river (ADR 0043): two gravel fords that stand just clear of the water, carrying points A and C, and in the
-// middle an island carrying point B, joined to each bank by a bridge. The channel widens to pass round the island
+// the river (ADR 0043): two gravel fords that stand just clear of the water, the flank crossings to points A and C on
+// dry bank beyond them, and in the middle an island carrying point B, joined to each bank by a bridge. The channel widens to pass round the island
 const FORDS = [[-110, 12], [110, 12]];                         // x, half-width of the dry gravel bar
 const ISLAND = { r: 14, h: 1.1 };
 const chanW = x => 11 + 19 * (1 - smooth(clamp((Math.abs(x) - 28) / 26, 0, 1)));   // channel half-width: 11, 30 at the island

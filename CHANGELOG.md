@@ -7,6 +7,11 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.11] — 2026-12-08
+
+### Changed
+- **River crossing:** points A and C no longer sit on the fords, which looked like they were in the river. Each now stands on dry bank about 18 m from the water, one on each side's bank, with a ford leading across to the other. B stays on the island. Sandbags sit on each bank of a ford, between it and its point.
+
 ## [1.0.0-alpha.10] — 2026-12-07
 
 Units get through gaps and past each other (ADR 0049).

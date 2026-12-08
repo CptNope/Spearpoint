@@ -64,14 +64,17 @@ async def main():
             if key == 'river':
                 r = await page.evaluate("""async () => { const w = await import('./src/world.js'), e = await import('./src/entities.js'), c = await import('./src/config.js'), D = window.__spearpointDebug;
                   const dry = c.MAP.points.map(p => +(D.groundY(p.x, p.z) - w.WATER).toFixed(2));
+                  // how far each flank point's capture circle stands from the river (the island's B is meant to be ringed by it)
+                  const clear = c.MAP.points.filter(p => p.n !== 'B').map(p => { let d = 99; for (let a = 0; a < 6.283; a += 0.2) for (let r = 0; r < 40; r += 1) { const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (w.hgt(x, z) < w.WATER + 0.5 && !w.onBridge(x, z)) { d = Math.min(d, r); break; } } return d; });
                   const deck = [-35, -25, 25, 35].map(z => +(D.groundY(0, z) - w.WATER).toFixed(1)), under = +(w.hgt(0, -25) - w.WATER).toFixed(1);
                   const path = w.findPath(0, -70, 0, 0, 2.2), viaBridge = path ? path.some(q => w.onBridge(q.x, q.z)) : false;
                   const ford = w.findPath(-110, -60, -110, 60, 2.2);
                   let water = null; (await import('./src/engine.js')).scene.traverse(o => { if (o.material && o.material.isShaderMaterial && o.geometry.attributes.depth) water = o; });
-                  return { dry, deck, under, viaBridge, ford: !!ford, build: (D.placeBuilding(0, 'power', 26, -62, true), e.canPlace(0, 'gtower', 0, -30)), water: !!water, fogged: !!(water && water.material.uniforms.fogTex.value) }; }""")
+                  return { dry, clear, deck, under, viaBridge, ford: !!ford, build: (D.placeBuilding(0, 'power', 26, -62, true), e.canPlace(0, 'gtower', 0, -30)), water: !!water, fogged: !!(water && water.material.uniforms.fogTex.value) }; }""")
                 check(min(r['dry']) > 0.2, f'river: every capture point stands on dry ground above the water ({r["dry"]} m)')
+                check(min(r['clear']) >= 15, f'river: A and C stand on the banks, at least 15 m from the water and the fords ({r["clear"]} m)')
                 check(min(r['deck']) > 1 and r['under'] < -2, f'river: the bridges carry units above the deep channel (deck {r["deck"]} m over water {r["under"]} m deep)')
-                check(r['viaBridge'] and r['ford'], f'river: the way onto B\'s island is over a bridge, and the fords cross at A and C ({r["viaBridge"]}, {r["ford"]})')
+                check(r['viaBridge'] and r['ford'], f'river: the way onto B\'s island is over a bridge, and the fords cross on the flanks ({r["viaBridge"]}, {r["ford"]})')
                 check('bridge' in str(r['build']), f'river: nothing can be built on a bridge ({r["build"]})')
                 check(r['water'] and r['fogged'], f'river: the water is the depth-shaded surface, darkened by the fog of war ({r["water"]}, {r["fogged"]})')
             check(not errors, f'{key}: no page errors ({errors[:3]})')

@@ -17,7 +17,7 @@ import { VS2_DEFAULT, checkMap } from './mapdata.js';
 export const BUILTIN_MAPS = { valley, river, pass };
 export const CUSTOM_MAPS_KEY = 'spearpoint.maps.v1';
 export function customMaps() {
-  try { const all = JSON.parse(localStorage.getItem(CUSTOM_MAPS_KEY) || '{}'); return Object.fromEntries(Object.entries(all).filter(([, m]) => !checkMap(m))); }
+  try { const all = JSON.parse(localStorage.getItem(CUSTOM_MAPS_KEY) || '{}'); return Object.fromEntries(Object.entries(all).filter(([, m]) => !m.draft && !checkMap(m))); }   // drafts: saved with problems the editor's map check found
   catch (e) { return {}; }
 }
 export const MAPS = { ...BUILTIN_MAPS, ...Object.fromEntries(Object.entries(customMaps()).map(([id, m]) => ['custom:' + id, m])) };

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spearpoint map editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/editor.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body class="editor">
+<div id="app"></div>
+
+<header id="etop" class="panel">
+  <a class="back" href="index.html" id="eBack" title="Back to the game">‹ Game</a>
+  <label class="nm"><span class="sr">Map name</span><input id="eName" maxlength="32" spellcheck="false" autocomplete="off"></label>
+  <span id="eState" class="state"></span>
+  <nav class="acts">
+    <button id="eNew">New</button>
+    <button id="eOpen">Open</button>
+    <button id="eSave" class="primary">Save</button>
+    <button id="eUndo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+    <button id="eRedo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+    <button id="eExport">Export</button>
+    <button id="eImport">Import</button>
+    <button id="ePlay" class="go">Play-test</button>
+  </nav>
+  <input type="file" id="eFile" accept=".json,application/json" hidden>
+</header>
+
+<aside id="etools" class="panel" aria-label="Tools"></aside>
+
+<section id="eopts" class="panel">
+  <div class="row brushonly"><label for="eSize">Brush</label><input type="range" id="eSize" min="4" max="48" step="1" value="14"><output id="eSizeV">14 m</output></div>
+  <div class="row brushonly strengthrow"><label for="eStr">Strength</label><input type="range" id="eStr" min="0.1" max="1" step="0.05" value="0.5"><output id="eStrV">50%</output></div>
+  <div class="row"><label for="eLevel">Water level</label><input type="range" id="eLevel" min="-8" max="12" step="0.25" value="-2.5"><output id="eLevelV">−2.5 m</output></div>
+  <div class="row checks">
+    <label><input type="checkbox" id="eMirror" checked> Mirror <kbd>M</kbd></label>
+    <label title="Level the ground under bases and capture points when you move them"><input type="checkbox" id="ePads" checked> Level pads</label>
+  </div>
+  <div class="row checks"><label title="Red: nothing can pass. Amber: soldiers fit, vehicles don't (they need gaps about 5.5 m wide)"><input type="checkbox" id="eBlocked"> Show where vehicles can't go <kbd>P</kbd></label></div>
+  <p id="eHelp" class="help"></p>
+</section>
+
+<section id="echeck" class="panel" aria-live="polite">
+  <h3>Map check</h3>
+  <ul id="eIssues"></ul>
+  <label class="blurb">Description<textarea id="eBlurb" rows="3" maxlength="160" placeholder="One or two lines for the map list"></textarea></label>
+  <p id="eCoord" class="coord"></p>
+</section>
+
+<div id="edlg" class="cover gone" role="dialog" aria-modal="true" aria-labelledby="edlgT">
+  <div class="panel box"><h2 id="edlgT"></h2><div id="edlgB"></div><div class="btns"><button id="edlgX" class="ghost">Close</button></div></div>
+</div>
+<div id="etoast" class="panel gone" role="status"></div>
+
+<script type="module" src="src/editor/editor.js"></script>
+</body>
+</html>

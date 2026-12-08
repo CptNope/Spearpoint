@@ -2,7 +2,7 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.11 · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.12 · keyboard and mouse, controller, or touch · no build step
 
 ![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
 
@@ -46,6 +46,7 @@ A base-building real-time strategy game in the browser, built with Three.js. Har
 | | |
 |---|---|
 | **Three maps** | Valley (open ground), River crossing (two fords and an island reached by bridges), Mountain pass (a ridge cut by three passes). Pick one on the start screen with the enemy's difficulty and commander, and play against one enemy or two allied ones (1v2). Hills and the ridge block sight. |
+| **Map editor** | Shape the ground, paint water and cliffs, place bases, capture points, ore, sandbags, bridges, trees and rocks, mirrored through the centre so both sides stay fair. A live map check uses the game's own pathfinding rules and can show where vehicles can't go. Play-test in one click; maps save in the browser, export and import as files, and show up on the start screen. The shipped maps can be edited too. |
 | **Economy** | Harvesters mine gold ore and unload at refineries. Build refineries beside any ore field to expand. Capture points A/B/C pay +2 credits/s each. Power plants keep the base running: outgrow your power and everything works at half speed. |
 | **Base building** | Headquarters, power plant, refinery, barracks, vehicle factory, armory, gun tower, cannon tower, and walls with gates that open only for your side. Place them with a ghost preview that checks build radius, slope and overlaps. |
 | **Upgrades** | Every structure has three levels. Upgrades unlock AT teams and battle tanks, speed up production, and harden defences. The armory researches four army-wide upgrades. |
@@ -128,10 +129,14 @@ flowchart TD
 
 ```text
 index.html               HUD markup, import map, start/end screens
-css/style.css            HUD styling
+editor.html              the map editor page
+css/style.css            HUD styling (css/editor.css: the editor's panels)
 src/                     game code as native ES modules (no bundler)
   config.js              every tuning number: units, buildings, weapons, economy, AI
-  engine.js world.js     renderer and lights · terrain, ore, nav grid, rays
+  engine.js world.js     renderer and lights · scenery, ore, nav grid, rays
+  terrain.js mapdata.js  terrain from map data · the map format
+  maps/                  the shipped maps, as data
+  editor/                the map editor: edits and checks, drawing, page and input
   state.js entities.js   shared state · spawning, damage, placement, levels
   sim.js ai.js           simulation tick · enemy commander
   player.js input.js     possession, viewmodel, camera · device-neutral actions, mouse, keyboard
@@ -148,7 +153,7 @@ docs/                    design, balance, controls, architecture, ADRs, roadmap,
 npx serve .            # or: python3 -m http.server 8000
 ```
 
-ES modules don't load from `file://`, so use a server. Add `?speed=8` to fast-forward, or `?auto=1` to watch AI vs AI. GitHub Pages serves `main` from the repository root.
+ES modules don't load from `file://`, so use a server. Add `?speed=8` to fast-forward, or `?auto=1` to watch AI vs AI. The map editor is `editor.html` (or the Map editor button on the start screen). GitHub Pages serves `main` from the repository root.
 
 **Tests:** `pip install playwright && python3 -m playwright install chromium`, then `python3 tests/smoke.py`, `python3 tests/orders_test.py`, `python3 tests/input_test.py` and `python3 tests/ai_vs_ai.py`. **Images:** `python3 tests/screenshots.py` (needs `ffmpeg` for the GIF). **Docs:** `node tools/gen-docs.mjs` after any change to `src/config.js`.
 

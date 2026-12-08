@@ -22,7 +22,7 @@ timeline
     v0.5 Combined arms : Power grid and engineers : Walls and gates : APC transport : Artillery and spotting
     v0.6 Feel and performance : Settings menu : Audio layers : Instanced infantry : Fixed timestep, seeded : Key rebinding : Battle feedback
     v0.7 Content : Skirmish setup, personalities, difficulty : Two more maps : Terrain sight : 1v2
-    v1.0 Release : Saves : Tutorial mission : Encyclopedia
+    v1.0 Release : Saves : Tutorial mission : Encyclopedia : Map editor
 ```
 
 ## Dependencies between milestones
@@ -144,6 +144,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 | **Save and load** | M | ✅ Three slots and an autosave every 3 minutes; save from the pause panel, load there or from the start screen, **Continue** for the latest. A whole-match snapshot, so a loaded game carries on tick for tick as the original would have ([ADR 0044](adr/0044-save-and-load.md)) |
 | **Tutorial mission** | M | ✅ A guided Valley match against a passive enemy: ten steps from moving the view to clearing an enemy team off point C, instructions for each device, an objective marker, each step linked to the encyclopedia ([ADR 0046](adr/0046-tutorial-mission.md)) |
 | **In-game encyclopedia** | S | ✅ 31 entries in four tabs (units, structures, research, how it works), every number worked out from `config.js`, firepower bars; from the start screen, the pause panel, or the **?** on the command card ([ADR 0045](adr/0045-encyclopedia-from-config.md)) |
+| **Map editor** | L | ✅ Players' own maps: terrain, water and cliff brushes, ore, cover, bridges and scenery, mirrored by default; a live map check with the game's reach rules and an overlay of where vehicles can't go; browser saves, file export/import, a game-file export for the shipped maps, and play-test. Maps became data first ([ADR 0050](adr/0050-maps-as-data.md), [ADR 0051](adr/0051-map-editor.md)) |
 | **Release checklist** | S | ⚪ The [manual checklist](TESTING.md#manual-checklist-before-a-release) on real hardware: a timed human match, 1v2 by hand, a phone and a controller |
 
 (Touch controls shipped early, in v0.3.)
@@ -153,7 +154,8 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 - Co-op command: one player commands while the other takes control of units (WebRTC, needs determinism)
 - Hero units with abilities
 - A day/night cycle that changes vision ranges
-- Map editor exporting JSON
+- ~~Map editor exporting JSON~~ (shipped in 1.0.0-alpha.12, ADR 0051)
+- Map sharing in the game (a code or link instead of a file), and maps of other sizes
 
 ---
 

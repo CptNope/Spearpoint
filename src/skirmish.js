@@ -61,8 +61,8 @@ const ROWS = [
   ['credits', 'Starting credits', START_CREDITS.map(([v, n]) => [v, n, `${v.toLocaleString('en-US')} credits each.`])],
 ];
 export function buildSetup(el) {
-  el.innerHTML = ROWS.map(([k, label, opts]) => `<div class="skrow" data-row="${k}"><span class="sklab">${label}</span><div class="seg" role="radiogroup" aria-label="${label}">` +
-    opts.map(([v, n]) => `<button type="button" role="radio" data-k="${k}" data-v="${v}">${n}</button>`).join('') + `</div><span class="skhint"></span></div>`).join('');
+  el.innerHTML = ROWS.map(([k, label, opts]) => `<div class="skrow${opts.length > 5 || (k === 'map' && opts.length > 3) ? ' many' : ''}" data-row="${k}"><span class="sklab">${label}</span><div class="seg" role="radiogroup" aria-label="${label}">` +
+    opts.map(([v, n]) => `<button type="button" role="radio" data-k="${k}" data-v="${v}"${String(v).startsWith('custom:') ? ' class="mine" title="Made in the map editor"' : ''}>${n}</button>`).join('') + `</div><span class="skhint"></span></div>`).join('');
   const show = () => ROWS.forEach(([k, , opts]) => {
     const row = el.querySelector(`[data-row="${k}"]`);
     row.querySelectorAll('button').forEach(b => { const on = String(SETUP[k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });

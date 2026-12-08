@@ -54,6 +54,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0048](0048-personality-tactics.md) | A tactic for each personality: walls, an assault APC, a spotter | AI | Accepted |
 | [0049](0049-exact-obstacle-edges-and-infantry-avoidance.md) | Clearance from obstacles' real edges, and infantry that step around each other | Navigation | Accepted |
 | [0050](0050-maps-as-data.md) | Maps are data: heights, water, cliffs, bridges and every object in one format | Maps, terrain | Accepted |
+| [0051](0051-map-editor.md) | A map editor in the browser: brushes, objects, mirroring, a map check with the game's reach rules, files and play-test | Maps, tools | Accepted |
 
 ## How the decisions connect
 
@@ -109,6 +110,7 @@ flowchart LR
       A0039 -->|amended by| A0043[0043 River island, bridges, water]
       A0043 -->|amended by| A0050[0050 Maps are data]
       A0039 -->|amended by| A0050
+      A0050 --> A0051[0051 Map editor]
       A0022 --> A0028[0028 Scouting and flanking]
       A0017 --> A0023[0023 Fast soak runs]
       A0023 --> A0022

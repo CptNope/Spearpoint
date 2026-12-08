@@ -1,7 +1,7 @@
 // Boot and main loop.
 import { renderer, scene, camera, resize, fwd, rgt, clamp } from './engine.js';
 import { G } from './state.js';
-import { MAP, TEAMS, side } from './config.js';
+import { MAP, MAP_KEY, TEAMS, side } from './config.js';
 import { buildWorld, EDGE, groundY, POINTS, walkable } from './world.js';
 import { initFog, setFogStrength } from './fog.js';
 import { flush as flushInstances } from './instancing.js';
@@ -39,6 +39,7 @@ initCodex();   // the encyclopedia (ADR 0045): from the start screen or the paus
   buildPanel(el);
   const close = () => { G.settingsOpen = false; G.paused = false; };
   document.querySelector('#openSettings').addEventListener('click', () => { G.settingsOpen = true; });
+  document.querySelector('#openEditor').href = `editor.html?map=${encodeURIComponent(MAP_KEY)}`;   // the map editor opens on the chosen map (ADR 0051)
   document.querySelector('#setClose').addEventListener('click', close);
   document.querySelector('#setReset').addEventListener('click', () => { resetSettings(); buildPanel(el); });
   let was = null;

@@ -1,86 +1,19 @@
 // Terrain, scenery, ore fields, capture points, ray queries and the navigation grid.
-import { THREE, scene, flat, TAU, clamp, lerp, smooth, sun } from './engine.js';
+import { THREE, scene, flat, TAU, lerp, clamp } from './engine.js';
 import { MAP, ECON, TEAM, side } from './config.js';
-import { merge as mergeParts } from './models.js';
-import { unpackHeights, unpackBits } from './mapdata.js';
+import { makeTerrain, terrainMesh, waterMesh, bridgesMesh } from './terrain.js';
 
 export const SIZE = MAP.size, HALF = SIZE / 2, SEG = MAP.seg, CELL = SIZE / SEG, N1 = SEG + 1, EDGE = HALF - 24;
 
 let seed = 20261203;
 export const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
-/* ---------- terrain, from the map's data (ADR 0050) ---------- */
-// the terrain grid's vertex heights, exactly as drawn
-const G = unpackHeights(MAP.heights, N1 * N1);
-// 1v2's extra bases (ADR 0042) aren't part of a map's own terrain: level a pad for each, as every map's bases have
-const PADS = MAP.bases.map(b => ({ x: b.x, z: b.z, r: 72 })).concat(MAP.points.map(p => ({ x: p.x, z: p.z, r: 24 })));
-for (const b of MAP.vs2bases || []) {
-  const ix = Math.round((b.x + HALF) / CELL), iz = Math.round((b.z + HALF) / CELL), h0 = G[iz * N1 + ix];
-  for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++) {
-    const d = Math.hypot(i * CELL - HALF - b.x, j * CELL - HALF - b.z); if (d < 72) G[j * N1 + i] = lerp(h0, G[j * N1 + i], smooth(clamp((d - 40) / 32, 0, 1)));
-  }
-}
-// water: a surface at one level, drawn over the marked area wherever the ground is below it (deep water can't be
-// crossed); cliffs: impassable cells at nav resolution (ridges, rock faces)
-export const WATER = MAP.water ? MAP.water.level : null;
-const WET = MAP.water ? unpackBits(MAP.water.wet, N1 * N1) : null;
-const CNN = Math.round(SIZE / 2), CLIFF = unpackBits(MAP.cliff, CNN * CNN);
-export function wetAt(x, z) {
-  if (!WET) return false;
-  const fx = clamp((x + HALF) / CELL, 0, SEG), fz = clamp((z + HALF) / CELL, 0, SEG), i = Math.min(fx | 0, SEG - 1), j = Math.min(fz | 0, SEG - 1);
-  return !!(WET[j * N1 + i] | WET[j * N1 + i + 1] | WET[(j + 1) * N1 + i] | WET[(j + 1) * N1 + i + 1]);
-}
-export function cliffAt(x, z) { const i = Math.floor((x + HALF) / 2), j = Math.floor((z + HALF) / 2); return i >= 0 && j >= 0 && i < CNN && j < CNN && CLIFF[j * CNN + i] === 1; }
-// bridges: straight decks from bank to bank, mirrored on the shipped maps so they stay fair
-export const BRIDGES = (MAP.bridges || []).map(b => { const dx = b.x1 - b.x0, dz = b.z1 - b.z0, L = Math.hypot(dx, dz) || 1; return { ...b, L, ux: dx / L, uz: dz / L }; });
-export function terrainBlocked(x, z) {
-  if (cliffAt(x, z)) return true;
-  return WATER !== null && wetAt(x, z) && hgt(x, z) < WATER - 0.6 && !onBridge(x, z);   // deep water; low ground outside the water's area stays dry
-}
-// on a bridge deck? (with a little margin past the rails, so nobody steps off the side into the river)
-export function onBridge(x, z, m = 0) {
-  for (const b of BRIDGES) { const px = x - b.x0, pz = z - b.z0, t = px * b.ux + pz * b.uz, d = Math.abs(px * b.uz - pz * b.ux); if (d < b.w + m && t > -m && t < b.L + m) return b; }
-  return null;
-}
-// the deck's height: a gentle arch from bank to bank, between the ground heights at its two ends
-function deckY(b, x, z) {
-  if (b.y0 === undefined) { b.y0 = hgt(b.x0, b.z0); b.y1 = hgt(b.x1, b.z1); }
-  const t = clamp(((x - b.x0) * b.ux + (z - b.z0) * b.uz) / b.L, 0, 1);
-  return lerp(b.y0, b.y1, t) + Math.sin(t * Math.PI) * 1.4;
-}
-// the surface sight travels over: ground, water, or a bridge deck (fog, ADR 0041/0043)
-export function sightY(x, z) { const b = onBridge(x, z); return Math.max(hgt(x, z), WATER !== null && wetAt(x, z) ? WATER : -Infinity, b ? deckY(b, x, z) : -Infinity); }
-// the ground's height: exactly the drawn triangles
-export function hgt(x, z) { return terrainY(x, z); }
-export function groundY(x, z) {
-  if (BRIDGES.length) { const b = onBridge(x, z); if (b) return Math.max(deckY(b, x, z), terrainY(x, z)); }   // walk on the deck (ADR 0043)
-  return terrainY(x, z);
-}
-function terrainY(x, z) {
-  const fx = clamp((x + HALF) / CELL, 0, SEG - 1e-4), fz = clamp((z + HALF) / CELL, 0, SEG - 1e-4), ix = fx | 0, iz = fz | 0, u = fx - ix, v = fz - iz;
-  const ha = G[iz * N1 + ix], hb = G[(iz + 1) * N1 + ix], hd = G[iz * N1 + ix + 1], hc = G[(iz + 1) * N1 + ix + 1];
-  return u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
-}
-// colours follow the ground, not the map: grass to dry by height, sand and gravel by water, rock on cliffs and steep
-// slopes, snow on high peaks, dirt on base pads and points, ore stains
-const cGrass = new THREE.Color(0x6f8045), cDry = new THREE.Color(0x98914f), cHigh = new THREE.Color(0xbc9c69), cDirt = new THREE.Color(0xa7875a), cOre = new THREE.Color(0x8a6a3a);
-const cBed = new THREE.Color(0x2b5a66), cFord = new THREE.Color(0xcbb98a), cSand = new THREE.Color(0xb7a57a), cRock = new THREE.Color(0x7d7468), cSnow = new THREE.Color(0xe9ecef);
-function cliffNear(x, z) { let n = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (cliffAt(x + i * 2, z + j * 2)) n++; return n / 25; }
-export function groundColor(x, z, h, out) {
-  const n = Math.sin(x * 0.3) * Math.cos(z * 0.27) * 0.5 + Math.sin(x * 0.07 + z * 0.05) * 0.5;
-  out.copy(cGrass).lerp(cDry, clamp((h + 5) / 14 + n * 0.22, 0, 1));
-  if (h > 7) out.lerp(cHigh, clamp((h - 7) / 7, 0, 1));
-  // water: a teal bed, pale gravel in the shallows (shallow enough to see through), sand on the banks
-  if (WATER !== null && h < WATER + 1.2 && wetAt(x, z)) out.lerp(h < WATER - 0.6 ? cBed : h < WATER ? cFord : cSand, h < WATER - 0.6 ? clamp((WATER - h) / 2, 0.5, 1) : 0.75);
-  const slope = Math.hypot(hgt(x + 2, z) - hgt(x - 2, z), hgt(x, z + 2) - hgt(x, z - 2)) / 4, rock = Math.max(cliffNear(x, z) * 1.4, (slope - 0.55) / 0.6);
-  if (rock > 0) out.lerp(cRock, clamp(rock, 0, 0.9));
-  if (h > 24) out.lerp(cSnow, clamp((h - 24) / 5, 0, 1));
-  for (const f of PADS) { const d = Math.hypot(x - f.x, z - f.z), rr = f.r * (f.r > 50 ? 0.5 : 0.6); if (d < rr) out.lerp(cDirt, 0.7 * (1 - d / rr)); }
-  for (const o of MAP.ore) { const d = Math.hypot(x - o.x, z - o.z); if (d < 16) out.lerp(cOre, 0.8 * (1 - d / 16)); }
-  const e = Math.max(Math.abs(x), Math.abs(z));
-  if (e > EDGE) out.lerp(cHigh, clamp((e - EDGE) / 12, 0, 1));
-  return out;
-}
+/* ---------- terrain, from the map's data (ADR 0050; terrain.js) ---------- */
+// 1v2's extra bases (ADR 0042) aren't part of a map's own terrain: makeTerrain levels a pad for each
+export const T = makeTerrain(MAP, { extraBases: MAP.vs2bases || [] });
+const PADS = T.PADS;
+export const WATER = T.level, BRIDGES = T.BRIDGES;
+export const { wetAt, cliffAt, terrainBlocked, onBridge, sightY, hgt, groundY, groundColor } = T;
 
 /* ---------- obstacles (trees, rocks, buildings) ---------- */
 export const OBS = [];
@@ -364,93 +297,14 @@ export let terrain = null;
 export const trees = [];
 
 export function buildWorld() {
-  const tgeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); tgeo.rotateX(-Math.PI / 2);
-  const tp = tgeo.attributes.position, col = new Float32Array(tp.count * 3), c = new THREE.Color();
-  for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), z = tp.getZ(i), h = G[i]; tp.setY(i, h); groundColor(x, z, h, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-  tgeo.setAttribute('color', new THREE.BufferAttribute(col, 3)); tgeo.computeVertexNormals();
-  terrain = new THREE.Mesh(tgeo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));
-  terrain.receiveShadow = true; scene.add(terrain);
+  terrain = terrainMesh(T); scene.add(terrain);
   { const sh = new THREE.Shape([new THREE.Vector2(-1600, -1600), new THREE.Vector2(1600, -1600), new THREE.Vector2(1600, 1600), new THREE.Vector2(-1600, 1600)]), H2 = HALF - 1;
     sh.holes.push(new THREE.Path([new THREE.Vector2(-H2, -H2), new THREE.Vector2(-H2, H2), new THREE.Vector2(H2, H2), new THREE.Vector2(H2, -H2)]));
     const outer = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), flat(0xb39566)); outer.position.y = 9; scene.add(outer); }
 
-  // the water's surface (ADR 0043, 0050): a grid 2 m apart over the map's wet area, each vertex knowing the water's
-  // depth there (only quads with water in them are drawn). The shader colours by depth (pale and clear in the
-  // shallows, deep teal in the channel), rims every shore with foam, drifts small ripples across it, mirrors more sky
-  // at grazing angles, catches the sun, and is darkened by the fog of war like the ground (fog.js hands it the fog texture)
-  if (WATER !== null) {
-    const n = SEG * 2, n1 = n + 1, st = SIZE / n, pos = new Float32Array(n1 * n1 * 3), depth = new Float32Array(n1 * n1), idx = [];
-    for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) {
-      const x = i * st - HALF, z = j * st - HALF, k = j * n1 + i; pos[k * 3] = x; pos[k * 3 + 1] = WATER; pos[k * 3 + 2] = z;
-      depth[k] = wetAt(x, z) ? WATER - hgt(x, z) : -1;   // only the water's area: hollows beyond it stay dry
-    }
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const a0 = j * n1 + i, a1 = a0 + 1, b0 = a0 + n1, b1 = b0 + 1;
-      if (Math.max(depth[a0], depth[a1], depth[b0], depth[b1]) > 0) idx.push(a0, b0, a1, a1, b0, b1);
-    }
-    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); wg.setIndex(idx);
-    wg.setAttribute('depth', new THREE.BufferAttribute(depth, 1));
-    const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, fog: true,
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { time: { value: 0 }, sunDir: { value: sun.position.clone().normalize() }, fogTex: { value: null }, fogAmt: { value: 1 }, fogHalf: { value: HALF }, fogSize: { value: SIZE } }]),
-      vertexShader: `attribute float depth; varying float vDepth; varying vec3 vWorld; varying vec2 vFogUV; uniform float fogHalf, fogSize;
-        #include <fog_pars_vertex>
-        void main() { vDepth = depth; vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; vFogUV = (wp.xz + fogHalf) / fogSize;
-          vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
-          #include <fog_vertex>
-        }`,
-      fragmentShader: `uniform float time, fogAmt; uniform vec3 sunDir; uniform sampler2D fogTex; varying float vDepth; varying vec3 vWorld; varying vec2 vFogUV;
-        #include <fog_pars_fragment>
-        float wave(vec2 p) { return sin(p.x * 0.9 + time * 1.3) * 0.5 + sin(p.y * 1.3 - time * 0.9 + p.x * 0.4) * 0.35 + sin((p.x + p.y) * 2.1 + time * 2.2) * 0.15; }
-        void main() {
-          if (vDepth < 0.0) discard;
-          vec2 p = vWorld.xz; float e = 0.4, h0 = wave(p), hx = wave(p + vec2(e, 0.0)), hz = wave(p + vec2(0.0, e));
-          vec3 n = normalize(vec3(-(hx - h0) / e * 0.14, 1.0, -(hz - h0) / e * 0.14)), V = normalize(cameraPosition - vWorld);
-          float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0), d = clamp(vDepth / 4.0, 0.0, 1.0);
-          vec3 col = mix(vec3(0.45, 0.64, 0.58), vec3(0.06, 0.22, 0.29), d);
-          col = mix(col, vec3(0.72, 0.82, 0.88), fres * 0.6);
-          col += vec3(1.0, 0.95, 0.8) * pow(max(dot(reflect(-sunDir, n), V), 0.0), 160.0) * 0.45;
-          float foam = smoothstep(0.4, 0.0, vDepth) * (0.65 + 0.35 * sin(time * 2.0 + p.x * 0.7 + p.y * 0.5));
-          col = mix(col, vec3(0.94, 0.96, 0.93), foam * 0.75);
-          float a = clamp(mix(0.3, 0.9, d) + foam * 0.35 + fres * 0.2, 0.0, 0.95);
-          col *= mix(1.0, mix(0.22, 1.0, texture2D(fogTex, vFogUV).r), fogAmt);
-          gl_FragColor = vec4(col, a);
-          #include <fog_fragment>
-        }`,
-    });
-    mat.userData.fogOfWar = true;   // fog.js shares its fog texture and strength with it
-    const water = new THREE.Mesh(wg, mat); water.renderOrder = 1; water.frustumCulled = false;
-    water.onBeforeRender = () => { mat.uniforms.time.value = performance.now() / 1000; };
-    scene.add(water);
-  }
-
-  // bridges (ADR 0043): plank decks with kerbs, rails and posts, on stone piers; one merged mesh for them all
-  if (BRIDGES.length) {
-    const parts = [], box = (w, h, d, col, x, y, z, rx = 0) => parts.push({ geo: new THREE.BoxGeometry(w, h, d), col, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(1, 1, 1)) });
-    for (const b of BRIDGES) {
-      // build along the bridge's own axis (local x across, local z along), then turn it onto its heading
-      const n = Math.max(4, Math.round(b.L / 2.4)), seg = b.L / n, head = Math.atan2(b.ux, b.uz);
-      const at = (lx, lz) => [b.x0 + lx * b.uz + lz * b.ux, b.z0 - lx * b.ux + lz * b.uz];
-      const piece = (w, h, d, col, lx, y, lz, rx = 0) => { const [x, z] = at(lx, lz); parts.push({ geo: new THREE.BoxGeometry(w, h, d), col, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, head, 0, 'YXZ')), new THREE.Vector3(1, 1, 1)) }); };
-      const dy = lz => { const [x, z] = at(0, lz); return deckY(b, x, z); };
-      for (let i = 0; i < n; i++) {
-        const za = i * seg, zb = za + seg, ya = dy(za), yb = dy(zb), zm = (za + zb) / 2, ym = (ya + yb) / 2, tilt = -Math.atan2(yb - ya, seg), len = Math.hypot(seg, yb - ya) + 0.05;
-        piece(b.w * 2, 0.35, len, 0x7a5c3e, 0, ym - 0.18, zm, tilt);                                   // planks
-        for (const sx of [-1, 1]) {
-          piece(0.35, 0.3, len, 0x8f8a80, sx * (b.w - 0.1), ym + 0.1, zm, tilt);                       // stone kerb
-          piece(0.12, 0.12, len, 0x5b4632, sx * (b.w - 0.1), ym + 1.0, zm, tilt);                      // hand rail
-          piece(0.16, 0.9, 0.16, 0x5b4632, sx * (b.w - 0.1), ym + 0.55, za + 0.1);                     // post
-        }
-      }
-      for (const t of b.L > 20 ? [0.3, 0.62] : [0.5]) {                                                // piers down to the bed
-        const lz = t * b.L, top = dy(lz) - 0.35, [x1, z1] = at(-2.5, lz), [x2, z2] = at(2.5, lz), bed = Math.min(terrainY(x1, z1), terrainY(x2, z2)) - 0.5;
-        piece(b.w * 2 + 0.8, 0.5, 1.6, 0x8f8a80, 0, top - 0.25, lz);
-        for (const sx of [-1, 1]) piece(1.3, Math.max(0.2, top - bed), 1.3, 0x7e796f, sx * (b.w - 1), (top + bed) / 2, lz);
-      }
-    }
-    const mesh = new THREE.Mesh(mergeParts(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }));
-    mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
-  }
+  // the water's surface and the bridges (terrain.js); fog.js shares its fog texture and strength with the water
+  if (WATER !== null) { const water = waterMesh(T); water.material.userData.fogOfWar = true; scene.add(water); }
+  const decks = bridgesMesh(T); if (decks) scene.add(decks);
 
   // trees and rocks, placed one by one in the map's data; any on a base pad or an ore field (1v2's extra bases and
   // ore aren't part of the map) are left out

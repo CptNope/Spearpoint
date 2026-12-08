@@ -10,9 +10,14 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `css/style.css` | All HUD styling |
 | `src/config.js` | **Every tuning number**: weapons, units, squads, vehicles, buildings, upgrades, research, economy, AI build order |
 | `src/engine.js` | Renderer, scene, camera, sky, lights, math helpers, material cache |
-| `src/world.js` | Terrain from the map's data (heights, water, cliffs, bridges; ADR 0050) with impassable ground, the water surface, scenery, ore fields, capture points, obstacles, nav grid + A* (a clearance map per team, so gates open for one side), ray queries |
+| `src/world.js` | The match's terrain (built by `terrain.js` from the map's data, ADR 0050), scenery, ore fields, capture points, obstacles, nav grid + A* (a clearance map per team, so gates open for one side), ray queries |
+| `src/terrain.js` | Terrain from map data (ADR 0050): heights, water, cliffs, bridges, the queries on them (`hgt`, `groundY`, `terrainBlocked`, `sightY`, `groundColor`) and the ground, water and bridge meshes. Shared by the game and the map editor |
 | `src/mapdata.js` | The map format (ADR 0050): packing heights and bitsets, and `checkMap`, which validates a map read from a file or the browser |
 | `src/maps/*.js` | The shipped maps (Valley, River crossing, Mountain pass) as map data |
+| `editor.html`, `css/editor.css` | The map editor page (ADR 0051) |
+| `src/editor/edit.js` | The editor's edits and checks, without DOM: brushes, objects and their mirror twins, undo, the clearance map and the map check |
+| `src/editor/view.js` | The editor's drawing: the map's meshes, objects, labels, brush rings, the impassable-ground overlay, the camera and ground picking |
+| `src/editor/editor.js` | The editor page: panels, dialogs, mouse/touch/keyboard input, saving, files and play-test |
 | `src/fog.js` | Grid fog of war: each side's 4 m visibility grid, stamped by rays that terrain blocks (ADR 0041), `visibleTo`, the fog texture on the ground and the minimap shroud (ADR 0032) |
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced unit drawing: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034) |
@@ -55,7 +60,7 @@ flowchart TD
     hud -.->|runtime only| sim & entities
     models --> engine
     fx --> engine & world
-    world --> engine & mapdata
+    world --> engine & terrain[terrain.js] --> mapdata
     config[(config.js)] --> mapdata[(mapdata.js + maps)]
     state[(state.js)]
     sim & ai & entities & hud & player & input --> config & state

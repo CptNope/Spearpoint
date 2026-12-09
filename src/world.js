@@ -1,110 +1,19 @@
 // Terrain, scenery, ore fields, capture points, ray queries and the navigation grid.
-import { THREE, scene, flat, TAU, clamp, lerp, smooth, sun } from './engine.js';
+import { THREE, scene, flat, TAU, lerp, clamp } from './engine.js';
 import { MAP, ECON, TEAM, side } from './config.js';
-import { merge as mergeParts } from './models.js';
+import { makeTerrain, terrainMesh, waterMesh, bridgesMesh } from './terrain.js';
 
 export const SIZE = MAP.size, HALF = SIZE / 2, SEG = MAP.seg, CELL = SIZE / SEG, N1 = SEG + 1, EDGE = HALF - 24;
 
 let seed = 20261203;
 export const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
-/* ---------- heightfield ---------- */
-const raw0 = (x, z) => Math.sin(x * 0.029) * 3.2 + Math.cos(z * 0.025) * 3 + Math.sin((x + z) * 0.05) * 1.6 + Math.cos((x - z * 0.7) * 0.11) * 0.7 + Math.sin(x * 0.012 + 1.7) * Math.cos(z * 0.01 - 0.6) * 7;
-// point-symmetric through the centre, so neither side gets better ground: each half uses its own terrain and the
-// two halves blend across a 60 m band through the middle (h(x, z) === h(-x, -z) everywhere)
-const raw = (x, z) => { const w = smooth(clamp((z + 30) / 60, 0, 1)); return raw0(x, z) * (1 - w) + raw0(-x, -z) * w; };
-const FLAT = [
-  ...MAP.bases.map(b => ({ x: b.x, z: b.z, r: 72 })),
-  ...MAP.points.map(p => ({ x: p.x, z: p.z, r: 24 })),
-].map(f => ({ ...f, h: raw(f.x, f.z) }));
-/* ---------- map shapes (ADR 0039): a river with fords, or a ridge with passes, laid over the hills ---------- */
-// the centre line: a gentle S-bend through the middle, odd in x, so the map stays point-symmetric. The config's
-// capture points sit on it at the crossings
-export const midZ = x => MAP.terrain === 'pass' ? -10 * Math.sin(x * 0.0125) : -12 * Math.sin(x * 0.0125) + 7 * Math.sin(x * 0.035);
-export const WATER = MAP.terrain === 'river' ? -2.5 : null;   // the river's surface
-// the river (ADR 0043): two gravel fords that stand just clear of the water, carrying points A and C, and in the
-// middle an island carrying point B, joined to each bank by a bridge. The channel widens to pass round the island
-const FORDS = [[-110, 12], [110, 12]];                         // x, half-width of the dry gravel bar
-const ISLAND = { r: 14, h: 1.1 };
-const chanW = x => 11 + 19 * (1 - smooth(clamp((Math.abs(x) - 28) / 26, 0, 1)));   // channel half-width: 11, 30 at the island
-// bridges run straight across (along z) from the bank to the island; mirrored, so the map stays fair
-export const BRIDGES = MAP.terrain === 'river' ? [{ x: 0, z0: -44, z1: -11, w: 4.5 }, { x: 0, z0: 11, z1: 44, w: 4.5 }] : [];
-const PASSES = [[-128, 18], [0, 10], [128, 18]];              // x, half-width of the pass floor: the middle one is narrower
-const RIDGE = 26;
-// 1 on a crossing, 0 away from every crossing, with an 8 m shoulder
-// 1 on a ford's gravel bar, which is rounded: widest mid-river, narrowing towards the banks
-function bar(x, z) { let g = 0; for (const [cx, w] of FORDS) g = Math.max(g, 1 - smooth(clamp((Math.hypot(x - cx, (z - midZ(x)) * 0.55) - w) / 8, 0, 1))); return g; }
-function gap(x, list) { let g = 0; for (const [cx, w] of list) g = Math.max(g, 1 - smooth(clamp((Math.abs(x - cx) - w) / 8, 0, 1))); return g; }
-// an uneven crest and flanks (even in x, so the two halves still mirror): peaks of about 20–34 m, 4–12 m of crest
-const ridgeAt = (x, z) => {
-  const top = RIDGE + 6 * Math.cos(x * 0.071) * Math.cos(x * 0.023) + 2.5 * Math.cos(x * 0.19), half = 8 + 4 * Math.cos(x * 0.045);
-  const dz = Math.abs(z - midZ(x)), rough = 1 + 0.12 * Math.cos(x * 0.33) * Math.cos(dz * 0.41);
-  return top * rough * (1 - smooth(clamp((dz - half) / 26, 0, 1))) * (1 - gap(x, PASSES));
-};
-function shape(x, z, h) {
-  if (MAP.terrain === 'river') {
-    const dz = Math.abs(z - midZ(x)), W = chanW(x);
-    h = lerp(h, h * 0.25 + 2, 1 - smooth(clamp((dz - W - 29) / 20, 0, 1)));   // low, gentle banks along the corridor
-    const bed = lerp(-5.5, WATER + 0.35, bar(x, z));                          // deep channel; a dry gravel bar at each ford
-    h = lerp(h, bed, 1 - smooth(clamp((dz - W) / 10, 0, 1)));
-    const di = Math.hypot(x, z);                                              // the island, with a beach all round
-    return di < ISLAND.r + 7 ? lerp(ISLAND.h, h, smooth(clamp((di - ISLAND.r) / 7, 0, 1))) : h;
-  }
-  if (MAP.terrain === 'pass') return h + ridgeAt(x, z);
-  return h;
-}
-// ground no unit can stand on: deep water, or the ridge's slopes and crest. Marked on the nav grid once, and checked
-// when a unit you drive moves (ADR 0039)
-export function terrainBlocked(x, z) {
-  if (MAP.terrain === 'river') return Math.abs(z - midZ(x)) < chanW(x) + 11 && hgt(x, z) < WATER - 0.6 && !onBridge(x, z);   // only the channel: low ground elsewhere is dry
-  if (MAP.terrain === 'pass') return ridgeAt(x, z) > 3.5;
-  return false;
-}
-// on a bridge deck? (with a little margin past the rails, so nobody steps off the side into the river)
-export function onBridge(x, z, m = 0) { for (const b of BRIDGES) if (Math.abs(x - b.x) < b.w + m && z > b.z0 - m && z < b.z1 + m) return b; return null; }
-// the deck's height: a gentle arch from bank to island, between the ground heights at its two ends
-function deckY(b, z) {
-  if (b.y0 === undefined) { b.y0 = hgt(b.x, b.z0); b.y1 = hgt(b.x, b.z1); }
-  const t = clamp((z - b.z0) / (b.z1 - b.z0), 0, 1);
-  return lerp(b.y0, b.y1, t) + Math.sin(t * Math.PI) * 1.4;
-}
-// the surface sight travels over: ground, the river's surface, or a bridge deck (fog, ADR 0041/0043)
-export function sightY(x, z) { const b = onBridge(x, z); return Math.max(hgt(x, z), WATER ?? -Infinity, b ? deckY(b, z) : -Infinity); }
-export function hgt(x, z) {
-  let h = raw(x, z);
-  for (const f of FLAT) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r) h = lerp(f.h, h, smooth(clamp((d - f.r * 0.55) / (f.r * 0.45), 0, 1))); }
-  h = shape(x, z, h);
-  const e = Math.max(Math.abs(x), Math.abs(z));
-  if (e > HALF - 30) h += (e - (HALF - 30)) * 0.8;
-  return h;
-}
-const G = new Float32Array(N1 * N1);
-for (let iz = 0; iz < N1; iz++) for (let ix = 0; ix < N1; ix++) G[iz * N1 + ix] = hgt(ix * CELL - HALF, iz * CELL - HALF);
-// exact height on the rendered triangles
-export function groundY(x, z) {
-  if (BRIDGES.length) { const b = onBridge(x, z); if (b) return Math.max(deckY(b, z), terrainY(x, z)); }   // walk on the deck (ADR 0043)
-  return terrainY(x, z);
-}
-function terrainY(x, z) {
-  const fx = clamp((x + HALF) / CELL, 0, SEG - 1e-4), fz = clamp((z + HALF) / CELL, 0, SEG - 1e-4), ix = fx | 0, iz = fz | 0, u = fx - ix, v = fz - iz;
-  const ha = G[iz * N1 + ix], hb = G[(iz + 1) * N1 + ix], hd = G[iz * N1 + ix + 1], hc = G[(iz + 1) * N1 + ix + 1];
-  return u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
-}
-const cGrass = new THREE.Color(0x6f8045), cDry = new THREE.Color(0x98914f), cHigh = new THREE.Color(0xbc9c69), cDirt = new THREE.Color(0xa7875a), cOre = new THREE.Color(0x8a6a3a);
-const cBed = new THREE.Color(0x2b5a66), cFord = new THREE.Color(0xcbb98a), cSand = new THREE.Color(0xb7a57a), cRock = new THREE.Color(0x7d7468), cSnow = new THREE.Color(0xe9ecef);
-export function groundColor(x, z, h, out) {
-  const n = Math.sin(x * 0.3) * Math.cos(z * 0.27) * 0.5 + Math.sin(x * 0.07 + z * 0.05) * 0.5;
-  out.copy(cGrass).lerp(cDry, clamp((h + 5) / 14 + n * 0.22, 0, 1));
-  if (h > 7) out.lerp(cHigh, clamp((h - 7) / 7, 0, 1));
-  // the river: a teal channel, pale gravel on the fords (shallow enough to see through), sand on the banks
-  if (WATER !== null && h < WATER + 1.2 && Math.abs(z - midZ(x)) < chanW(x) + 12) out.lerp(h < WATER - 0.6 ? cBed : h < WATER ? cFord : cSand, h < WATER - 0.6 ? clamp((WATER - h) / 2, 0.5, 1) : 0.75);
-  if (MAP.terrain === 'pass') { const r = ridgeAt(x, z); if (r > 2) out.lerp(cRock, clamp((r - 2) / 6, 0, 0.9)); if (h > 24) out.lerp(cSnow, clamp((h - 24) / 5, 0, 1)); }
-  for (const f of FLAT) { const d = Math.hypot(x - f.x, z - f.z), rr = f.r * (f.r > 50 ? 0.5 : 0.6); if (d < rr) out.lerp(cDirt, 0.7 * (1 - d / rr)); }
-  for (const o of MAP.ore) { const d = Math.hypot(x - o.x, z - o.z); if (d < 16) out.lerp(cOre, 0.8 * (1 - d / 16)); }
-  const e = Math.max(Math.abs(x), Math.abs(z));
-  if (e > EDGE) out.lerp(cHigh, clamp((e - EDGE) / 12, 0, 1));
-  return out;
-}
+/* ---------- terrain, from the map's data (ADR 0050; terrain.js) ---------- */
+// 1v2's extra bases (ADR 0042) aren't part of a map's own terrain: makeTerrain levels a pad for each
+export const T = makeTerrain(MAP, { extraBases: MAP.vs2bases || [] });
+const PADS = T.PADS;
+export const WATER = T.level, BRIDGES = T.BRIDGES;
+export const { wetAt, cliffAt, terrainBlocked, onBridge, sightY, hgt, groundY, groundColor } = T;
 
 /* ---------- obstacles (trees, rocks, buildings) ---------- */
 export const OBS = [];
@@ -372,7 +281,7 @@ function inst(geo, mat, list, fn, shadow = true) {
 function clearSpot(x, z, pad) {
   if (Math.abs(x) > EDGE - 6 || Math.abs(z) > EDGE - 6) return false;
   if (terrainBlocked(x, z) || (WATER !== null && hgt(x, z) < WATER + 0.8) || onBridge(x, z, pad + 3)) return false;
-  for (const f of FLAT) if (Math.hypot(x - f.x, z - f.z) < f.r * (f.r > 50 ? 0.85 : 1) + pad) return false;
+  for (const f of PADS) if (Math.hypot(x - f.x, z - f.z) < f.r * (f.r > 50 ? 0.85 : 1) + pad) return false;
   for (const f of ORE) if (Math.hypot(x - f.x, z - f.z) < f.r + 6) return false;
   for (const o of OBS) if (Math.hypot(x - o.x, z - o.z) < o.r + 3) return false;
   return true;
@@ -388,97 +297,22 @@ export let terrain = null;
 export const trees = [];
 
 export function buildWorld() {
-  const tgeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); tgeo.rotateX(-Math.PI / 2);
-  const tp = tgeo.attributes.position, col = new Float32Array(tp.count * 3), c = new THREE.Color();
-  for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), z = tp.getZ(i), h = G[i]; tp.setY(i, h); groundColor(x, z, h, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-  tgeo.setAttribute('color', new THREE.BufferAttribute(col, 3)); tgeo.computeVertexNormals();
-  terrain = new THREE.Mesh(tgeo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));
-  terrain.receiveShadow = true; scene.add(terrain);
+  terrain = terrainMesh(T); scene.add(terrain);
   { const sh = new THREE.Shape([new THREE.Vector2(-1600, -1600), new THREE.Vector2(1600, -1600), new THREE.Vector2(1600, 1600), new THREE.Vector2(-1600, 1600)]), H2 = HALF - 1;
     sh.holes.push(new THREE.Path([new THREE.Vector2(-H2, -H2), new THREE.Vector2(-H2, H2), new THREE.Vector2(H2, H2), new THREE.Vector2(H2, -H2)]));
     const outer = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), flat(0xb39566)); outer.position.y = 9; scene.add(outer); }
 
-  // the river's surface (ADR 0043): a strip that follows the channel, 2 m apart, each vertex knowing the water's depth
-  // there. The shader colours by depth (pale and clear in the shallows, deep teal in the channel), rims every shore
-  // with foam, drifts small ripples across it, mirrors more sky at grazing angles, catches the sun, and is darkened by
-  // the fog of war like the ground (fog.js hands it the fog texture)
-  if (WATER !== null) {
-    const wg = new THREE.PlaneGeometry(SIZE, 110, SEG * 2, 55).rotateX(-Math.PI / 2), wp = wg.attributes.position, depth = new Float32Array(wp.count);
-    for (let i = 0; i < wp.count; i++) { const x = wp.getX(i), z = wp.getZ(i) + midZ(x); wp.setZ(i, z); wp.setY(i, WATER); depth[i] = Math.abs(z - midZ(x)) < chanW(x) + 12 ? WATER - hgt(x, z) : -1; }   // only the channel: hollows beyond it stay dry
-    wg.setAttribute('depth', new THREE.BufferAttribute(depth, 1));
-    const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, fog: true,
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { time: { value: 0 }, sunDir: { value: sun.position.clone().normalize() }, fogTex: { value: null }, fogAmt: { value: 1 }, fogHalf: { value: HALF }, fogSize: { value: SIZE } }]),
-      vertexShader: `attribute float depth; varying float vDepth; varying vec3 vWorld; varying vec2 vFogUV; uniform float fogHalf, fogSize;
-        #include <fog_pars_vertex>
-        void main() { vDepth = depth; vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; vFogUV = (wp.xz + fogHalf) / fogSize;
-          vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
-          #include <fog_vertex>
-        }`,
-      fragmentShader: `uniform float time, fogAmt; uniform vec3 sunDir; uniform sampler2D fogTex; varying float vDepth; varying vec3 vWorld; varying vec2 vFogUV;
-        #include <fog_pars_fragment>
-        float wave(vec2 p) { return sin(p.x * 0.9 + time * 1.3) * 0.5 + sin(p.y * 1.3 - time * 0.9 + p.x * 0.4) * 0.35 + sin((p.x + p.y) * 2.1 + time * 2.2) * 0.15; }
-        void main() {
-          if (vDepth < 0.0) discard;
-          vec2 p = vWorld.xz; float e = 0.4, h0 = wave(p), hx = wave(p + vec2(e, 0.0)), hz = wave(p + vec2(0.0, e));
-          vec3 n = normalize(vec3(-(hx - h0) / e * 0.14, 1.0, -(hz - h0) / e * 0.14)), V = normalize(cameraPosition - vWorld);
-          float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0), d = clamp(vDepth / 4.0, 0.0, 1.0);
-          vec3 col = mix(vec3(0.45, 0.64, 0.58), vec3(0.06, 0.22, 0.29), d);
-          col = mix(col, vec3(0.72, 0.82, 0.88), fres * 0.6);
-          col += vec3(1.0, 0.95, 0.8) * pow(max(dot(reflect(-sunDir, n), V), 0.0), 160.0) * 0.45;
-          float foam = smoothstep(0.4, 0.0, vDepth) * (0.65 + 0.35 * sin(time * 2.0 + p.x * 0.7 + p.y * 0.5));
-          col = mix(col, vec3(0.94, 0.96, 0.93), foam * 0.75);
-          float a = clamp(mix(0.3, 0.9, d) + foam * 0.35 + fres * 0.2, 0.0, 0.95);
-          col *= mix(1.0, mix(0.22, 1.0, texture2D(fogTex, vFogUV).r), fogAmt);
-          gl_FragColor = vec4(col, a);
-          #include <fog_fragment>
-        }`,
-    });
-    mat.userData.fogOfWar = true;   // fog.js shares its fog texture and strength with it
-    const water = new THREE.Mesh(wg, mat); water.renderOrder = 1; water.frustumCulled = false;
-    water.onBeforeRender = () => { mat.uniforms.time.value = performance.now() / 1000; };
-    scene.add(water);
-  }
+  // the water's surface and the bridges (terrain.js); fog.js shares its fog texture and strength with the water
+  if (WATER !== null) { const water = waterMesh(T); water.material.userData.fogOfWar = true; scene.add(water); }
+  const decks = bridgesMesh(T); if (decks) scene.add(decks);
 
-  // bridges (ADR 0043): plank decks with kerbs, rails and posts, on stone piers; one merged mesh for them all
-  if (BRIDGES.length) {
-    const parts = [], box = (w, h, d, col, x, y, z, rx = 0) => parts.push({ geo: new THREE.BoxGeometry(w, h, d), col, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(1, 1, 1)) });
-    for (const b of BRIDGES) {
-      const L = b.z1 - b.z0, n = 14, seg = L / n;
-      for (let i = 0; i < n; i++) {
-        const za = b.z0 + i * seg, zb = za + seg, ya = deckY(b, za), yb = deckY(b, zb), zm = (za + zb) / 2, ym = (ya + yb) / 2, tilt = -Math.atan2(yb - ya, seg), len = Math.hypot(seg, yb - ya) + 0.05;
-        box(b.w * 2, 0.35, len, 0x7a5c3e, b.x, ym - 0.18, zm, tilt);                                   // planks
-        for (const sx of [-1, 1]) {
-          box(0.35, 0.3, len, 0x8f8a80, b.x + sx * (b.w - 0.1), ym + 0.1, zm, tilt);                   // stone kerb
-          box(0.12, 0.12, len, 0x5b4632, b.x + sx * (b.w - 0.1), ym + 1.0, zm, tilt);                  // hand rail
-          box(0.16, 0.9, 0.16, 0x5b4632, b.x + sx * (b.w - 0.1), ym + 0.55, za + 0.1);                 // post
-        }
-      }
-      for (const t of [0.3, 0.62]) {                                                                   // piers down to the riverbed
-        const z = lerp(b.z0, b.z1, t), top = deckY(b, z) - 0.35, bed = Math.min(terrainY(b.x - 2.5, z), terrainY(b.x + 2.5, z)) - 0.5;
-        box(b.w * 2 + 0.8, 0.5, 1.6, 0x8f8a80, b.x, top - 0.25, z);
-        for (const sx of [-1, 1]) box(1.3, top - bed, 1.3, 0x7e796f, b.x + sx * (b.w - 1), (top + bed) / 2, z);
-      }
-    }
-    const mesh = new THREE.Mesh(mergeParts(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }));
-    mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
-  }
-
-  // trees & rocks (seeded, so every match has the same map)
-  const rocks = [];
-  // every tree and rock comes as a pair mirrored through the centre, like the terrain
-  const tree = (x, z, s, r) => { trees.push({ x, z, s, r }); addObs(x, z, 0.9 * s, groundY(x, z) + 6.6 * s, null, 'tree'); };
-  const rock = (x, z, s, r) => { rocks.push({ x, z, s, r }); addObs(x, z, s * 0.95, groundY(x, z) + s * 1.05); };
-  for (let k = 0; k < MAP.woods; k++) {
-    const cx = rnd() * SIZE * 0.86 - SIZE * 0.43, cz = rnd() * SIZE * 0.86 - SIZE * 0.43, n = 3 + rnd() * 9 | 0;
-    for (let m = 0; m < n; m++) { const a = rnd() * TAU, d = rnd() * 16, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, s = 0.8 + rnd() * 0.7, r = rnd() * TAU; if (clearSpot(x, z, 4) && clearSpot(-x, -z, 4)) { tree(x, z, s, r); tree(-x, -z, s, r + Math.PI); } }
-  }
-  for (let k = 0; k < MAP.rocks; k++) { const x = rnd() * SIZE * 0.88 - SIZE * 0.44, z = rnd() * SIZE * 0.88 - SIZE * 0.44, s = 0.7 + rnd() * 1.5, r = rnd() * TAU; if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { rock(x, z, s, r); rock(-x, -z, s, r + Math.PI); } }
-  // rocks around the capture points: A's mirror onto C, and B's onto itself
-  const ringRocks = (p, n, a0) => { for (let k = 0; k < n; k++) { const a = a0 + k / 4 * TAU, d = 13.5 + rnd() * 2, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, s = 1.5 + rnd() * 0.6, r = rnd() * TAU; rock(x, z, s, r); rock(-x, -z, s, r + Math.PI); } };
-  ringRocks(POINTS[0], 4, 0.4); if (!BRIDGES.length) ringRocks(POINTS[1], 2, 1.4);   // on the river, B's island keeps its bridgeheads clear
-  // sandbag emplacements: low cover that doesn't block sight. Two arcs at each capture point facing the bases,
-  // plus mirrored pairs in the field, so the map stays fair (ADR 0025)
+  // trees and rocks, placed one by one in the map's data; any on a base pad or an ore field (1v2's extra bases and
+  // ore aren't part of the map) are left out
+  const rocks = [], clearOf = (x, z) => !PADS.some(f => f.r > 50 && Math.hypot(x - f.x, z - f.z) < f.r * 0.85) && !ORE.some(f => Math.hypot(x - f.x, z - f.z) < f.r + 3);
+  for (const [x, z, s, r] of MAP.trees || []) if (clearOf(x, z)) { trees.push({ x, z, s, r }); addObs(x, z, 0.9 * s, groundY(x, z) + 6.6 * s, null, 'tree'); }
+  for (const [x, z, s, r] of MAP.rocks || []) if (clearOf(x, z)) { rocks.push({ x, z, s, r }); addObs(x, z, s * 0.95, groundY(x, z) + s * 1.05); }
+  // sandbag emplacements: low cover that doesn't block sight. Two arcs at each capture point facing the bases, plus
+  // the map's own arcs in the field (ADR 0025)
   const bags = [], arc = (cx, cz, face) => {
     for (let k = -2; k <= 2; k++) {
       const a = face + k * 0.32, x = cx + Math.sin(a) * 4.5 - Math.sin(face) * 4.5, z = cz + Math.cos(a) * 4.5 - Math.cos(face) * 4.5;
@@ -487,7 +321,7 @@ export function buildWorld() {
     }
   };
   POINTS.forEach(p => { arc(p.x, p.z - 7, Math.PI); arc(p.x, p.z + 7, 0); });
-  for (const [x, z] of MAP.bags) if (clearSpot(x, z, 2) && clearSpot(-x, -z, 2)) { arc(x, z, Math.PI); arc(-x, -z, 0); }
+  for (const [x, z, face] of MAP.bags || []) if (clearOf(x, z)) arc(x, z, face);
   inst(new THREE.BoxGeometry(0.95, 0.36, 0.5).translate(0, 0.18, 0), flat(0x9c8a62), bags, t => { dummy.position.set(t.x, groundY(t.x, t.z) + t.y, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(1); });
   const placeTree = t => { dummy.position.set(t.x, groundY(t.x, t.z) - 0.1, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(t.s); };
   inst(new THREE.CylinderGeometry(0.22, 0.32, 1.8, 5).translate(0, 0.9, 0), flat(0x5b4330), trees, placeTree);

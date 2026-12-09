@@ -5,7 +5,30 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Planned
-- v1.0: a short tutorial, an in-game encyclopedia, and the release checklist (human-played timings, real devices).
+- v1.0: the release checklist (human-played timings, real devices).
+
+## [1.0.0-alpha.12] — 2026-12-08
+
+A map editor (ADR 0051), built on maps that are data (ADR 0050).
+
+### Added
+- **Map editor** (`editor.html`, or Map editor on the start screen):
+  - **Terrain:** raise, lower, smooth and flatten the ground; paint water (with one water level for the map) and cliffs.
+  - **Objects:** place ore fields, sandbag arcs, bridges, trees and rocks; move bases, capture points and the 1v2 enemy bases.
+  - **Mirroring:** on by default, so every edit is mirrored through the centre and both sides stay fair.
+  - **Map check:** runs as you edit, using the game's own pathfinding rules (vehicles need gaps of about 5.5 m). An overlay shows where vehicles can't go.
+  - **Undo and redo**, and unsaved work comes back if you close the page.
+  - **Saving and files:** save in the browser, export and import map files, or export a game file that replaces a shipped map in the source.
+  - **Play-test** opens the game on the map. Your maps are listed on the start screen, marked "yours". A map saved with check errors stays a draft until they're fixed.
+
+### Changed
+- **Maps are data (ADR 0050):** each map is now a file of terrain heights, water, cliffs, bridges, bases, points, ore, cover, trees and rocks, instead of code. The three maps were converted exactly and look and play the same.
+- **Terrain code:** `terrain.js` builds the ground, water and bridges from map data, for the game and the editor alike.
+
+## [1.0.0-alpha.11] — 2026-12-08
+
+### Changed
+- **River crossing:** points A and C no longer sit on the fords, which looked like they were in the river. Each now stands on dry bank about 18 m from the water, one on each side's bank, with a ford leading across to the other. B stays on the island. Sandbags sit on each bank of a ford, between it and its point.
 
 ## [1.0.0-alpha.10] — 2026-12-07
 

@@ -36,6 +36,8 @@ npx serve .            # or: python3 -m http.server 8000
 
 `file://` won't work because browsers block ES modules there. Add `?speed=8` to fast-forward, or `?auto=1` to watch AI vs AI.
 
+**Changing a shipped map:** open it in the map editor (`editor.html?map=river`), edit it, then **Export → Game file**. Replace `src/maps/river.js` with the download and run `python3 tests/maps_test.py` and `python3 tests/editor_test.py`. Keep the map check clear of errors and warnings, and keep mirroring on, so the map stays fair (ADR 0050, 0051).
+
 ## Definition of done
 
 - [ ] No console errors on load or in play

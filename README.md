@@ -2,7 +2,7 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.12 · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.13 · keyboard and mouse, controller, or touch · no build step
 
 ![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
 

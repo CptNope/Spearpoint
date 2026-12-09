@@ -38,7 +38,10 @@ async def main():
             failures.append(msg)
 
     async with async_playwright() as p:
-        # whole-match behaviour depends on how the match goes, so each tactic gets a second seed if the first doesn't show it
+        # whole-match behaviour depends on how the match goes, so each tactic gets seeds that show it. The simulation is
+        # deterministic, so a seed that shows a tactic keeps showing it until the AI's play changes; when it does (a new
+        # opening, say), re-pick them by running seeds 1-8: in 1.0.0-alpha.12 the Rusher dropped by APC by 14:00 in 3 of 8
+        # seeds and the Tech commander spotted with 5+ shells by 16:00 in 2 of 8
         for seed in (3, 5):
             red, walls, errs = await run(p, 'turtle', 30 * 60 * 12, seed)
             ok = any('walled in' in l for l in red) and walls['segs'] >= 15 and walls['gates'] == 1 and walls['dist'] >= 40 and not errs

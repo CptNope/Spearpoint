@@ -1,8 +1,8 @@
 // Map editor (ADR 0051): the page, its panels, mouse/touch/keyboard input, saving, files and play-testing. Edits
 // themselves are in edit.js; drawing is in view.js.
 import { THREE, renderer, scene, camera, sun, SUN, sky, resize, setShadow, clamp } from '../engine.js';
-import { BUILTIN_MAPS, CUSTOM_MAPS_KEY } from '../config.js';
-import { checkMap } from '../mapdata.js';
+import { BUILTIN_MAPS, CUSTOM_MAPS_KEY, LINKED, LINK_ERROR } from '../config.js';
+import { checkMap, encodeLink } from '../mapdata.js';
 import * as E from './edit.js';
 import * as VW from './view.js';
 
@@ -31,6 +31,9 @@ function open(map, opts = {}) {
 }
 function boot() {
   const q = new URLSearchParams(location.search), key = q.get('map');
+  // a map link (ADR 0052) opens as a new, unsaved map
+  if (LINKED) { open(LINKED.map, { dirty: true }); try { history.replaceState(null, '', location.pathname); } catch (e) { /* cosmetic */ } toast(`Opened "${LINKED.map.name}" from a link. Save it to keep it.`); return; }
+  if (LINK_ERROR) setTimeout(() => toast(`That map link couldn't be opened: ${LINK_ERROR}.`), 0);
   // unsaved work comes back first, wherever the editor was opened from
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
@@ -132,6 +135,28 @@ function exportDialog() {
       closeDialog();
     });
   });
+}
+// links that carry the whole map (ADR 0052): one that plays it, one that opens it here. Too long for a Discord message
+// (2,000 characters), where the map file does the job instead
+async function shareDialog() {
+  check();
+  if (lastCheck.errors.length) return toast(`Fix the map check before sharing: ${lastCheck.errors[0]}.`);
+  S.m.name = ($('#eName').value.trim() || 'Untitled map').slice(0, 32);
+  const code = await encodeLink(E.mapOf(S)), base = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '');
+  const play = `${base}index.html#map=${code}`, edit = `${base}editor.html#map=${code}`, kb = (play.length / 1024).toFixed(1);
+  dialog('Share', `<p>These links carry the whole map (${kb} KB), so whoever opens one gets exactly this map: no upload, no account.</p>
+    <div class="list">
+    <div class="item"><div class="grow"><b>Play link</b><small>Opens the game on this map</small></div><button data-copy="play">Copy</button></div>
+    <div class="item"><div class="grow"><b>Editor link</b><small>Opens this map in the editor, to change or build on it</small></div><button data-copy="edit">Copy</button></div></div>
+    ${play.length > 2000 ? '<p>Too long for a Discord message (2,000 characters) or a post on X. There, send the map file instead (Export → Map file): it loads from the game\'s start screen with Load map file.</p>' : ''}`, b => {
+    b.addEventListener('click', async e => {
+      const k = e.target.dataset.copy; if (!k) return;
+      const text = k === 'play' ? play : edit;
+      try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; }
+      catch (err) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); e.target.textContent = ok ? 'Copied' : 'Copy failed'; }
+    });
+  });
+  window.__lastLinks = { play, edit };
 }
 const slug = s => (String(s || 'map').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'map');
 function download(name, text, type) {
@@ -307,6 +332,7 @@ $('#eOpen').addEventListener('click', openDialog);
 $('#eSave').addEventListener('click', save);
 $('#eUndo').addEventListener('click', () => doUndo(false));
 $('#eRedo').addEventListener('click', () => doUndo(true));
+$('#eShare').addEventListener('click', shareDialog);
 $('#eExport').addEventListener('click', exportDialog);
 $('#eImport').addEventListener('click', () => $('#eFile').click());
 $('#eFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importFile(f); e.target.value = ''; });

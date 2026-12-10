@@ -157,10 +157,18 @@ function engTargetValid(sq, o) {
   const t = o.tgt; if (!t || !t.alive) return false;
   return o.type === 'capture' ? foe(t.team, sq.team) && capturable(t) : needsFix(t, sq.team);
 }
+// a passenger's firing port: the first TRANSPORT.ports soldiers with small arms get one (rockets can't fire from inside)
+const portOf = (u, n) => u.W && !u.W.proj && n < TRANSPORT.ports ? n : -1;
+// soldiers at the ports fight from inside: they pick targets and fire as usual, from the hull, and can't be shot back
+function portTick(dt) { for (const sq of G.squads) if (sq.inApc && sq.inApc.alive) for (const u of sq.units) if (u.alive && u.port) combat(u, dt); }
 // a squad whose leader has reached its APC goes aboard (outside the per-unit loops, since boarding edits G.units)
 function transportTick() {
   for (const sq of G.squads) {
-    if (sq.inApc) { const a = sq.inApc; for (const u of sq.units) if (u.alive) u.p.set(a.p.x, a.p.y + 1, a.p.z); continue; }   // passengers ride along
+    if (sq.inApc) {   // passengers ride along, the first few at the firing ports down the hull's sides (#47)
+      const a = sq.inApc, [fx, fz] = fwd(a.th); let n = 0;
+      for (const u of sq.units) if (u.alive) { const port = portOf(u, n); if (port >= 0) n++; const s = port < 0 ? 0 : port % 2 ? 1.25 : -1.25, f = port < 0 ? 0 : port < 2 ? 0.6 : -1.1; u.p.set(a.p.x + fz * s + fx * f, a.p.y + 0.85, a.p.z - fx * s + fz * f); u.port = port >= 0; u.spd = a.vel; }
+      continue;
+    }
     const o = sq.order, L = sq.leader;
     if (!o || o.type !== 'board' || sq.dead || sq.inApc || !L || !L.alive) continue;
     const a = o.tgt;
@@ -445,7 +453,7 @@ export function fireAt(u, t, d) {
   u.cool = carry(u.cool) + W.rof * rr(0.95, 1.25) * fireFactor(u.team) * (pinned(u) ? COMBAT.pinnedFire : 1);
   if (W.mag < 900 && --u.mag <= 0) { if (W.reload > 0) u.rl = W.reload; else u.mag = W.mag; }
   const moving = u.spd > 0.4, cls = tclass(t);
-  let ch = W.acc * (1 - 0.45 * d / W.range) * (moving ? 0.7 : 1) * (t === G.P ? 0.55 : 1) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1);
+  let ch = W.acc * (1 - 0.45 * d / W.range) * (moving ? 0.7 : 1) * (u.inside ? TRANSPORT.portAcc : 1) * (t === G.P ? 0.55 : 1) * (cls === 'bld' ? 1.8 : cls === 'veh' ? 1.25 : 1);
   if (t.kind === 'inf' && inCover(t, u.isBuilding ? u : u.p)) ch *= 1 - COMBAT.coverReduce;
   ch = Math.min(0.95, ch);
   if (W.arc) {   // shells scatter with distance; a shell landing on the target hits it, the rest is splash
@@ -819,6 +827,7 @@ export function sim(dt) {
   repairVehicles(dt);
   engineerTick(dt);
   transportTick();
+  portTick(dt);
   powerTick();
   if (G.units.length > 300 || G.time % 5 < dt) G.units = G.units.filter(u => !u.gone);
   for (const b of G.buildings) { if (b.alive) { if (b.B.weapon && !b.weaponBase) b.weaponBase = WEAPON_OF(b); buildingTick(b, dt); } else { b.dead += dt; if (b.dead > 6 && !b.gone) { b.gone = true; b.m.g.parent && b.m.g.parent.remove(b.m.g); } } }

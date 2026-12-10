@@ -13,19 +13,28 @@ export const TEAM = [
 import valley from './maps/valley.js';
 import river from './maps/river.js';
 import pass from './maps/pass.js';
-import { VS2_DEFAULT, checkMap } from './mapdata.js';
+import { VS2_DEFAULT, checkMap, decodeLink, linkId } from './mapdata.js';
 export const BUILTIN_MAPS = { valley, river, pass };
 export const CUSTOM_MAPS_KEY = 'spearpoint.maps.v1';
 export function customMaps() {
   try { const all = JSON.parse(localStorage.getItem(CUSTOM_MAPS_KEY) || '{}'); return Object.fromEntries(Object.entries(all).filter(([, m]) => !m.draft && !checkMap(m))); }   // drafts: saved with problems the editor's map check found
   catch (e) { return {}; }
 }
-export const MAPS = { ...BUILTIN_MAPS, ...Object.fromEntries(Object.entries(customMaps()).map(([id, m]) => ['custom:' + id, m])) };
+// a map shared as a link (ADR 0052): #map=<code> on the page's address. It's read before anything is built (this module
+// waits for it, and so does everything that imports it) and listed with the player's maps as custom:<id>; the game
+// keeps a copy (main.js) so it stays in the list. LINK_ERROR says why a link couldn't be opened
+const linkCode = (() => { try { const h = location.hash.match(/[#&]map=([^&]+)/); return h ? h[1] : null; } catch (e) { return null; } })();
+export let LINKED = null, LINK_ERROR = null;
+if (linkCode) {
+  try { LINKED = { id: linkId(linkCode), map: await decodeLink(linkCode), code: linkCode }; }
+  catch (e) { LINK_ERROR = e.message || 'The map link couldn\'t be read'; }
+}
+export const MAPS = { ...BUILTIN_MAPS, ...Object.fromEntries(Object.entries(customMaps()).map(([id, m]) => ['custom:' + id, m])), ...(LINKED ? { ['custom:' + LINKED.id]: LINKED.map } : {}) };
 // the map for this page load: ?map= for one match, otherwise the one saved by the skirmish setup. Changing it on the
 // start screen reloads the page, because terrain, the nav grid and ore are built once at load
 const saved = (() => { try { return JSON.parse(localStorage.getItem('spearpoint.skirmish.v1') || '{}'); } catch (e) { return {}; } })();
 const query = k => { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } };
-const chosenMap = query('map') || saved.map;
+const chosenMap = LINKED ? 'custom:' + LINKED.id : query('map') || saved.map;
 export const MAP_KEY = chosenMap in MAPS ? chosenMap : 'valley';
 // 1v2 (ADR 0042): two enemy commanders, allied, with bases side by side on the far half of the map (the map's own
 // pair, or the defaults); the second gets its own home ore field. Chosen like the map, at load
@@ -143,7 +152,9 @@ export const BUILD_MENU = ['power', 'refinery', 'barracks', 'factory', 'armory',
 export const WALL = { seg: 2, maxLen: 80, gap: 0.6 };
 // transports (ADR 0031): a squad boards once its leader is this close to the APC's edge; passengers of a destroyed APC
 // bail out having taken this share of their health
-export const TRANSPORT = { boardReach: 3.5, bailDamage: 0.4 };
+// ports (#47): soldiers riding in an APC fire small arms through firing ports, up to `ports` at a time, at `portAcc` of
+// their usual accuracy (narrow slits, a moving hull). Rocket teams can't fire from inside
+export const TRANSPORT = { boardReach: 3.5, bailDamage: 0.4, ports: 4, portAcc: 0.6 };
 // fog of war (ADR 0032): how far each kind of unit or structure sees, in metres (structures add their radius)
 export const VISION = { infantry: 60, vehicle: 60, scout: 95, arty: 40, building: 45, tower: 65 };
 // upgrade cost/time as a fraction of the building's cost (HQ uses a flat price)

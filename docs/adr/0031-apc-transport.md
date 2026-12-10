@@ -1,6 +1,6 @@
 # ADR 0031: An APC carries one squad, whose soldiers leave the field while they ride
 
-- **Status:** Accepted
+- **Status:** Accepted · Amended in 1.0.0-alpha.14 (#47): passengers fire small arms from up to `TRANSPORT.ports` (4) firing ports at `portAcc` (60%) accuracy and can't be shot while aboard; rocket soldiers don't fire
 - **Date:** 2026-12-05
 - **Area:** Game
 

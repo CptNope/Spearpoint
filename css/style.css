@@ -172,6 +172,7 @@ body.scoped #scope{display:block}body.scoped #cross{display:none!important}
 .ghost{background:transparent;color:var(--ink,#e8edf2);border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:12px 22px;font:600 16px 'Chakra Petch',sans-serif;min-height:48px;cursor:pointer}
 .ghost:hover,.ghost:focus-visible{border-color:var(--gold)}
 a.ghost{display:inline-flex;align-items:center;text-decoration:none}
+.linknote{margin:8px 0 0;padding:8px 12px;border:1px solid rgba(255,207,90,.45);border-radius:8px;background:rgba(255,207,90,.08);font-size:14px}
 /* players' maps (ADR 0051): with more than the three shipped maps, the map row wraps and its hint drops below */
 .skrow.many{grid-template-columns:150px 1fr}.skrow.many .seg{flex-wrap:wrap}.skrow.many .seg button{flex:0 1 auto;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:-1px}.skrow.many .skhint{grid-column:2;margin-top:-6px}
 .seg button.mine::after{content:'yours';margin-left:6px;font:600 10px 'Chakra Petch',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);vertical-align:1px}

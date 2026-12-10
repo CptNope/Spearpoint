@@ -38,7 +38,7 @@ async def main():
             return await step()
 
         r = await page.evaluate("() => [...document.querySelectorAll('#start .startbtns button')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent)")
-        check(r == ['Deploy', 'Tutorial', 'Encyclopedia', 'Settings'], f'the start screen offers the tutorial (and no Continue without saves) ({r})')
+        check(r == ['Deploy', 'Tutorial', 'Encyclopedia', 'Settings', 'Load map file'], f'the start screen offers the tutorial (and no Continue without saves) ({r})')
         async with page.expect_navigation():
             await page.click('#tutorialBtn')
         await page.wait_for_function('() => window.__spearpoint && window.__spearpoint.started', timeout=20000)

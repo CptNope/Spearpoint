@@ -1,7 +1,8 @@
 // Boot and main loop.
 import { renderer, scene, camera, resize, fwd, rgt, clamp } from './engine.js';
 import { G } from './state.js';
-import { MAP, MAP_KEY, TEAMS, side } from './config.js';
+import { MAP, MAP_KEY, TEAMS, side, LINKED, LINK_ERROR, CUSTOM_MAPS_KEY } from './config.js';
+import { checkMap } from './mapdata.js';
 import { buildWorld, EDGE, groundY, POINTS, walkable } from './world.js';
 import { initFog, setFogStrength } from './fog.js';
 import { flush as flushInstances } from './instancing.js';
@@ -40,6 +41,30 @@ initCodex();   // the encyclopedia (ADR 0045): from the start screen or the paus
   const close = () => { G.settingsOpen = false; G.paused = false; };
   document.querySelector('#openSettings').addEventListener('click', () => { G.settingsOpen = true; });
   document.querySelector('#openEditor').href = `editor.html?map=${encodeURIComponent(MAP_KEY)}`;   // the map editor opens on the chosen map (ADR 0051)
+  // maps from other players (ADR 0052): a link opens straight into its map, and a copy joins your maps; a map file loads
+  // the same way. Either way the address becomes ?map=custom:<id>, so a reload or a map change behaves as usual
+  const note = t => { const n = document.querySelector('#linkNote'); n.textContent = t; n.classList.remove('gone'); };
+  const mine = () => { try { return JSON.parse(localStorage.getItem(CUSTOM_MAPS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const keep = (id, m) => { const all = mine(); all[id] = { ...m }; delete all[id].draft; try { localStorage.setItem(CUSTOM_MAPS_KEY, JSON.stringify(all)); return true; } catch (e) { return false; } };
+  if (LINKED) {
+    const kept = keep(LINKED.id, LINKED.map);
+    try { history.replaceState(null, '', `${location.pathname}?map=custom:${LINKED.id}`); } catch (e) { /* the address is cosmetic */ }
+    note(`Playing "${LINKED.map.name}" from a link.${kept ? ' It\'s in your maps now.' : ' (The browser is out of room to keep a copy.)'}`);
+  } else if (LINK_ERROR) note(`That map link couldn't be opened: ${LINK_ERROR}.`);
+  const file = document.querySelector('#loadMapFile');
+  document.querySelector('#loadMap').addEventListener('click', () => file.click());
+  file.addEventListener('change', () => {
+    const f = file.files[0]; file.value = ''; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      let m; try { m = JSON.parse(r.result); } catch (e) { return note('That file isn\'t a map.'); }
+      const err = checkMap(m); if (err) return note(`That map can't be played: ${err}.`);
+      const id = 'f' + Date.now().toString(36);
+      if (!keep(id, m)) return note('The browser is out of room for maps: delete one in the map editor first.');
+      location.href = `${location.pathname}?map=custom:${id}`;
+    };
+    r.readAsText(f);
+  });
   document.querySelector('#setClose').addEventListener('click', close);
   document.querySelector('#setReset').addEventListener('click', () => { resetSettings(); buildPanel(el); });
   let was = null;

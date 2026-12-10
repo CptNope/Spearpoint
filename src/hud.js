@@ -174,7 +174,7 @@ function cardHTML() {
     // transports (ADR 0031)
     const apc = s.inApc || (u0 && u0.V && u0.V.carries ? u0 : null);
     if (apc && apc.cargo) h += `<div class="acts"><button class="ab" data-unload="${apc.id}" data-wide="1"><span class="nm">Unload ${esc(apc.cargo.call)}</span><span class="cost">out the back</span></button></div>`;
-    if (s.inApc) return h + `<p class="tip">${esc(s.call)} is riding in ${esc(apc.sq.call)}. Orders you give it go to the APC.</p>`;
+    if (s.inApc) return h + `<p class="tip">${esc(s.call)} is riding in ${esc(apc.sq.call)} and fires from its ports. Orders you give it go to the APC.</p>`;
     if (apc && !apc.cargo) h += `<p class="tip">Carries one infantry squad: select the squad and right-click this APC to load it.</p>`;
     if (u0 && u0.type === 'harvester') h += `<p class="tip">Carrying ${Math.round(u0.carry)} / ${ECON.harvesterLoad} ore. Right-click an ore field to send it there.</p>`;
     else if (s.type === 'eng') h += stanceRow([s]) + `<p class="tip">Right-click an enemy structure below ${ENGINEER.captureBelow * 100}% health to capture it: one engineer goes inside. Right-click a damaged structure or vehicle of yours to repair it, free (${ENGINEER.repairBld} health per second per engineer on structures, ${ENGINEER.repairVeh} on vehicles). With no orders, engineers repair anything damaged within ${ENGINEER.autoRange} m.</p>`;

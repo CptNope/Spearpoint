@@ -31,7 +31,7 @@ from harness import open_game
 
 ED = dict(page_file='editor.html', ready='() => !!(window.__editor && window.__editor.S)')
 
-FUZZ = """async ([mode, n, seed]) => {
+FUZZ = """async ([mode, n, seed, every = 50]) => {
   const { E } = window.__editor, md = await import('./src/mapdata.js');
   let s = seed >>> 0; const R = () => ((s = (s + 0x6D2B79F5) >>> 0, (() => { let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; })()));
   Math.random = R;   // planting and rock sizes, reproducible
@@ -59,10 +59,18 @@ FUZZ = """async ([mode, n, seed]) => {
       else if (r < 0.80) { const os = E.objects(S), o = os[Math.floor(R() * os.length)]; last = `remove ${o.kind} ${o.i}`; E.snapshot(S); E.remove(S, o); }
       else if (r < 0.83) { const os = E.objects(S).filter(o => o.kind === 'bags'); if (os.length) { last = 'turn'; E.snapshot(S); E.turn(S, os[Math.floor(R() * os.length)], R() < 0.1 ? NaN : (R() - 0.5) * 7); } }
       else if (r < 0.86) { last = 'level'; E.snapshot(S); E.setWaterLevel(S, R() < 0.1 ? NaN : (R() - 0.5) * 100); }
-      else if (r < 0.94) { last = 'undo'; E.undo(S); }
+      else if (r < 0.91) {   // precise editing (ADR 0054): properties, groups, copy and paste
+        const os = E.objects(S), pickN = k => Array.from({ length: k }, () => os[Math.floor(R() * os.length)]), q = R(); E.snapshot(S);
+        if (q < 0.25) { const o = os[Math.floor(R() * os.length)], ks = Object.keys(E.props(S, o)), k = ks[Math.floor(R() * ks.length)]; last = `setProp ${o.kind} ${k}`; E.setProp(S, o, k, R() < 0.05 ? NaN : (R() - 0.5) * 500); }
+        else if (q < 0.45) { const g = pickN(1 + Math.floor(R() * 6)); last = `moveGroup ${g.length}`; E.moveGroup(S, g, E.startOf(S, g), (R() - 0.5) * 80, (R() - 0.5) * 80); }
+        else if (q < 0.6) { const g = pickN(1 + Math.floor(R() * 6)); last = `removeGroup ${g.length}`; E.removeGroup(S, g); }
+        else if (q < 0.8) { const c = E.copyObjects(S, pickN(1 + Math.floor(R() * 5))); last = `paste objects ${x},${z}`; E.paste(S, c, x, z); }
+        else { const [a, b] = xy(); const c = E.copyRegion(S, a, b, a + (R() - 0.5) * 80, b + (R() - 0.5) * 80); last = `paste region ${x},${z}`; E.paste(S, c, x, z); }
+      }
+      else if (r < 0.96) { last = 'undo'; E.undo(S); }
       else { last = 'redo'; E.redo(S); }
     } catch (e) { problems.push(`op ${i} (${last}) threw: ${e.message}`); break; }
-    if (i % 50 === 49) { verify(`after op ${i} (${last})`); if (problems.length) break; }
+    if (i % every === every - 1) { verify(`after op ${i} (${last})`); if (problems.length) break; }
   }
   verify('at the end');
   // undo then redo: exactly the same map

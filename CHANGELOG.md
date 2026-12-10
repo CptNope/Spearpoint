@@ -7,6 +7,20 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.16] — 2026-12-10
+
+Precise editing in the map editor (ADR 0054): the second of three rounds of editor work.
+
+### Added
+- **Properties panel:** a selected object's exact position, a bridge's ends and width, a sandbag arc's facing, and a tree's or rock's size and turn, all editable as numbers. The twin follows.
+- **Multi-select:** Shift+click adds, Shift+drag draws a selection box, Ctrl+A selects everything but trees and rocks. Drag any selected object to move them all, nudge with the arrow keys (Shift: 10 m), and Delete removes them, twins included.
+- **Copy and paste:** Ctrl+C, Ctrl+X and Ctrl+V for objects. The **Copy region** tool copies a box of terrain, water, cliffs and objects to paste elsewhere. Under a symmetry, pastes go in at the twin spot too, turned or reflected to match.
+- **Grid:** 4, 10 or 20 m, drawn on the ground, with placing and moving snapping to it (hold Ctrl to place freely).
+- **Top view (F):** look straight down, north up.
+
+### Fixed
+- **Pasting across the centre or the midline, or into a nearly full list,** could leave a map slightly out of symmetry. Found by the fuzzer before release.
+
 ## [1.0.0-alpha.15] — 2026-12-10
 
 A map editor that's hard to break (ADR 0053): the first of three rounds of editor work.

@@ -2,7 +2,7 @@
 
 A base-building real-time strategy game in the browser, built with Three.js. Harvest ore, build a base, train squads and tanks, upgrade everything, and destroy the enemy base. At any moment you can **drop into any soldier or vehicle** and fight in first or third person, and the squad you take over forms up and follows you.
 
-**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.15 · keyboard and mouse, controller, or touch · no build step
+**Play:** <https://cptnope.github.io/Spearpoint/> · Version 1.0.0-alpha.16 · keyboard and mouse, controller, or touch · no build step
 
 ![A blue battle tank and rifle squad advance on the red base while a shell bursts on the red line](docs/img/hero.jpg)
 
@@ -46,7 +46,7 @@ A base-building real-time strategy game in the browser, built with Three.js. Har
 | | |
 |---|---|
 | **Three maps** | Valley (open ground), River crossing (two fords and an island reached by bridges), Mountain pass (a ridge cut by three passes). Pick one on the start screen with the enemy's difficulty and commander, and play against one enemy or two allied ones (1v2). Hills and the ridge block sight. |
-| **Map editor** | Shape the ground, paint water and cliffs, place bases, capture points, ore, sandbags, bridges, trees and rocks, with every edit copied to its twin spot (rotated about the centre, or mirrored north–south) so both sides stay fair. Unsaved work is kept per tab, saves never silently overwrite another tab's, and a failed edit is rolled back. A live map check uses the game's own pathfinding rules and can show where vehicles can't go. Play-test in one click; maps save in the browser and show up on the start screen. Share a map as a link that carries the whole map (no upload), or as a file that loads from the start screen. The shipped maps can be edited too. |
+| **Map editor** | Shape the ground, paint water and cliffs, place bases, capture points, ore, sandbags, bridges, trees and rocks, with every edit copied to its twin spot (rotated about the centre, or mirrored north–south) so both sides stay fair. Exact values in a properties panel, box-select and group moves, copy and paste of objects and whole regions of terrain, a snapping grid and a top-down view. Unsaved work is kept per tab, saves never silently overwrite another tab's, and a failed edit is rolled back. A live map check uses the game's own pathfinding rules and can show where vehicles can't go. Play-test in one click; maps save in the browser and show up on the start screen. Share a map as a link that carries the whole map (no upload), or as a file that loads from the start screen. The shipped maps can be edited too. |
 | **Economy** | Harvesters mine gold ore and unload at refineries. Build refineries beside any ore field to expand. Capture points A/B/C pay +2 credits/s each. Power plants keep the base running: outgrow your power and everything works at half speed. |
 | **Base building** | Headquarters, power plant, refinery, barracks, vehicle factory, armory, gun tower, cannon tower, and walls with gates that open only for your side. Place them with a ghost preview that checks build radius, slope and overlaps. |
 | **Upgrades** | Every structure has three levels. Upgrades unlock AT teams and battle tanks, speed up production, and harden defences. The armory researches four army-wide upgrades. |

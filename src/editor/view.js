@@ -166,3 +166,38 @@ export function groundAt(camera, nx, ny) {
   }
   return null;
 }
+
+/* ---------- precise editing (ADR 0054) ---------- */
+// a ring under every selected object (the first is the gold one)
+const selRings = [];
+export function showSelections(list) {
+  while (selRings.length < Math.min(list.length, 300)) selRings.push(ring(0xffd166, 0.85));
+  selRings.forEach((r, k) => { const o = list[k]; if (o && k > 0) setRing(r, o.x, o.z, o.r + 1.2); else r.visible = false; });
+  if (list[0]) setRing(V.sel, list[0].x, list[0].z, list[0].r + 1.5); else V.sel.visible = false;
+}
+// a rectangle on the ground (the region being copied)
+let boxLine = null;
+export function showBox(a, b) {
+  if (!boxLine) { boxLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0x9be7ff, dashSize: 2, gapSize: 1.2, depthTest: false })); boxLine.renderOrder = 5; scene.add(boxLine); }
+  if (!a) { boxLine.visible = false; return; }
+  const pts = [], T = V.S.T, edge = (x0, z0, x1, z1) => { for (let t = 0; t <= 1.0001; t += 0.05) { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; pts.push(new THREE.Vector3(x, T.groundY(x, z) + 0.4, z)); } };
+  edge(a.x, a.z, b.x, a.z); edge(b.x, a.z, b.x, b.z); edge(b.x, b.z, a.x, b.z); edge(a.x, b.z, a.x, a.z);
+  boxLine.geometry.dispose(); boxLine.geometry = new THREE.BufferGeometry().setFromPoints(pts); boxLine.computeLineDistances(); boxLine.visible = true;
+}
+// a grid drawn on the ground every `step` metres (brighter every fifth line); it shares the ground's geometry
+let gridMesh = null;
+export function showGrid(step) {
+  if (!step) { if (gridMesh) gridMesh.visible = false; return; }
+  const T = V.S.T, px = 2048, c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'), k = px / T.SIZE;
+  for (let n = 0, v = -T.HALF; v <= T.HALF + 0.01; v += step, n++) {
+    g.strokeStyle = n % 5 ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.5)'; g.lineWidth = n % 5 ? 1.5 : 2.5;
+    const p = (v + T.HALF) * k; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, px); g.moveTo(0, p); g.lineTo(px, p); g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+  if (!gridMesh) { gridMesh = new THREE.Mesh(V.terrain.geometry, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); gridMesh.renderOrder = 3; scene.add(gridMesh); }
+  if (gridMesh.material.map) gridMesh.material.map.dispose();
+  gridMesh.material.map = tex; gridMesh.material.needsUpdate = true; gridMesh.geometry = V.terrain.geometry; gridMesh.visible = true;
+}
+// where an object is on screen (for box-select)
+const pv = new THREE.Vector3();
+export function onScreen(camera, x, z, w, h) { pv.set(x, V.S.T.groundY(x, z) + 1, z).project(camera); return pv.z < 1 ? [(pv.x + 1) / 2 * w, (1 - pv.y) / 2 * h] : null; }

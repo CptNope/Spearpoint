@@ -12,7 +12,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/engine.js` | Renderer, scene, camera, sky, lights, math helpers, material cache |
 | `src/world.js` | The match's terrain (built by `terrain.js` from the map's data, ADR 0050), scenery, ore fields, capture points, obstacles, nav grid + A* (a clearance map per team, so gates open for one side), ray queries |
 | `src/terrain.js` | Terrain from map data (ADR 0050): heights, water, cliffs, bridges, the queries on them (`hgt`, `groundY`, `terrainBlocked`, `sightY`, `groundColor`) and the ground, water and bridge meshes. Shared by the game and the map editor |
-| `src/mapdata.js` | The map format (ADR 0050): packing heights and bitsets, and `checkMap`, which validates a map read from a file or the browser |
+| `src/mapdata.js` | The map format (ADR 0050): packing heights and bitsets, `checkMap`, which validates a map read from a file, a link or the browser, and map links (ADR 0052): `encodeLink` and `decodeLink` |
 | `src/maps/*.js` | The shipped maps (Valley, River crossing, Mountain pass) as map data |
 | `editor.html`, `css/editor.css` | The map editor page (ADR 0051) |
 | `src/editor/edit.js` | The editor's edits and checks, without DOM: brushes, objects and their mirror twins, undo, the clearance map and the map check |

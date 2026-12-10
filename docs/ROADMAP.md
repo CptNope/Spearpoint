@@ -155,7 +155,7 @@ Shipped in PR #2. Harvesters and ore, six structures with three levels, research
 - Hero units with abilities
 - A day/night cycle that changes vision ranges
 - ~~Map editor exporting JSON~~ (shipped in 1.0.0-alpha.12, ADR 0051)
-- Map sharing in the game (a code or link instead of a file), and maps of other sizes
+- ~~Map sharing in the game (a code or link instead of a file)~~ (map links and Load map file, ADR 0052); maps of other sizes
 
 ---
 

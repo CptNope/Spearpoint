@@ -7,42 +7,99 @@ import * as E from './edit.js';
 import * as VW from './view.js';
 
 const $ = s => document.querySelector(s);
-const DRAFT_KEY = 'spearpoint.editor.draft';
-let S = null, tool = 'select', sel = null;
+// unsaved work: a draft per browser tab (sessionStorage remembers the tab across reloads), so two editor tabs never
+// overwrite each other's work; drafts from other tabs or earlier visits can be recovered from Open
+const DRAFTS_KEY = 'spearpoint.editor.drafts', OLD_DRAFT_KEY = 'spearpoint.editor.draft';
+const TAB = (() => { try { return sessionStorage.getItem('spearpoint.editor.tab') || (sessionStorage.setItem('spearpoint.editor.tab', E.newId()), sessionStorage.getItem('spearpoint.editor.tab')); } catch (e) { return E.newId(); } })();
+let S = null, tool = 'select', sel = null, draftOk = true, otherTab = false;
+// every handler runs guarded: if an edit throws part-way, the map goes back to how it was before that edit (its undo
+// step), the tools reset, a draft is kept, and you're told. The editor keeps running either way
+const errors = (window.__editorErrors = []);
+function recover(e, before) {
+  console.error(e); errors.push(String(e && e.message || e));
+  stroke = null; drag = null; ptr = null; bridgeStart = null;
+  if (!S) return;
+  let undone = false;
+  const broken = () => { const m = E.mapOf(S); return !!checkMap(m) || S.T.G.some(v => !Number.isFinite(v)); };
+  try {
+    if ((before !== undefined && S.undo.length > before) || broken()) { if (E.undo(S)) { S.redo.pop(); undone = true; } }
+    VW.refreshAll(); VW.showLine(null); VW.showSelection(null); sel = null;
+  } catch (e2) { console.error(e2); }
+  toast(undone ? `That edit hit a problem and was undone (${errors[errors.length - 1]}). Your map is as it was before it.` : `Something went wrong (${errors[errors.length - 1]}), but your map wasn't changed.`);
+  try { saveDraft(); } catch (e3) { /* storage */ }
+}
+const guard = fn => function (...a) {
+  const before = S ? S.undo.length : undefined;
+  try { const r = fn.apply(this, a); if (r && typeof r.catch === 'function') r.catch(e => recover(e, before)); return r; } catch (e) { recover(e, before); }
+};
+const on = (el, ev, fn, o) => el.addEventListener(ev, guard(fn), o);
+on(window, 'error', e => { if (!errors.length || errors[errors.length - 1] !== String(e.message)) { errors.push(String(e.message)); try { saveDraft(); } catch (x) { /* storage */ } } });
 
 /* ---------- storage: players' maps live in the browser (config.js lists them in the game) ---------- */
-const readMine = () => { try { return JSON.parse(localStorage.getItem(CUSTOM_MAPS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+const readJSON = k => { try { const v = JSON.parse(localStorage.getItem(k) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } };
+const readMine = () => readJSON(CUSTOM_MAPS_KEY);
 function writeMine(all) {
   try { localStorage.setItem(CUSTOM_MAPS_KEY, JSON.stringify(all)); return true; }
   catch (e) { toast('The browser is out of room for maps: delete one you don\'t need, or export it to a file first.'); return false; }
 }
-function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ map: E.mapOf(S), id: S.id, from: S.from, dirty: S.dirty })); } catch (e) { /* the draft is a convenience */ } }
+const readDrafts = () => { const d = readJSON(DRAFTS_KEY); for (const [k, v] of Object.entries(d)) if (!v || checkMap(v.map)) delete d[k]; return d; };
+function writeDrafts(d) {
+  // keep this tab's and the six most recent others; an older clean one is just a copy of a saved map
+  const keep = Object.entries(d).sort((a, b) => b[1].time - a[1].time).filter(([k, v], i) => k === TAB || (i < 7 && (v.dirty || Date.now() - v.time < 864e5)));
+  localStorage.setItem(DRAFTS_KEY, JSON.stringify(Object.fromEntries(keep)));
+}
+function saveDraft() {
+  if (!S) return;
+  const d = readDrafts(); d[TAB] = { map: E.mapOf(S), id: S.id, from: S.from, dirty: S.dirty, rev: S.rev, sym: S.sym, time: Date.now() };
+  try { writeDrafts(d); draftOk = true; }
+  catch (e) {   // full: drop other tabs' clean drafts and try once more
+    for (const [k, v] of Object.entries(d)) if (k !== TAB && !v.dirty) delete d[k];
+    try { writeDrafts(d); draftOk = true; } catch (e2) { draftOk = false; }
+  }
+  state();
+}
+const dropDraft = k => { const d = readDrafts(); delete d[k]; try { writeDrafts(d); } catch (e) { /* nothing to free */ } };
+// unsaved work from other tabs or earlier visits
+const otherDrafts = () => Object.entries(readDrafts()).filter(([k, v]) => k !== TAB && v.dirty).sort((a, b) => b[1].time - a[1].time);
 
 /* ---------- opening maps ---------- */
 function open(map, opts = {}) {
   S = E.openMap(map, opts); sel = null; bridgeStart = null;
   VW.makeView(S);
   $('#eName').value = S.m.name || ''; $('#eBlurb').value = S.m.blurb || '';
-  $('#eMirror').checked = S.mirror = opts.mirror ?? E.isMirrored(S);
+  if (opts.sym) E.setSymmetry(S, opts.sym); else if (opts.mirror !== undefined) E.toggleMirror(S, opts.mirror);   // otherwise whatever the map already follows
+  $('#eSym').value = S.sym;
   $('#eLevel').value = S.waterLevel; showLevel();
   if (opts.dirty) S.dirty = true;
+  if (opts.rev !== undefined) S.rev = opts.rev;
+  otherTab = false;
   VW.showSelection(null); VW.showLine(null);
   check(); state(); saveDraft();
 }
 function boot() {
   const q = new URLSearchParams(location.search), key = q.get('map');
+  // the single draft of earlier versions becomes an unsaved draft like any other
+  try { const old = JSON.parse(localStorage.getItem(OLD_DRAFT_KEY) || 'null'); if (old && !checkMap(old.map)) { const d = readDrafts(); d['old'] = { ...old, time: Date.now() - 1 }; writeDrafts(d); } localStorage.removeItem(OLD_DRAFT_KEY); } catch (e) { /* nothing to carry over */ }
+  const others = otherDrafts().length;
+  if (others) setTimeout(() => toast(`${others === 1 ? 'A map' : others + ' maps'} with unsaved changes from another tab or an earlier visit can be recovered: Open → Unsaved work.`), 0);
   // a map link (ADR 0052) opens as a new, unsaved map
   if (LINKED) { open(LINKED.map, { dirty: true }); try { history.replaceState(null, '', location.pathname); } catch (e) { /* cosmetic */ } toast(`Opened "${LINKED.map.name}" from a link. Save it to keep it.`); return; }
   if (LINK_ERROR) setTimeout(() => toast(`That map link couldn't be opened: ${LINK_ERROR}.`), 0);
-  // unsaved work comes back first, wherever the editor was opened from
-  try {
-    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-    if (d && !checkMap(d.map) && (d.dirty || !key)) { open(d.map, { id: d.id, from: d.from, dirty: d.dirty }); if (d.dirty && key) toast(`Your unsaved changes to "${d.map.name}" are back. Save them, or use Open for another map.`); return; }
-  } catch (e) { /* no draft */ }
+  // this tab's own draft comes back on a reload, unless it was clean and another map was asked for
+  const mine = readDrafts()[TAB];
+  if (mine && (mine.dirty || !key)) { open(mine.map, { id: mine.id, from: mine.from, dirty: mine.dirty, rev: mine.rev, sym: mine.sym }); return; }
   if (key && key in BUILTIN_MAPS) return open(BUILTIN_MAPS[key], { from: key });
   if (key && key.startsWith('custom:')) { const m = readMine()[key.slice(7)]; if (m && !checkMap(m)) return open(m, { id: key.slice(7) }); }
   open(E.blankMap('hills'), { dirty: false });
 }
+// another tab saved, changed or deleted the map this tab is editing
+on(window, 'storage', e => {
+  if (e.key !== CUSTOM_MAPS_KEY || !S || !S.id) return;
+  const m = readMine()[S.id], was = otherTab;
+  otherTab = !m || (m.rev || 0) !== S.rev;
+  if (otherTab && !was) toast(m ? `"${m.name}" was just saved in another tab. Saving here will ask before replacing it.` : 'This map was deleted in another tab. Saving here keeps it.');
+  state();
+});
 
 /* ---------- the panels ---------- */
 function buildTools() {
@@ -51,7 +108,7 @@ function buildTools() {
     if (t.group !== group) { group = t.group; box.insertAdjacentHTML('beforeend', `<h4>${group}</h4>`); }
     box.insertAdjacentHTML('beforeend', `<button data-tool="${k}" title="${t.help.replace(/"/g, '&quot;')}">${t.name}<kbd>${t.key}</kbd></button>`);
   }
-  box.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
+  on(box, 'click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
 }
 function setTool(k) {
   tool = k; bridgeStart = null; VW.showLine(null);
@@ -59,22 +116,24 @@ function setTool(k) {
   const t = E.TOOLS[k];
   $('#eopts').classList.toggle('nobrush', !t.brush);
   document.querySelector('.strengthrow').classList.toggle('gone', !['raise', 'lower', 'smooth', 'flatten'].includes(k));
-  $('#eHelp').textContent = t.help + (S && S.mirror && k !== 'select' ? ' Mirrored through the centre.' : '');
+  $('#eHelp').textContent = t.help + (S && S.mirror && k !== 'select' ? ` Copied to its twin spot (${E.SYMS[S.sym].name.toLowerCase()}).` : '');
   if (k !== 'select') { sel = null; VW.showSelection(null); }
 }
 const brushR = () => +$('#eSize').value, strength = () => +$('#eStr').value;
 function showLevel() { const v = +$('#eLevel').value; $('#eLevelV').textContent = (v < 0 ? '−' : '') + Math.abs(v) + ' m'; }
 function state() {
+  if (!S) return;
   const st = $('#eState');
-  st.textContent = S.dirty ? 'Unsaved' : S.id ? 'Saved in this browser' : S.from ? 'Shipped map: save to keep a copy' : '';
-  st.classList.toggle('unsaved', S.dirty);
+  st.textContent = (S.dirty ? 'Unsaved' : S.id ? 'Saved in this browser' : S.from ? 'Shipped map: save to keep a copy' : '')
+    + (otherTab ? ' · changed in another tab' : '') + (!draftOk && S.dirty ? ' · no backup: browser storage is full' : '');
+  st.classList.toggle('unsaved', S.dirty || otherTab || !draftOk);
   $('#eUndo').disabled = !S.undo.length; $('#eRedo').disabled = !S.redo.length;
 }
 let checkT = 0, lastCheck = { errors: [], warnings: [] };
 function check() {
   lastCheck = E.validate(S);
   VW.showBlocked(S.clr, E.FIT, $('#eBlocked').checked);
-  const li = (c, t) => `<li class="${c}">${t}</li>`;
+  const li = (c, t) => `<li class="${c}">${esc(t)}</li>`;
   $('#eIssues').innerHTML = lastCheck.errors.map(t => li('err', t)).join('') + lastCheck.warnings.map(t => li('warn', t)).join('') || li('ok', 'Ready to play: bases, points and ore can all be reached.');
 }
 let toastT = 0;
@@ -92,18 +151,24 @@ const closeDialog = () => $('#edlg').classList.add('gone');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function leaveOk() { return !S.dirty || confirm('This map has unsaved changes. Leave it anyway?'); }
 function openDialog() {
-  const mine = Object.entries(readMine()).filter(([, m]) => !checkMap(m));
-  dialog('Open a map', `<h4>Shipped maps</h4><div class="list">${Object.entries(BUILTIN_MAPS).map(([k, m]) => `<div class="item"><div class="grow"><b>${esc(m.name)}</b><small>${esc(m.blurb)}</small></div><button data-ship="${k}">Edit</button></div>`).join('')}</div>
+  const mine = Object.entries(readMine()).filter(([, m]) => !checkMap(m)).sort((a, b) => (b[1].saved || 0) - (a[1].saved || 0)), drafts = otherDrafts();
+  const kb = k => { try { return ((localStorage.getItem(k) || '').length * 2) / 1024; } catch (e) { return 0; } }, used = kb(CUSTOM_MAPS_KEY) + kb(DRAFTS_KEY);
+  const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  dialog('Open a map', (drafts.length ? `<h4>Unsaved work</h4><div class="list">${drafts.map(([k, d]) => `<div class="item"><div class="grow"><b>${esc(d.map.name)}</b><small>Unsaved changes from another tab or an earlier visit · ${when(d.time)}</small></div><button data-rec="${esc(k)}">Recover</button><button class="del" data-drop="${esc(k)}">Discard</button></div>`).join('')}</div>` : '')
+    + `<h4>Shipped maps</h4><div class="list">${Object.entries(BUILTIN_MAPS).map(([k, m]) => `<div class="item"><div class="grow"><b>${esc(m.name)}</b><small>${esc(m.blurb)}</small></div><button data-ship="${k}">Edit</button></div>`).join('')}</div>
     <p>Saving a shipped map keeps your version as one of your maps; the original stays as it is. Export it as a game file to replace the original in the game's source.</p>
-    <h4>Your maps</h4><div class="list">${mine.length ? mine.map(([id, m]) => `<div class="item"><div class="grow"><b>${esc(m.name)}</b><small>${m.draft ? 'Draft: the map check lists problems · ' : ''}${esc(m.blurb || '')}</small></div><button data-mine="${id}">Open</button><button class="del" data-del="${id}">Delete</button></div>`).join('') : '<p>None yet. Save a map to keep it here.</p>'}</div>`, b => {
-    b.addEventListener('click', e => {
+    <h4>Your maps</h4><div class="list">${mine.length ? mine.map(([id, m]) => `<div class="item"><div class="grow"><b>${esc(m.name)}</b><small>${m.draft ? 'Draft: the map check lists problems · ' : ''}${m.saved ? 'Saved ' + when(m.saved) + ' · ' : ''}${esc(m.blurb || '')}</small></div><button data-mine="${esc(id)}">Open</button><button class="del" data-del="${esc(id)}">Delete</button></div>`).join('') : '<p>None yet. Save a map to keep it here.</p>'}</div>
+    <p>Your maps and unsaved work take ${used < 1024 ? Math.ceil(used) + ' KB' : (used / 1024).toFixed(1) + ' MB'} of this browser's storage. Browsers keep about 5 MB per site, roughly a hundred maps; export maps you want to keep safe as files.</p>`, b => {
+    on(b, 'click', e => {
       const t = e.target;
+      if (t.dataset.rec && leaveOk()) { const d = readDrafts()[t.dataset.rec]; if (d) { open(d.map, { id: d.id, from: d.from, dirty: true, rev: d.rev, sym: d.sym }); dropDraft(t.dataset.rec); saveDraft(); } closeDialog(); }
+      if (t.dataset.drop) { if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Discard it?'; return; } dropDraft(t.dataset.drop); openDialog(); }
       if (t.dataset.ship && leaveOk()) { open(BUILTIN_MAPS[t.dataset.ship], { from: t.dataset.ship }); closeDialog(); }
-      if (t.dataset.mine && leaveOk()) { open(readMine()[t.dataset.mine], { id: t.dataset.mine }); closeDialog(); }
+      if (t.dataset.mine && leaveOk()) { const m = readMine()[t.dataset.mine]; if (m && !checkMap(m)) open(m, { id: t.dataset.mine }); else toast('That map is gone or damaged: it may have been deleted in another tab.'); closeDialog(); }
       if (t.dataset.del) {
         if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Delete it?'; return; }
         const all = readMine(); delete all[t.dataset.del]; writeMine(all);
-        if (S.id === t.dataset.del) { S.id = null; S.dirty = true; state(); }
+        if (S.id === t.dataset.del) { S.id = null; S.rev = 0; S.dirty = true; state(); }
         openDialog();
       }
     });
@@ -114,7 +179,7 @@ function newDialog() {
     <div class="item"><div class="grow"><b>Rolling hills</b><small>Gentle mirrored hills, the usual bases, points and ore</small></div><button data-new="hills">Create</button></div>
     <div class="item"><div class="grow"><b>Flat field</b><small>Level ground to shape from scratch</small></div><button data-new="flat">Create</button></div>
     <div class="item"><div class="grow"><b>From a shipped map</b><small>Start from Valley, River crossing or Mountain pass</small></div><button data-new="ship">Choose</button></div></div>`, b => {
-    b.addEventListener('click', e => {
+    on(b, 'click', e => {
       const k = e.target.dataset.new; if (!k) return;
       if (k === 'ship') return openDialog();
       if (!leaveOk()) return;
@@ -127,7 +192,7 @@ function exportDialog() {
   dialog('Export', `<div class="list">
     <div class="item"><div class="grow"><b>Map file</b><small>A .json file you can share, back up, or import on another browser</small></div><button data-x="json">Download</button></div>
     <div class="item"><div class="grow"><b>Game file</b><small>src/maps/${esc(key)}.js: replaces${S.from ? '' : ' or adds'} a shipped map in the game's source code</small></div><button data-x="js">Download</button></div></div>`, b => {
-    b.addEventListener('click', e => {
+    on(b, 'click', e => {
       const k = e.target.dataset.x; if (!k) return;
       const m = E.mapOf(S);
       if (k === 'json') download(`${slug(m.name)}.spearpoint-map.json`, JSON.stringify(m), 'application/json');
@@ -149,7 +214,7 @@ async function shareDialog() {
     <div class="item"><div class="grow"><b>Play link</b><small>Opens the game on this map</small></div><button data-copy="play">Copy</button></div>
     <div class="item"><div class="grow"><b>Editor link</b><small>Opens this map in the editor, to change or build on it</small></div><button data-copy="edit">Copy</button></div></div>
     ${play.length > 2000 ? '<p>Too long for a Discord message (2,000 characters) or a post on X. There, send the map file instead (Export → Map file): it loads from the game\'s start screen with Load map file.</p>' : ''}`, b => {
-    b.addEventListener('click', async e => {
+    on(b, 'click', async e => {
       const k = e.target.dataset.copy; if (!k) return;
       const text = k === 'play' ? play : edit;
       try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; }
@@ -173,13 +238,28 @@ function importFile(file) {
   };
   r.readAsText(file);
 }
-function save() {
+// saving: the map goes into your maps with a revision number. If another tab saved it since this tab opened it, you
+// choose: replace that version, keep both (this one as a copy), or cancel
+function save(force) {
   S.m.name = ($('#eName').value.trim() || 'Untitled map').slice(0, 32); $('#eName').value = S.m.name;
   const m = E.mapOf(S), err = checkMap(m); if (err) { toast(`Can't save: ${err}.`); return false; }
   check(); if (lastCheck.errors.length) m.draft = true;   // a map that can't be played yet stays out of the game's list
-  const all = readMine(), id = S.id || E.newId(); all[id] = m;
+  const all = readMine(), theirs = S.id && all[S.id];
+  if (theirs && (theirs.rev || 0) !== S.rev && !force) {
+    dialog('Save over the other version?', `<p>"${esc(theirs.name)}" was saved in another tab or window after you opened it here. Saving now would replace that version.</p>
+      <div class="list"><div class="item"><div class="grow"><b>Replace it</b><small>Keep only what's in this tab</small></div><button data-c="over">Replace</button></div>
+      <div class="item"><div class="grow"><b>Keep both</b><small>Save this one as a copy, named "${esc(S.m.name)} (copy)"</small></div><button data-c="copy">Save a copy</button></div></div>`, b => {
+      on(b, 'click', e => {
+        const c = e.target.dataset.c; if (!c) return; closeDialog();
+        if (c === 'copy') { S.id = null; S.rev = 0; $('#eName').value = `${S.m.name} (copy)`.slice(0, 32); }
+        save(true);
+      });
+    });
+    return false;
+  }
+  const id = S.id || E.newId(); m.rev = (theirs ? theirs.rev || 0 : S.rev) + 1; m.saved = Date.now(); all[id] = m;
   if (!writeMine(all)) return false;
-  S.id = id; S.dirty = false; state(); saveDraft();
+  S.id = id; S.rev = m.rev; S.dirty = false; otherTab = false; state(); saveDraft();
   toast(lastCheck.errors.length ? 'Saved as a draft: it joins the game\'s map list once the map check passes.' : 'Saved. It\'s in the map list on the game\'s start screen.');
   return true;
 }
@@ -196,8 +276,8 @@ let ptr = null, hover = null, stroke = null, drag = null, bridgeStart = null;
 const touches = new Map();
 let gesture = null;
 function ground(e) { const r = cv.getBoundingClientRect(); return VW.groundAt(camera, ((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
-cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('pointerdown', e => {
+on(cv, 'contextmenu', e => e.preventDefault());
+on(cv, 'pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
   if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { endStroke(); gesture = gestureState(); return; } }
   if (e.button === 2 || e.button === 1 || (e.button === 0 && e.altKey)) { ptr = { x: e.clientX, y: e.clientY, mode: e.button === 1 || e.shiftKey ? 'pan' : 'turn' }; return; }
@@ -218,11 +298,11 @@ cv.addEventListener('pointerdown', e => {
     bridgeStart = null; VW.showLine(null); return;
   }
   E.snapshot(S);
-  if (t.brush) { stroke = { x: g.x, z: g.z, target: S.T.hgt(g.x, g.z), acc: 0, any: false }; return; }
+  if (t.brush) { stroke = { x: g.x, z: g.z, target: S.T.hgt(g.x, g.z), acc: 0, any: false, snap: S.undo.length - 1 }; return; }
   if (E.place(S, tool, g.x, g.z)) { VW.refreshObjects(); touched(); }
   else S.undo.pop();
 });
-cv.addEventListener('pointermove', e => {
+on(cv, 'pointermove', e => {
   if (e.pointerType === 'touch' && touches.has(e.pointerId)) { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (gesture) { applyGesture(); return; } }
   if (ptr) {
     const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y; ptr.x = e.clientX; ptr.y = e.clientY;
@@ -251,9 +331,9 @@ function pointerUp(e) {
   }
   endStroke();
 }
-cv.addEventListener('pointerup', pointerUp);
-cv.addEventListener('pointercancel', pointerUp);
-cv.addEventListener('wheel', e => { e.preventDefault(); VW.cam.dist = clamp(VW.cam.dist * Math.exp(e.deltaY * 0.0012), 25, 520); }, { passive: false });
+on(cv, 'pointerup', pointerUp);
+on(cv, 'pointercancel', pointerUp);
+on(cv, 'wheel', e => { e.preventDefault(); VW.cam.dist = clamp(VW.cam.dist * Math.exp(e.deltaY * 0.0012), 25, 520); }, { passive: false });
 function endStroke() {
   if (!stroke) return;
   if (!stroke.any) S.undo.pop();
@@ -268,6 +348,7 @@ function applyStroke(dt) {
   if (tool === 'trees') { stroke.acc += dt; if (stroke.acc > 0.09) { stroke.acc = 0; if (E.plant(S, stroke.x, stroke.z, R)) { stroke.any = true; VW.refreshObjects(); } } return; }
   if (tool === 'erase') { if (E.eraseScenery(S, stroke.x, stroke.z, R)) { stroke.any = true; VW.refreshObjects(); } return; }
   const span = E.brush(S, tool, stroke.x, stroke.z, R, strength(), dt, stroke.target);
+  if (window.__editorBoom) { window.__editorBoom = false; throw new Error('test failure'); }   // tests: a failure part-way through an edit
   if (!span) return;
   stroke.any = true; S.dirty = true; S.version++;
   VW.refreshGround(span);
@@ -286,7 +367,7 @@ function applyGesture() {
 }
 const keys = new Set();
 const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
-addEventListener('keydown', e => {
+on(window, 'keydown', e => {
   if (!$('#edlg').classList.contains('gone')) { if (e.key === 'Escape') closeDialog(); return; }
   if (typing()) { if (e.key === 'Escape' || e.key === 'Enter') document.activeElement.blur(); return; }
   const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
@@ -296,7 +377,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey) return;
   if (k === 'Delete' || k === 'Backspace') { if (sel) { E.snapshot(S); if (E.remove(S, sel)) { sel = null; VW.showSelection(null); VW.refreshBridges(); VW.refreshObjects(); touched(); } else { S.undo.pop(); toast('Bases and capture points can be moved but not removed, and a map keeps at least two ore fields.'); } } return; }
   if (k === 'R' && sel && sel.kind === 'bags') { E.snapshot(S); E.turn(S, sel, e.shiftKey ? -Math.PI / 6 : Math.PI / 6); VW.refreshObjects(); touched(); return; }
-  if (k === 'M') { $('#eMirror').checked = !$('#eMirror').checked; mirror(); return; }
+  if (k === 'M') { const o = ['rotate', 'mirror', 'off']; $('#eSym').value = o[(o.indexOf($('#eSym').value) + 1) % 3]; mirror(); return; }
   if (k === 'P') { $('#eBlocked').checked = !$('#eBlocked').checked; check(); return; }
   if (k === '[' || k === ']') { $('#eSize').value = +$('#eSize').value + (k === ']' ? 2 : -2); $('#eSizeV').textContent = brushR() + ' m'; return; }
   if (k === 'Escape') { bridgeStart = null; VW.showLine(null); sel = null; VW.showSelection(null); return; }
@@ -304,42 +385,43 @@ addEventListener('keydown', e => {
   if (t) { setTool(t[0]); return; }
   keys.add(k);
 });
-addEventListener('keyup', e => keys.delete(e.key.length === 1 ? e.key.toUpperCase() : e.key));
-addEventListener('blur', () => keys.clear());
+on(window, 'keyup', e => keys.delete(e.key.length === 1 ? e.key.toUpperCase() : e.key));
+on(window, 'blur', () => keys.clear());
 function doUndo(re) {
   if (!(re ? E.redo(S) : E.undo(S))) return;
   sel = null; VW.showSelection(null);
   $('#eName').value = S.m.name || ''; VW.refreshAll(); touched();
 }
 function mirror() {
-  E.snapshot(S); E.toggleMirror(S, $('#eMirror').checked); VW.refreshObjects(); VW.refreshGround(); touched(); setTool(tool);
-  if (S.mirror && !E.isMirrored(S)) toast('Mirroring is on for new edits. What\'s already on the map stays as it is.');
+  E.snapshot(S); E.setSymmetry(S, $('#eSym').value); VW.refreshObjects(); VW.refreshGround(); touched(); setTool(tool);
+  if (S.mirror && !E.isMirrored(S)) toast(`${E.SYMS[S.sym].name} applies to new edits. What's already on the map stays as it is.`);
+  else if (!S.mirror) toast('Symmetry is off: edits happen in one place only, and the map check will note that the map isn\'t symmetric.');
 }
 
 /* ---------- wiring ---------- */
-$('#eSize').addEventListener('input', () => { $('#eSizeV').textContent = brushR() + ' m'; });
-$('#eStr').addEventListener('input', () => { $('#eStrV').textContent = Math.round(strength() * 100) + '%'; });
+on($('#eSize'), 'input', () => { $('#eSizeV').textContent = brushR() + ' m'; });
+on($('#eStr'), 'input', () => { $('#eStrV').textContent = Math.round(strength() * 100) + '%'; });
 let levelSnap = false;
-$('#eLevel').addEventListener('input', () => { if (!levelSnap) { E.snapshot(S); levelSnap = true; } E.setWaterLevel(S, +$('#eLevel').value); showLevel(); VW.refreshGround(); VW.refreshWaterMesh(); E.changed(S); touched(); });
-$('#eLevel').addEventListener('change', () => { levelSnap = false; });
-$('#eMirror').addEventListener('change', mirror);
-$('#ePads').addEventListener('change', () => { S.levelPads = $('#ePads').checked; });
-$('#eBlocked').addEventListener('change', check);
-$('#eName').addEventListener('input', () => { S.m.name = $('#eName').value; E.changed(S); touched(); });
-$('#eBlurb').addEventListener('input', () => { S.m.blurb = $('#eBlurb').value; E.changed(S); touched(); });
-$('#eNew').addEventListener('click', newDialog);
-$('#eOpen').addEventListener('click', openDialog);
-$('#eSave').addEventListener('click', save);
-$('#eUndo').addEventListener('click', () => doUndo(false));
-$('#eRedo').addEventListener('click', () => doUndo(true));
-$('#eShare').addEventListener('click', shareDialog);
-$('#eExport').addEventListener('click', exportDialog);
-$('#eImport').addEventListener('click', () => $('#eFile').click());
-$('#eFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importFile(f); e.target.value = ''; });
-$('#ePlay').addEventListener('click', playTest);
-$('#edlgX').addEventListener('click', closeDialog);
-$('#edlg').addEventListener('click', e => { if (e.target.id === 'edlg') closeDialog(); });
-addEventListener('beforeunload', e => { if (S && S.dirty) { saveDraft(); e.preventDefault(); e.returnValue = ''; } });
+on($('#eLevel'), 'input', () => { if (!levelSnap) { E.snapshot(S); levelSnap = true; } E.setWaterLevel(S, +$('#eLevel').value); showLevel(); VW.refreshGround(); VW.refreshWaterMesh(); E.changed(S); touched(); });
+on($('#eLevel'), 'change', () => { levelSnap = false; });
+on($('#eSym'), 'change', mirror);
+on($('#ePads'), 'change', () => { S.levelPads = $('#ePads').checked; });
+on($('#eBlocked'), 'change', check);
+on($('#eName'), 'input', () => { S.m.name = $('#eName').value; E.changed(S); touched(); });
+on($('#eBlurb'), 'input', () => { S.m.blurb = $('#eBlurb').value; E.changed(S); touched(); });
+on($('#eNew'), 'click', newDialog);
+on($('#eOpen'), 'click', openDialog);
+on($('#eSave'), 'click', save);
+on($('#eUndo'), 'click', () => doUndo(false));
+on($('#eRedo'), 'click', () => doUndo(true));
+on($('#eShare'), 'click', shareDialog);
+on($('#eExport'), 'click', exportDialog);
+on($('#eImport'), 'click', () => $('#eFile').click());
+on($('#eFile'), 'change', e => { const f = e.target.files[0]; if (f) importFile(f); e.target.value = ''; });
+on($('#ePlay'), 'click', playTest);
+on($('#edlgX'), 'click', closeDialog);
+on($('#edlg'), 'click', e => { if (e.target.id === 'edlg') closeDialog(); });
+on(window, 'beforeunload', e => { if (S && S.dirty) { saveDraft(); e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- loop ---------- */
 $('#app').appendChild(renderer.domElement);
@@ -348,6 +430,10 @@ resize(); addEventListener('resize', () => resize());
 buildTools(); boot(); setTool('select');
 let last = performance.now();
 function frame(now) {
+  requestAnimationFrame(frame);   // first, so the loop never stops
+  try { step(now); } catch (e) { recover(e, stroke ? stroke.snap : undefined); }
+}
+function step(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const sp = VW.cam.dist * 0.9 * dt;
   if (keys.has('W') || keys.has('ArrowUp')) pan(0, -sp / (VW.cam.dist * 0.0016));
@@ -358,12 +444,11 @@ function frame(now) {
   if (keys.has('E')) VW.cam.yaw -= dt * 1.4;
   applyStroke(dt);
   const t = E.TOOLS[tool];
-  VW.showBrush(hover ? hover.x : 0, hover ? hover.z : 0, brushR(), !!(t.brush && hover), S.mirror);
+  VW.showBrush(hover ? hover.x : 0, hover ? hover.z : 0, brushR(), !!(t.brush && hover), hover && S.mirror ? E.SYMS[S.sym].pt(hover.x, hover.z) : null);
   VW.placeCamera(camera, sun, SUN); sky.position.copy(camera.position); setShadow(clamp(VW.cam.dist * 0.75, 70, 260));
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // for tests
-window.__editor = { get S() { return S; }, E, VW, open, save, check: () => (check(), lastCheck), setTool, readMine };
+window.__editor = { get S() { return S; }, E, VW, open, save, check: () => (check(), lastCheck), setTool, readMine, readDrafts, TAB, errors };
 window.__ecam = camera; window.__ethree = THREE;

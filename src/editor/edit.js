@@ -22,6 +22,17 @@ export const TOOLS = {
   erase: { name: 'Erase scenery', group: 'Scenery', key: 'X', brush: true, help: 'Removes trees and rocks under the brush.' },
 };
 
+// symmetry: every edit is copied to its twin spot, so neither side gets better ground. Rotate turns the map half a turn
+// about its centre (the shipped maps); mirror reflects it across the east-west midline, so north and south swap and
+// left stays left. Each mode says where a point, an angle and a grid vertex go, and where a spot that is its own twin
+// must stay (the centre, or the midline)
+export const SYMS = {
+  rotate: { name: 'Rotate 180°', pt: (x, z) => [-x, -z], ang: a => a + Math.PI, fix: () => [0, 0], vtx: (i, j, n) => [n - i, n - j] },
+  mirror: { name: 'Mirror north–south', pt: (x, z) => [x, -z], ang: a => Math.PI - a, fix: x => [x, 0], vtx: (i, j, n) => [i, n - j] },
+};
+const symOf = S => SYMS[S.sym] || null;
+const TAU = Math.PI * 2, wrap = a => ((a % TAU) + TAU) % TAU;
+const ok = (...v) => v.every(Number.isFinite);
 export const newId = () => 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
 const copy = o => JSON.parse(JSON.stringify(o));
 const r2 = v => Math.round(v * 100) / 100;
@@ -44,13 +55,15 @@ export function blankMap(kind = 'flat') {
 export function openMap(map, { id = null, from = null } = {}) {
   const m = copy(map);
   for (const k of ['bridges', 'bags', 'trees', 'rocks']) m[k] = m[k] || [];
-  const S = { m, T: makeTerrain(m), id, from, mirror: true, levelPads: true, waterLevel: m.water ? m.water.level : -2.5, undo: [], redo: [], dirty: false, version: 0 };
+  const S = { m, T: makeTerrain(m), id, from, sym: 'rotate', levelPads: true, waterLevel: m.water ? m.water.level : -2.5, undo: [], redo: [], dirty: false, version: 0, rev: map.rev || 0 };
+  Object.defineProperty(S, 'mirror', { get: () => S.sym !== 'off' });   // any symmetry at all
+  S.sym = detectSymmetry(S);
   return S;
 }
 // the map as it would be saved
 export function mapOf(S) {
   const { m, T } = S, out = { ...copy(m), ...T.pack(), format: MAP_FORMAT };
-  delete out.key; delete out.draft;
+  delete out.key; delete out.draft; delete out.rev; delete out.saved;   // the browser's bookkeeping isn't part of the map
   if (!out.vs2) delete out.vs2;
   return out;
 }
@@ -76,23 +89,25 @@ export function syncTerrain(S) { const { m, T } = S; T.setPads(m.bases, m.points
 /* ---------- brushes ---------- */
 // the weight of a brush at (x, z): smooth falloff from the centre, and from its mirror through the map's centre
 function weight(S, x, z, bx, bz, R) {
-  const f = d => d >= R ? 0 : 1 - smooth(d / R);
+  const f = d => d >= R ? 0 : 1 - smooth(d / R), Y = symOf(S);
   let w = f(Math.hypot(x - bx, z - bz));
-  if (S.mirror) w = Math.max(w, f(Math.hypot(x + bx, z + bz)));
+  if (Y) { const [tx, tz] = Y.pt(bx, bz); w = Math.max(w, f(Math.hypot(x - tx, z - tz))); }
   return w;
 }
 // the grid vertices a brush touches: [i0, j0, i1, j1] around the brush and its mirror
 function span(S, bx, bz, R) {
   const { CELL, HALF, SEG } = S.T, box = (x, z) => [Math.floor((x - R + HALF) / CELL), Math.floor((z - R + HALF) / CELL), Math.ceil((x + R + HALF) / CELL), Math.ceil((z + R + HALF) / CELL)];
-  const a = box(bx, bz), b = S.mirror ? box(-bx, -bz) : a;
+  const Y = symOf(S), a = box(bx, bz), b = Y ? box(...Y.pt(bx, bz)) : a;
   return [clamp(Math.min(a[0], b[0]), 0, SEG), clamp(Math.min(a[1], b[1]), 0, SEG), clamp(Math.max(a[2], b[2]), 0, SEG), clamp(Math.max(a[3], b[3]), 0, SEG)];
 }
 // one step of a terrain brush; returns the vertex span changed (to redraw), or null
 export function brush(S, tool, bx, bz, R, strength, dt, target) {
-  const { G, WET, CLIFF, N1, CELL, HALF, CNN } = S.T;
+  if (!ok(bx, bz, R, strength, dt) || R <= 0) return null;
+  if (tool === 'flatten' && !ok(target)) return null;
+  const { G, WET, CLIFF, N1, CELL, HALF, CNN } = S.T, Y = symOf(S);
   if (tool === 'cliff' || tool === 'uncliff') {
     const v = tool === 'cliff' ? 1 : 0, lo = (c, r) => clamp(Math.floor((c - r + HALF) / 2), 0, CNN - 1), hi = (c, r) => clamp(Math.ceil((c + r + HALF) / 2), 0, CNN - 1);
-    for (const [cx, cz] of S.mirror ? [[bx, bz], [-bx, -bz]] : [[bx, bz]]) for (let j = lo(cz, R); j <= hi(cz, R); j++) for (let i = lo(cx, R); i <= hi(cx, R); i++) {
+    for (const [cx, cz] of Y ? [[bx, bz], Y.pt(bx, bz)] : [[bx, bz]]) for (let j = lo(cz, R); j <= hi(cz, R); j++) for (let i = lo(cx, R); i <= hi(cx, R); i++) {
       const x = i * 2 - HALF + 1, z = j * 2 - HALF + 1; if (Math.hypot(x - cx, z - cz) < R) CLIFF[j * CNN + i] = v;
     }
     return span(S, bx, bz, R + 6);
@@ -121,7 +136,7 @@ export function brush(S, tool, bx, bz, R, strength, dt, target) {
   return [i0 - 1, j0 - 1, i1 + 1, j1 + 1];
 }
 // the water level for the whole map
-export function setWaterLevel(S, v) { S.waterLevel = v; if (S.T.level !== null) S.T.level = v; }
+export function setWaterLevel(S, v) { if (!ok(v)) return; v = clamp(v, -20, 40); S.waterLevel = v; if (S.T.level !== null) S.T.level = v; }
 
 /* ---------- objects ---------- */
 // every object the select tool can pick, as { kind, list, i, x, z }
@@ -150,43 +165,80 @@ export function pick(S, x, z) {
   }
   return best;
 }
+// an object's position record. The 1v2 spots of a map that has none of its own are the defaults: they're copied into
+// the map before anything can change them (the defaults themselves are shared by every map)
 const pos = (S, o) => {
-  const m = S.m, v2 = m.vs2 || VS2_DEFAULT;
+  const m = S.m;
+  if ((o.kind === 'vs2base' || o.kind === 'vs2ore') && !m.vs2) m.vs2 = copy(VS2_DEFAULT);
+  const v2 = m.vs2 || VS2_DEFAULT;
   if (o.kind === 'base') return m.bases[o.i]; if (o.kind === 'point') return m.points[o.i]; if (o.kind === 'ore') return m.ore[o.i];
   if (o.kind === 'vs2base') return v2.bases[o.i]; if (o.kind === 'vs2ore') return v2.ore[o.i];
   return null;
 };
 const LIST = { bags: 'bags', rocks: 'rocks', trees: 'trees', bridge: 'bridges', ore: 'ore' };
-// the object's mirror twin through the centre, if it has one (bases and A/C always do; others if one is there)
+// the object's twin under the symmetry, if it has one: the other base always; for anything else, the one standing at
+// its twin spot. A point at its own twin spot (B at the centre when rotating; on the midline when mirroring) has none
 export function twin(S, o) {
-  if (!S.mirror) return null;
+  const Y = symOf(S); if (!Y) return null;
   if (o.kind === 'base') return { kind: 'base', i: 1 - o.i };
-  if (o.kind === 'point') return S.m.points[o.i].n === 'B' ? null : { kind: 'point', i: S.m.points.findIndex(p => p.n === (S.m.points[o.i].n === 'A' ? 'C' : 'A')) };
   if (o.kind === 'vs2base' || o.kind === 'vs2ore') return null;
-  const list = S.m[LIST[o.kind]];
+  const at = (x, z) => Y.pt(x, z);
+  if (o.kind === 'point') {
+    const p = S.m.points[o.i], [tx, tz] = at(p.x, p.z);
+    if (Math.hypot(tx - p.x, tz - p.z) < 1) return null;
+    const i = S.m.points.findIndex((q, k) => k !== o.i && Math.hypot(q.x - tx, q.z - tz) < 1);
+    return i >= 0 ? { kind: 'point', i } : null;
+  }
+  const list = S.m[LIST[o.kind]], b = list[o.i];
+  if (o.kind === 'bridge') {
+    const [ax0, az0] = at(b.x0, b.z0), [ax1, az1] = at(b.x1, b.z1);
+    for (let i = 0; i < list.length; i++) { if (i === o.i) continue; const a = list[i];
+      if (Math.hypot(a.x0 - ax0, a.z0 - az0) + Math.hypot(a.x1 - ax1, a.z1 - az1) < 1 || Math.hypot(a.x0 - ax1, a.z0 - az1) + Math.hypot(a.x1 - ax0, a.z1 - az0) < 1) return { kind: o.kind, i }; }
+    return null;
+  }
+  const [bx, bz] = o.kind === 'ore' ? [b.x, b.z] : b, [tx, tz] = at(bx, bz);
+  if (Math.hypot(tx - bx, tz - bz) < 0.6) return null;   // its own twin
   for (let i = 0; i < list.length; i++) {
     if (i === o.i) continue;
-    const a = list[i], b = list[o.i];
-    if (o.kind === 'bridge') { if (Math.hypot(a.x0 + b.x1, a.z0 + b.z1) + Math.hypot(a.x1 + b.x0, a.z1 + b.z0) < 1 || Math.hypot(a.x0 + b.x0, a.z0 + b.z0) + Math.hypot(a.x1 + b.x1, a.z1 + b.z1) < 1) return { kind: o.kind, i }; continue; }
-    const [ax, az] = o.kind === 'ore' ? [a.x, a.z] : a, [bx, bz] = o.kind === 'ore' ? [b.x, b.z] : b;
-    if (Math.hypot(ax + bx, az + bz) < 0.6) return { kind: o.kind, i };
+    const [ax, az] = o.kind === 'ore' ? [list[i].x, list[i].z] : list[i];
+    if (Math.hypot(ax - tx, az - tz) < 0.6) return { kind: o.kind, i };
   }
   return null;
 }
-// move an object (and its twin, mirrored) to (x, z)
+// whether an object stands at its own twin spot (a bridge: its ends swap places)
+function selfTwin(S, o) {
+  const Y = symOf(S); if (!Y || !LIST[o.kind]) return false;
+  const it = S.m[LIST[o.kind]][o.i];
+  if (o.kind === 'bridge') { const [a, b] = Y.pt(it.x0, it.z0), [c, d] = Y.pt(it.x1, it.z1); return Math.hypot(a - it.x1, b - it.z1) + Math.hypot(c - it.x0, d - it.z0) < 1; }
+  const [x, z] = o.kind === 'ore' ? [it.x, it.z] : it, [tx, tz] = Y.pt(x, z);
+  return Math.hypot(tx - x, tz - z) < 0.6;
+}
+// move an object (and its twin, to the twin spot) to (x, z)
 export function moveTo(S, o, x, z, tw = twin(S, o)) {
-  const E = S.T.EDGE - 4; x = clamp(x, -E, E); z = clamp(z, -E, E);
+  if (!ok(x, z)) return;
+  const Y = symOf(S), E = S.T.EDGE - 4; x = clamp(x, -E, E); z = clamp(z, -E, E);
   const set = (q, x, z) => {
     const p = pos(S, q);
     if (p) { p.x = r2(x); p.z = r2(z); return; }
     const list = S.m[LIST[q.kind]], it = list[q.i];
-    if (q.kind === 'bridge') { const cx = (it.x0 + it.x1) / 2, cz = (it.z0 + it.z1) / 2; it.x0 = r2(it.x0 + x - cx); it.x1 = r2(it.x1 + x - cx); it.z0 = r2(it.z0 + z - cz); it.z1 = r2(it.z1 + z - cz); }
+    if (q.kind === 'bridge') {   // by its middle, keeping both ends on the map
+      const H = S.T.HALF, cx = (it.x0 + it.x1) / 2, cz = (it.z0 + it.z1) / 2, hx = Math.abs(it.x1 - it.x0) / 2, hz = Math.abs(it.z1 - it.z0) / 2;
+      const dx = clamp(x, -H + hx, H - hx) - cx, dz = clamp(z, -H + hz, H - hz) - cz;
+      it.x0 = r2(it.x0 + dx); it.x1 = r2(it.x1 + dx); it.z0 = r2(it.z0 + dz); it.z1 = r2(it.z1 + dz);
+    }
     else { it[0] = r2(x); it[1] = r2(z); }
   };
-  // B stays at the centre while mirroring: it's its own twin
-  if (S.mirror && o.kind === 'point' && S.m.points[o.i].n === 'B') { x = 0; z = 0; }
+  // anything that is its own twin (a capture point, or an object on the centre or midline) stays where the symmetry
+  // keeps it; a bridge by its middle
+  if (Y && !tw && (o.kind === 'point' || selfTwin(S, o))) [x, z] = Y.fix(x, z);
   set(o, x, z);
-  if (tw) set(tw, -x, -z);
+  if (tw) {
+    if (o.kind === 'bridge') {   // a bridge's twin is its ends' twins, whatever way round it was drawn
+      const b = S.m.bridges[o.i], t = S.m.bridges[tw.i], [a0x, a0z] = Y.pt(b.x0, b.z0), [a1x, a1z] = Y.pt(b.x1, b.z1);
+      const flip = Math.hypot(t.x0 - a0x, t.z0 - a0z) > Math.hypot(t.x0 - a1x, t.z0 - a1z);
+      Object.assign(t, flip ? { x0: r2(a1x), z0: r2(a1z), x1: r2(a0x), z1: r2(a0z) } : { x0: r2(a0x), z0: r2(a0z), x1: r2(a1x), z1: r2(a1z) });
+    } else set(tw, ...Y.pt(x, z));
+  }
   syncTerrain(S); changed(S);
 }
 // level the ground under a base or capture point (and its twin)
@@ -194,7 +246,9 @@ export function levelUnder(S, o) {
   if (!S.levelPads || !['base', 'point', 'vs2base'].includes(o.kind)) return null;
   const p = pos(S, o), [r0, r1] = o.kind === 'point' ? [12, POINT_PAD] : [40, BASE_PAD];
   levelPad(S.T, p.x, p.z, r0, r1);
-  const tw = twin(S, o); if (tw) { const q = pos(S, tw); levelPad(S.T, q.x, q.z, r0, r1, S.T.hgt(p.x, p.z)); }
+  const tw = twin(S, o), Y = symOf(S), h = S.T.hgt(p.x, p.z);
+  if (tw) { const q = pos(S, tw); levelPad(S.T, q.x, q.z, r0, r1, h); }   // the twin pad at the same height
+  else if (Y && o.kind === 'vs2base') { const [tx, tz] = Y.pt(p.x, p.z); levelPad(S.T, tx, tz, r0, r1, h); }   // a 1v2 base has no twin, but the ground stays symmetric
   return true;
 }
 export function remove(S, o) {
@@ -207,28 +261,34 @@ export function remove(S, o) {
 }
 // add an object at (x, z) (and its mirror)
 export function place(S, kind, x, z, extra = {}) {
-  const m = S.m, E = S.T.EDGE - 4;
-  if (Math.abs(x) > E || Math.abs(z) > E) return false;
+  const m = S.m, E = S.T.EDGE - 4, Y = symOf(S);
+  if (!ok(x, z) || Math.abs(x) > E || Math.abs(z) > E) return false;
   const near = list => list.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.5);
-  const both = (fn, list) => { fn(x, z, 0); if (S.mirror && Math.hypot(x, z) > 2) fn(-x, -z, Math.PI); };
+  // the object, and its twin if the twin spot is somewhere else (an angle a goes to its twin angle)
+  // (one placed almost on its own twin spot goes exactly there: the centre, or the midline)
+  const both = fn => { if (Y) { const [tx, tz] = Y.pt(x, z); if (Math.hypot(tx - x, tz - z) <= 2) { [x, z] = Y.fix(x, z); fn(x, z, a => a); return; } fn(x, z, a => a); fn(tx, tz, Y.ang); } else fn(x, z, a => a); };
+  const lim = k => m[k].length >= ({ trees: 4000, rocks: 2000, bags: 200, bridges: 40, ore: 30 })[k] - 1;
+  if ({ ore: 'ore', bags: 'bags', rocks: 'rocks', trees: 'trees', bridge: 'bridges' }[kind] && lim({ ore: 'ore', bags: 'bags', rocks: 'rocks', trees: 'trees', bridge: 'bridges' }[kind])) return false;   // the map format's limits
   if (kind === 'ore') both((x, z) => m.ore.push({ x: r2(x), z: r2(z) }));
   else if (kind === 'bags') {
     // face the nearer base, the way the arcs at capture points do
     const b = m.bases.reduce((a, c) => Math.hypot(c.x - x, c.z - z) < Math.hypot(a.x - x, a.z - z) ? c : a), face = Math.atan2(b.x - x, b.z - z);
-    both((x, z, t) => m.bags.push([r2(x), r2(z), r2(((face + t) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2))]));
-  } else if (kind === 'rocks') { if (near(m.rocks)) return false; const s = r2(extra.s || 0.8 + Math.random() * 1.4), r = r2(Math.random() * 6.28); both((x, z, t) => m.rocks.push([r2(x), r2(z), s, r2(r + t)])); }
-  else if (kind === 'trees') { if (near(m.trees) || near(m.rocks)) return false; const s = r2(0.8 + Math.random() * 0.7), r = r2(Math.random() * 6.28); both((x, z, t) => m.trees.push([r2(x), r2(z), s, r2(r + t)])); }
+    both((x, z, A) => m.bags.push([r2(x), r2(z), r2(wrap(A(face)))]));
+  } else if (kind === 'rocks') { if (near(m.rocks)) return false; const s = r2(clamp(extra.s || 0.8 + Math.random() * 1.4, 0.3, 5)), r = r2(Math.random() * 6.28); both((x, z, A) => m.rocks.push([r2(x), r2(z), s, r2(wrap(A(r)))])); }
+  else if (kind === 'trees') { if (near(m.trees) || near(m.rocks)) return false; const s = r2(0.8 + Math.random() * 0.7), r = r2(Math.random() * 6.28); both((x, z, A) => m.trees.push([r2(x), r2(z), s, r2(wrap(A(r)))])); }
   else if (kind === 'bridge') {
-    const { x0, z0, x1, z1 } = extra, b = { x0: r2(x0), z0: r2(z0), x1: r2(x1), z1: r2(z1), w: 4.5 };
-    if (Math.hypot(x1 - x0, z1 - z0) < 8) return false;
+    const { x0, z0, x1, z1 } = extra, H = S.T.HALF; if (!ok(x0, z0, x1, z1) || [x0, z0, x1, z1].some(v => Math.abs(v) > H)) return false;
+    const L = Math.hypot(x1 - x0, z1 - z0), b = { x0: r2(x0), z0: r2(z0), x1: r2(x1), z1: r2(z1), w: clamp(extra.w || 4.5, 2, 10) };
+    if (L < 8 || L > 200) return false;
     m.bridges.push(b);
-    const mb = { x0: -b.x1, z0: -b.z1, x1: -b.x0, z1: -b.z0, w: b.w };
-    if (S.mirror && Math.hypot(mb.x0 - b.x0, mb.z0 - b.z0) + Math.hypot(mb.x1 - b.x1, mb.z1 - b.z1) > 1) m.bridges.push(mb);
+    if (Y) { const [a0x, a0z] = Y.pt(b.x0, b.z0), [a1x, a1z] = Y.pt(b.x1, b.z1), mb = { x0: r2(a0x), z0: r2(a0z), x1: r2(a1x), z1: r2(a1z), w: b.w };
+      if (Math.min(Math.hypot(mb.x0 - b.x0, mb.z0 - b.z0) + Math.hypot(mb.x1 - b.x1, mb.z1 - b.z1), Math.hypot(mb.x0 - b.x1, mb.z0 - b.z1) + Math.hypot(mb.x1 - b.x0, mb.z1 - b.z0)) > 1 && m.bridges.length < 40) m.bridges.push(mb); }
   } else return false;
   syncTerrain(S); changed(S); return true;
 }
 // plant trees in a brush: a few each step, spaced out
 export function plant(S, bx, bz, R) {
+  if (!ok(bx, bz, R)) return 0;
   let n = 0;
   for (let k = 0; k < 3; k++) {
     const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * R, x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d;
@@ -238,7 +298,9 @@ export function plant(S, bx, bz, R) {
   return n;
 }
 export function eraseScenery(S, bx, bz, R) {
-  const keep = t => Math.hypot(t[0] - bx, t[1] - bz) > R && !(S.mirror && Math.hypot(t[0] + bx, t[1] + bz) <= R);
+  if (!ok(bx, bz, R)) return false;
+  const Y = symOf(S), [tx, tz] = Y ? Y.pt(bx, bz) : [bx, bz];
+  const keep = t => Math.hypot(t[0] - bx, t[1] - bz) > R && !(Y && Math.hypot(t[0] - tx, t[1] - tz) <= R);
   const a = S.m.trees.length + S.m.rocks.length;
   S.m.trees = S.m.trees.filter(keep); S.m.rocks = S.m.rocks.filter(keep);
   if (S.m.trees.length + S.m.rocks.length === a) return false;
@@ -246,17 +308,21 @@ export function eraseScenery(S, bx, bz, R) {
 }
 // turn a sandbag arc (and its twin) by da
 export function turn(S, o, da) {
-  if (o.kind !== 'bags') return false;
+  if (o.kind !== 'bags' || !ok(da)) return false;
   const tw = twin(S, o), b = S.m.bags[o.i];
-  b[2] = r2(((b[2] + da) % 6.283 + 6.283) % 6.283);
-  if (tw) S.m.bags[tw.i][2] = r2((b[2] + Math.PI) % 6.283);
+  b[2] = r2(wrap(b[2] + da));
+  if (tw) S.m.bags[tw.i][2] = r2(wrap(symOf(S).ang(b[2])));
   changed(S); return true;
 }
-export function toggleMirror(S, on) {
-  S.mirror = on;
-  if (on) { const B = S.m.points.find(p => p.n === 'B'); if (B && Math.hypot(B.x, B.z) > 0.01) { B.x = 0; B.z = 0; syncTerrain(S); changed(S); } }
+// switch symmetry: 'rotate', 'mirror' or 'off'. A capture point with no twin moves to where the symmetry keeps it
+export function setSymmetry(S, mode) {
+  S.sym = SYMS[mode] ? mode : 'off';
+  const Y = symOf(S); if (!Y) return;
+  let moved = false;
+  S.m.points.forEach((p, i) => { if (!twin(S, { kind: 'point', i })) { const [x, z] = Y.fix(p.x, p.z); if (Math.hypot(x - p.x, z - p.z) > 0.01) { p.x = r2(x); p.z = r2(z); moved = true; } } });
+  if (moved) { syncTerrain(S); changed(S); }
 }
-
+export const toggleMirror = (S, on) => setSymmetry(S, on ? 'rotate' : 'off');
 /* ---------- checks ---------- */
 // the game's clearance map (world.js, ADR 0024/0049) on the map being edited: for each 2 m cell, how far it is to
 // impassable ground, the edge, or the nearest tree, rock or sandbag. A unit fits where clearance is at least its size:
@@ -316,13 +382,19 @@ export function validate(S) {
   if (Math.hypot(m.bases[0].x - m.bases[1].x, m.bases[0].z - m.bases[1].z) < 160) warnings.push('The bases are less than 160 m apart');
   m.points.forEach((p, i) => { for (const b of m.bases) if (Math.hypot(p.x - b.x, p.z - b.z) < 70) { warnings.push(`${label.point(i)} is inside a base`); break; } });
   m.ore.forEach((o, i) => { for (const b of m.bases) if (Math.hypot(o.x - b.x, o.z - b.z) < 30) { warnings.push(`${label.ore(i)} is too close to a base's buildings`); break; } });
-  if (!isMirrored(S)) warnings.push('The map isn\'t mirrored, so one side may have better ground');
+  if (detectSymmetry(S) === 'off') warnings.push('The map isn\'t symmetric, so one side may have better ground');
   return { errors, warnings };
 }
-export function isMirrored(S) {
-  const { G, N1 } = S.T;
-  for (let k = 0; k < G.length; k++) if (Math.abs(G[k] - G[G.length - 1 - k]) > 0.05) return false;
-  const pairs = (list, xy) => list.every(a => list.some(b => Math.hypot(xy(a)[0] + xy(b)[0], xy(a)[1] + xy(b)[1]) < 0.6));
+// whether the whole map follows a symmetry (heights within 5 cm; every base, point, ore field, tree, rock and sandbag arc
+// with a twin at its twin spot), and which one it follows, if any
+export function isMirrored(S, mode = S.sym === 'off' ? 'rotate' : S.sym) {
+  const Y = SYMS[mode]; if (!Y) return false;
+  const { G, N1 } = S.T, n = N1 - 1;
+  const W = S.T.WET, C = S.T.CLIFF, CN = S.T.CNN;
+  for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++) { const [a, b] = Y.vtx(i, j, n); if (Math.abs(G[j * N1 + i] - G[b * N1 + a]) > 0.05 || W[j * N1 + i] !== W[b * N1 + a]) return false; }
+  for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const [a, b] = Y.vtx(i, j, CN - 1); if (C[j * CN + i] !== C[b * CN + a]) return false; }   // water and cliffs too
+  const pairs = (list, xy) => list.every(a => { const [tx, tz] = Y.pt(...xy(a)); return list.some(b => Math.hypot(xy(b)[0] - tx, xy(b)[1] - tz) < 0.6); });
   const m = S.m, p = o => [o.x, o.z], t = o => [o[0], o[1]];
-  return N1 > 0 && pairs(m.bases, p) && pairs(m.points, p) && pairs(m.ore, p) && pairs(m.trees, t) && pairs(m.rocks, t) && pairs(m.bags, t);
+  return pairs(m.bases, p) && pairs(m.points, p) && pairs(m.ore, p) && pairs(m.trees, t) && pairs(m.rocks, t) && pairs(m.bags, t);
 }
+export const detectSymmetry = S => isMirrored(S, 'rotate') ? 'rotate' : isMirrored(S, 'mirror') ? 'mirror' : 'off';

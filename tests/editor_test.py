@@ -96,10 +96,10 @@ async def main():
         check(not any('Base 2' in e for e in r['wide']['errors']), f'a 12 m gap: vehicles get through ({r["wide"]["errors"]})')
         check(r['amber'] > 0 and r['overlay'], f'the overlay marks the gap as soldiers-only ({r["amber"]} cells)')
         check(r['draft'] is True and not r['listed'], 'a map saved with problems is a draft, not offered in the game')
-        await page.evaluate("() => { const { S, E } = window.__editor; E.toggleMirror(S, true); document.querySelector('#eMirror').checked = true; document.querySelector('#eBlocked').checked = false; }")
+        await page.evaluate("() => { const { S, E } = window.__editor; E.toggleMirror(S, true); document.querySelector('#eSym').value = 'rotate'; document.querySelector('#eBlocked').checked = false; }")
 
         # real input: a held brush, then dragging point A with the mouse
-        await page.evaluate("() => { const { S, E, setTool } = window.__editor; E.toggleMirror(S, true); document.querySelector('#eMirror').checked = true; setTool('raise'); document.querySelector('#eStr').value = 1; }")
+        await page.evaluate("() => { const { S, E, setTool } = window.__editor; E.toggleMirror(S, true); document.querySelector('#eSym').value = 'rotate'; setTool('raise'); document.querySelector('#eStr').value = 1; }")
         box = await page.evaluate("() => { const r = document.querySelector('#app canvas').getBoundingClientRect(); return [r.width, r.height]; }")
         cx, cy = box[0] / 2 + 160, box[1] / 2 + 120   # open ground on the near bank
         g0 = await page.evaluate(f"""() => {{ const {{ VW }} = window.__editor, c = document.querySelector('#app canvas').getBoundingClientRect(); const g = VW.groundAt((window.__ecam), {cx} / c.width * 2 - 1, -({cy} / c.height * 2 - 1)); return g && {{ x: g.x, z: g.z, y: window.__editor.S.T.hgt(g.x, g.z) }}; }}""")

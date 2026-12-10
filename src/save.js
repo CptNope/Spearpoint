@@ -131,7 +131,10 @@ export function save(slot) {
   try { localStorage.setItem(KEY(slot), text); return { ok: true, size: text.length }; } catch (e) { return { ok: false, error: 'The browser refused to store it (storage full or disabled)' }; }
 }
 // a save whose map is gone (a custom map since deleted) can't be loaded, so it reads as empty
-export function read(slot) { try { const S = JSON.parse(localStorage.getItem(KEY(slot)) || 'null'); return S && S.version === VERSION && S.map in MAPS ? S : null; } catch (e) { return null; } }
+// a save that's damaged or the wrong shape (or whose map is gone) reads as empty, so it can't break the start screen
+const shaped = S => S && typeof S === 'object' && S.G && typeof S.G === 'object' && Number.isFinite(S.G.time) && Number.isFinite(S.G.tick) && Number.isFinite(S.savedAt)
+  && ['units', 'squads', 'buildings', 'projectiles'].every(k => Array.isArray(S[k])) && S.fog && Array.isArray(S.fog.vis) && Array.isArray(S.ai);
+export function read(slot) { try { const S = JSON.parse(localStorage.getItem(KEY(slot)) || 'null'); return S && S.version === VERSION && S.map in MAPS && shaped(S) ? S : null; } catch (e) { return null; } }
 export function remove(slot) { try { localStorage.removeItem(KEY(slot)); } catch (e) { /* nothing to remove */ } }
 // a one-line description for the menus: "River crossing · 1v2 · Hard · 12:34"
 export function describe(S) {
@@ -150,12 +153,13 @@ export const latest = () => SLOTS.map(s => [s, read(s)]).filter(x => x[1]).sort(
 
 /* ---------- the menus: saving from the pause panel, loading from there or the start screen ---------- */
 const NAME = { 1: 'Slot 1', 2: 'Slot 2', 3: 'Slot 3', auto: 'Autosave' };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // inMatch: the pause panel (Save buttons on the three slots, Load on any filled one); otherwise the start screen (Load only)
 export function buildSaves(el, inMatch) {
   const rows = SLOTS.map(slot => {
     const S = read(slot);
     if (!S && (!inMatch || slot === 'auto')) return '';
-    const info = S ? `${describe(S)}<small>${whenSaved(S)}</small>` : '<em>Empty</em>';
+    const info = S ? `${esc(describe(S))}<small>${whenSaved(S)}</small>` : '<em>Empty</em>';   // the map's name may come from another player
     return `<div class="saverow" data-slot="${slot}"><span class="slot">${NAME[slot]}</span><span class="sinfo">${info}</span>` +
       (inMatch && slot !== 'auto' ? `<button class="kb" data-save="${slot}">Save</button>` : '') + (S ? `<button class="kb" data-load="${slot}">Load</button>` : '') + '</div>';
   }).join('');

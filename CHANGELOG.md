@@ -7,6 +7,26 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.15] — 2026-12-10
+
+A map editor that's hard to break (ADR 0053): the first of three rounds of editor work.
+
+### Added
+- **Symmetry modes:** rotate 180° (the shipped maps) or mirror north–south, or off. Objects placed almost on their own twin spot snap onto it, and a map opens in the mode it already follows.
+- **Unsaved work per tab:** each editor tab keeps its own draft, a reload brings it back, and work from other tabs or earlier visits can be recovered from Open → Unsaved work.
+- **Safe saving:** if another tab saved the same map since you opened it, your tab tells you, and saving asks whether to replace that version or keep both. Open shows how much browser storage your maps use.
+
+### Fixed
+- **Map names are text everywhere.** A shared map whose name was markup could run script on the start screen and in the saved-games list.
+- **Edits that fail part-way are rolled back,** and the editor keeps running.
+- **Moving a 1v2 base** on a map without its own 1v2 spots changed the defaults for every map.
+- **Levelling under a 1v2 base** broke the map's symmetry.
+- **Moving a long bridge** could push its ends off the map.
+- **Damaged saved games:** one of the wrong shape no longer breaks the start screen. One damaged inside starts a fresh match on its map, with a note.
+
+### Changed
+- **Stricter map checks:** a map from a file or a link is checked completely: terrain size and range, water and cliffs, names, point names, counts, tree and rock sizes, and bridge sizes. A broken one is refused with the reason.
+
 ## [1.0.0-alpha.14] — 2026-12-09
 
 ### Added

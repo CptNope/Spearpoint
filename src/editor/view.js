@@ -35,7 +35,7 @@ function setRing(l, x, z, r, on = true) {
   for (let i = 0; i <= 64; i++) { const a = i / 64 * TAU, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; p.setXYZ(i, px, V.S.T.groundY(px, pz) + 0.25, pz); }
   p.needsUpdate = true; l.geometry.computeBoundingSphere();
 }
-export function showBrush(x, z, r, on, mirror) { setRing(V.rings[0], x, z, r, on); setRing(V.rings[1], -x, -z, r, on && mirror); }
+export function showBrush(x, z, r, on, twin) { setRing(V.rings[0], x, z, r, on); if (twin) setRing(V.rings[1], twin[0], twin[1], r, on); else V.rings[1].visible = false; }   // the twin ring, under symmetry
 export function showSelection(o) { if (o) setRing(V.sel, o.x, o.z, o.r + 1.5); else V.sel.visible = false; }
 export function showLine(a, b) {
   if (!a) { V.line.visible = false; return; }

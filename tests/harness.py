@@ -44,7 +44,7 @@ async def open_game(p, query='', w=1280, h=720, touch=False, init_script=None, p
             return await r.continue_()
         await r.abort()   # fonts and anything else external
 
-    await page.route('**/*', route)
+    await context.route('**/*', route)   # every tab in the context (tests open a second editor tab)
     await page.goto(BASE + page_file + query)
     await page.wait_for_function(ready, timeout=60000)
     return browser, page, errors

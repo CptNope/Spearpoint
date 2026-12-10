@@ -40,18 +40,44 @@ export function unpackBits(s, n) {
   return out;
 }
 // a map read from a file or the browser: the fields a game needs, with sane defaults, or an error saying what's wrong
+// whether a map can be played, as the reason it can't (or null). Maps come from other players as files and links, so
+// everything is checked: shapes, sizes, ranges and counts, and every name is plain text (the pages always show it as
+// text, too)
+const LIMITS = { trees: 4000, rocks: 2000, bags: 200, bridges: 40, ore: 30 };
 export function checkMap(m) {
-  if (!m || typeof m !== 'object') return 'Not a map';
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return 'Not a map';
   if (m.format !== MAP_FORMAT) return `Map format ${m.format} isn't supported (this game reads format ${MAP_FORMAT})`;
   if (m.size !== 440 || m.seg !== 110) return 'Maps are 440 m with a 110-cell grid';
+  if (typeof m.name !== 'string' || !m.name.trim() || m.name.length > 40) return 'A map needs a name of up to 40 characters';
+  if (m.blurb !== undefined && (typeof m.blurb !== 'string' || m.blurb.length > 200)) return 'The map\'s description is too long (200 characters at most)';
+  const N1 = m.seg + 1, half = m.size / 2, edge = half - 24;
+  // terrain: exactly one height per grid point, in range
   if (typeof m.heights !== 'string') return 'The map has no terrain';
+  let H; try { H = b64dec(m.heights); } catch (e) { return 'The map\'s terrain is damaged'; }
+  if (H.length !== N1 * N1 * 2) return 'The map\'s terrain is the wrong size';
+  const I = new Int16Array(H.buffer, H.byteOffset, N1 * N1); for (let k = 0; k < I.length; k++) if (I[k] < -5000 || I[k] > 8000) return 'The map\'s terrain goes out of range (−50 m to 80 m)';
+  if (m.water !== null && m.water !== undefined) {
+    if (typeof m.water !== 'object' || !Number.isFinite(m.water.level) || m.water.level < -20 || m.water.level > 40 || typeof m.water.wet !== 'string') return 'The map\'s water is malformed';
+    try { if (b64dec(m.water.wet).length > Math.ceil(N1 * N1 / 8)) return 'The map\'s water is the wrong size'; } catch (e) { return 'The map\'s water is damaged'; }
+  }
+  if (m.cliff !== undefined && typeof m.cliff !== 'string') return 'The map\'s cliffs are malformed';
+  if (m.cliff) try { if (b64dec(m.cliff).length > Math.ceil((m.size / 2) ** 2 / 8)) return 'The map\'s cliffs are the wrong size'; } catch (e) { return 'The map\'s cliffs are damaged'; }
+  // bases, points and ore
   if (!Array.isArray(m.bases) || m.bases.length !== 2) return 'A map needs two bases';
   if (!Array.isArray(m.points) || m.points.length !== 3) return 'A map needs three capture points (A, B and C)';
+  if (m.points.map(p => p && p.n).sort().join('') !== 'ABC') return 'The capture points must be named A, B and C';
   if (!Array.isArray(m.ore) || m.ore.length < 2) return 'A map needs at least two ore fields';
-  const inside = q => q && Number.isFinite(q.x) && Number.isFinite(q.z) && Math.abs(q.x) <= 196 && Math.abs(q.z) <= 196;
+  if (m.ore.length > LIMITS.ore) return `A map can have at most ${LIMITS.ore} ore fields`;
+  const inside = q => q && Number.isFinite(q.x) && Number.isFinite(q.z) && Math.abs(q.x) <= edge && Math.abs(q.z) <= edge;
   if (![...m.bases, ...m.points, ...m.ore].every(inside)) return 'Bases, capture points and ore must be on the map, 24 m in from the edge';
-  for (const k of ['trees', 'rocks', 'bags']) if (m[k] !== undefined && !(Array.isArray(m[k]) && m[k].every(t => Array.isArray(t) && t.every(Number.isFinite)))) return `The map's ${k} list is malformed`;
-  if (m.bridges !== undefined && !(Array.isArray(m.bridges) && m.bridges.every(b => ['x0', 'z0', 'x1', 'z1', 'w'].every(k => Number.isFinite(b[k]))))) return "The map's bridges are malformed";
+  if (m.vs2 !== undefined && !(m.vs2 && Array.isArray(m.vs2.bases) && m.vs2.bases.length === 2 && Array.isArray(m.vs2.ore) && m.vs2.ore.length >= 1 && m.vs2.ore.length <= 4 && [...m.vs2.bases, ...m.vs2.ore].every(inside))) return 'The map\'s 1v2 bases are malformed';
+  // cover, scenery and bridges
+  const rows = (k, n, ok) => m[k] === undefined || (Array.isArray(m[k]) && m[k].length <= LIMITS[k] && m[k].every(t => Array.isArray(t) && t.length === n && t.every(Number.isFinite) && Math.abs(t[0]) <= half && Math.abs(t[1]) <= half && ok(t)));
+  if (!rows('trees', 4, t => t[2] >= 0.3 && t[2] <= 4)) return `The map's trees are malformed (at most ${LIMITS.trees})`;
+  if (!rows('rocks', 4, t => t[2] >= 0.3 && t[2] <= 5)) return `The map's rocks are malformed (at most ${LIMITS.rocks})`;
+  if (!rows('bags', 3, () => true)) return `The map's sandbags are malformed (at most ${LIMITS.bags})`;
+  if (m.bridges !== undefined && !(Array.isArray(m.bridges) && m.bridges.length <= LIMITS.bridges && m.bridges.every(b => b && ['x0', 'z0', 'x1', 'z1', 'w'].every(k => Number.isFinite(b[k]))
+    && b.w >= 2 && b.w <= 10 && Math.hypot(b.x1 - b.x0, b.z1 - b.z0) >= 8 && Math.hypot(b.x1 - b.x0, b.z1 - b.z0) <= 200 && [b.x0, b.z0, b.x1, b.z1].every(v => Math.abs(v) <= half)))) return 'The map\'s bridges are malformed (2–10 m wide, 8–200 m long)';
   return null;
 }
 
@@ -70,7 +96,7 @@ export async function encodeLink(m) {
     let d = H[k] - (i && j ? a + b - c : i ? a : b), u = d < 0 ? -2 * d - 1 : 2 * d;
     while (u >= 128) { bytes.push(128 | (u & 127)); u >>>= 7; } bytes.push(u);
   }
-  const rest = { ...m, heights: '' }; delete rest.draft; delete rest.key;
+  const rest = { ...m, heights: '' }; delete rest.draft; delete rest.key; delete rest.rev; delete rest.saved;   // this browser's bookkeeping
   const json = new TextEncoder().encode(JSON.stringify(rest)), head = new Uint8Array(4);
   new DataView(head.buffer).setUint32(0, json.length, true);
   const all = new Uint8Array(4 + json.length + bytes.length); all.set(head); all.set(json, 4); all.set(bytes, 4 + json.length);

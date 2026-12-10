@@ -60,9 +60,11 @@ const ROWS = [
   ['ai', 'Enemy commander', [...Object.entries(PERSONALITIES).map(([k, p]) => [k, p.name, p.blurb]), ['random', 'Random', 'One of the four, revealed when the match ends.']]],
   ['credits', 'Starting credits', START_CREDITS.map(([v, n]) => [v, n, `${v.toLocaleString('en-US')} credits each.`])],
 ];
+// map names and descriptions can come from other players (links, files), so they're always text, never markup
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export function buildSetup(el) {
   el.innerHTML = ROWS.map(([k, label, opts]) => `<div class="skrow${opts.length > 5 || (k === 'map' && opts.length > 3) ? ' many' : ''}" data-row="${k}"><span class="sklab">${label}</span><div class="seg" role="radiogroup" aria-label="${label}">` +
-    opts.map(([v, n]) => `<button type="button" role="radio" data-k="${k}" data-v="${v}"${String(v).startsWith('custom:') ? ' class="mine" title="Made in the map editor"' : ''}>${n}</button>`).join('') + `</div><span class="skhint"></span></div>`).join('');
+    opts.map(([v, n]) => `<button type="button" role="radio" data-k="${k}" data-v="${esc(v)}"${String(v).startsWith('custom:') ? ' class="mine" title="Made in the map editor"' : ''}>${esc(n)}</button>`).join('') + `</div><span class="skhint"></span></div>`).join('');
   const show = () => ROWS.forEach(([k, , opts]) => {
     const row = el.querySelector(`[data-row="${k}"]`);
     row.querySelectorAll('button').forEach(b => { const on = String(SETUP[k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });

@@ -29,8 +29,12 @@ body.editor{user-select:none}
 #eopts .row output{font-variant-numeric:tabular-nums;color:var(--dim);text-align:right;font-size:13px}
 #eopts .row input[type=range]{width:100%;accent-color:var(--gold)}
 #eopts .row.checks{display:flex;gap:16px;margin-top:6px}
+#eopts .row.checks.wrap{flex-wrap:wrap;row-gap:4px}
+#eopts select{min-width:168px}
 #eopts .row.checks label{display:flex;align-items:center;gap:6px;cursor:pointer}
 #eopts .row.checks input{accent-color:var(--gold);width:16px;height:16px}
+#eopts select{background:rgba(255,255,255,.07);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font:14px Barlow,sans-serif}
+#eopts select option{background:#1b2026}
 #eopts .help{margin:8px 0 0;font-size:13px;color:var(--dim);min-height:2.9em}
 #eopts.nobrush .brushonly{display:none}
 

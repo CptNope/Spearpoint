@@ -51,6 +51,7 @@ initCodex();   // the encyclopedia (ADR 0045): from the start screen or the paus
     try { history.replaceState(null, '', `${location.pathname}?map=custom:${LINKED.id}`); } catch (e) { /* the address is cosmetic */ }
     note(`Playing "${LINKED.map.name}" from a link.${kept ? ' It\'s in your maps now.' : ' (The browser is out of room to keep a copy.)'}`);
   } else if (LINK_ERROR) note(`That map link couldn't be opened: ${LINK_ERROR}.`);
+  if (new URLSearchParams(location.search).has('loadfailed')) note('That saved game is damaged and couldn\'t be loaded. Here\'s a fresh match on its map.');
   const file = document.querySelector('#loadMapFile');
   document.querySelector('#loadMap').addEventListener('click', () => file.click());
   file.addEventListener('change', () => {
@@ -92,7 +93,16 @@ function setupBase(team) {
 }
 // a saved game (ADR 0044): ?load=slot restores it into the freshly built world instead of setting up the bases
 const LOADED = (() => { const slot = new URLSearchParams(location.search).get('load'); return slot ? read(slot) : null; })();
-if (LOADED) restore(LOADED); else for (let t = 0; t < TEAMS; t++) setupBase(t);
+// a save that can't be restored (damaged inside) starts the page over on its map, with a note, rather than leaving a
+// half-built match
+const sound = () => {   // what the match needs to run: real squads of real units with positions, buildings with numbers
+  const num = v => Number.isFinite(v), pt = p => p && num(p.x) && num(p.y) && num(p.z);
+  const ok = G.squads.every(q => q && Array.isArray(q.units) && q.units.every(u => u && pt(u.p) && num(u.hp)))
+    && G.units.every(u => u && u.sq && Array.isArray(u.sq.units) && pt(u.p) && num(u.hp)) && G.buildings.every(b => b && num(b.x) && num(b.z) && num(b.hp));
+  if (!ok) throw new Error('the saved game is damaged');
+};
+if (LOADED) { try { restore(LOADED); sound(); } catch (e) { console.error(e); const q = new URLSearchParams(location.search); q.delete('load'); q.set('loadfailed', '1'); location.replace(`${location.pathname}?${q}`); } }
+if (!LOADED) for (let t = 0; t < TEAMS; t++) setupBase(t);
 if (TUTORIAL && !LOADED) setupTutorial();   // the tutorial (ADR 0046): no enemy commander, an enemy team on point C
 for (const u of G.units) syncUnit(u, 0);
 

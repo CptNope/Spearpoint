@@ -19,6 +19,10 @@ body.editor{user-select:none}
 #etools{position:fixed;left:10px;top:70px;z-index:3;width:178px;padding:6px 8px;max-height:calc(100vh - 250px);overflow:auto}
 #etools h4{margin:6px 4px 2px;font:600 11px 'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 #etools h4:first-child{margin-top:2px}
+#etools.two,#etools.three{columns:2;column-gap:6px;width:356px;overflow-y:hidden}
+#etools.three{columns:3;width:510px}
+#etools.two h4,#etools.three h4{break-after:avoid}
+#etools.two button,#etools.three button{break-inside:avoid;min-height:25px;padding:2px 8px;font-size:13px}
 #etools button{display:flex;width:100%;align-items:center;gap:8px;background:transparent;border:1px solid transparent;border-radius:7px;padding:3px 8px;text-align:left;font-size:14px;min-height:28px}
 #etools button:hover{background:rgba(255,255,255,.06)}
 #etools button.on{background:rgba(255,207,90,.14);border-color:rgba(255,207,90,.55)}
@@ -74,6 +78,12 @@ body.editor{user-select:none}
 #eProps button[data-act=del]{color:var(--red)}
 #eopts .mini.on{background:rgba(255,207,90,.14);border-color:rgba(255,207,90,.55)}
 #eopts select#eGrid{min-width:80px}
+#eopts select#ePaint{min-width:0;width:100%}
+#eopts .row .span{grid-column:1 / -1;display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}
+#eopts .row .span input{accent-color:var(--gold);width:16px;height:16px}
+#edlg .sizes{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+#edlg .sizes label{display:flex;align-items:center;gap:6px;cursor:pointer}
+#edlg .sizes input{accent-color:var(--gold)}
 #eBoxSel{position:fixed;z-index:4;border:1.5px dashed #9be7ff;background:rgba(155,231,255,.1);pointer-events:none}
 #etoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:6;padding:9px 16px;font-size:14px;max-width:min(560px,90vw)}
 

@@ -2,7 +2,7 @@
 // themselves are in edit.js; drawing is in view.js.
 import { THREE, renderer, scene, camera, sun, SUN, sky, resize, setShadow, clamp } from '../engine.js';
 import { BUILTIN_MAPS, CUSTOM_MAPS_KEY, LINKED, LINK_ERROR } from '../config.js';
-import { checkMap, encodeLink } from '../mapdata.js';
+import { checkMap, encodeLink, SIZES } from '../mapdata.js';
 import * as E from './edit.js';
 import * as VW from './view.js';
 
@@ -70,12 +70,14 @@ function open(map, opts = {}) {
   $('#eName').value = S.m.name || ''; $('#eBlurb').value = S.m.blurb || '';
   if (opts.sym) E.setSymmetry(S, opts.sym); else if (opts.mirror !== undefined) E.toggleMirror(S, opts.mirror);   // otherwise whatever the map already follows
   $('#eSym').value = S.sym;
-  $('#eLevel').value = S.waterLevel; showLevel();
+  $('#eLevel').value = S.waterLevel; showLevel(); poolSig = ''; showPools();
   if (opts.dirty) S.dirty = true;
   if (opts.rev !== undefined) S.rev = opts.rev;
   otherTab = false;
   VW.showSelection(null); VW.showLine(null);
+  S.paint = +$('#ePaint').value; S.plateauRise = +$('#eRise').value; S.cliffEdges = $('#eCliffEdges').checked;
   check(); state(); saveDraft(); VW.showGrid(gridStep); select([]);
+  VW.cam.x = clamp(VW.cam.x, -S.T.HALF, S.T.HALF); VW.cam.z = clamp(VW.cam.z, -S.T.HALF, S.T.HALF); VW.cam.dist = Math.min(VW.cam.dist, S.T.SIZE * 0.85);
 }
 function boot() {
   const q = new URLSearchParams(location.search), key = q.get('map');
@@ -116,15 +118,27 @@ function setTool(k) {
   document.querySelectorAll('#etools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === k));
   const t = E.TOOLS[k];
   $('#eopts').classList.toggle('nobrush', !t.brush);
-  document.querySelector('.strengthrow').classList.toggle('gone', !['raise', 'lower', 'smooth', 'flatten'].includes(k));
+  document.querySelector('.strengthrow').classList.toggle('gone', !['raise', 'lower', 'smooth', 'flatten', 'roughen', 'plateau'].includes(k));
+  $('#ePaintRow').classList.toggle('gone', k !== 'paint'); $('#ePlateauRow').classList.toggle('gone', k !== 'plateau');
+  if (k === 'ramp') $('#eopts').classList.remove('nobrush');   // a ramp is as wide as the brush
   $('#eHelp').textContent = t.help + (S && S.mirror && k !== 'select' ? ` Copied to its twin spot (${E.SYMS[S.sym].name.toLowerCase()}).` : '');
   if (k !== 'select') select([]);
   VW.showBox(null); regionStart = null;
 }
 const brushR = () => +$('#eSize').value, strength = () => +$('#eStr').value;
 function showLevel() { const v = +$('#eLevel').value; $('#eLevelV').textContent = (v < 0 ? '−' : '') + Math.abs(v) + ' m'; }
+// the water levels to pick from (rebuilt only when they change)
+let poolSig = '';
+function showPools() {
+  if (!S) return; S.T.compactLevels();
+  const m = v => (v < 0 ? '−' : '') + Math.abs(v) + ' m', sig = S.T.levels.join(',') + '|' + E.pickedLevel(S), sel = $('#ePool');
+  if (sig === poolSig) return; poolSig = sig;
+  sel.innerHTML = S.T.levels.map((v, k) => `<option value="${k}">Level ${k + 1}: ${m(v)}</option>`).join('') + `<option value="-1">${S.T.levels.length >= 8 ? 'New level (the map has 8)' : 'New level'}</option>`;
+  sel.value = String(E.pickedLevel(S));
+}
 function state() {
   if (!S) return;
+  showPools();
   const st = $('#eState');
   st.textContent = (S.dirty ? 'Unsaved' : S.id ? 'Saved in this browser' : S.from ? 'Shipped map: save to keep a copy' : '')
     + (otherTab ? ' · changed in another tab' : '') + (!draftOk && S.dirty ? ' · no backup: browser storage is full' : '');
@@ -177,15 +191,17 @@ function openDialog() {
   });
 }
 function newDialog() {
-  dialog('New map', `<div class="list">
-    <div class="item"><div class="grow"><b>Rolling hills</b><small>Gentle mirrored hills, the usual bases, points and ore</small></div><button data-new="hills">Create</button></div>
+  const sizes = Object.entries(SIZES).map(([k, z]) => `<label><input type="radio" name="nsize" value="${k}"${k === 'standard' ? ' checked' : ''}> ${z.name}</label>`).join('');
+  dialog('New map', `<h4>Size</h4><div class="sizes">${sizes}</div><p>Small maps make short, close matches; large ones leave room to manoeuvre. The size is fixed once the map is made.</p><div class="list">
+    <div class="item"><div class="grow"><b>Rolling hills</b><small>Gentle hills, the usual bases, points and ore</small></div><button data-new="hills">Create</button></div>
     <div class="item"><div class="grow"><b>Flat field</b><small>Level ground to shape from scratch</small></div><button data-new="flat">Create</button></div>
-    <div class="item"><div class="grow"><b>From a shipped map</b><small>Start from Valley, River crossing or Mountain pass</small></div><button data-new="ship">Choose</button></div></div>`, b => {
+    <div class="item"><div class="grow"><b>From a shipped map</b><small>Start from Valley, River crossing or Mountain pass (standard size)</small></div><button data-new="ship">Choose</button></div></div>`, b => {
     on(b, 'click', e => {
       const k = e.target.dataset.new; if (!k) return;
       if (k === 'ship') return openDialog();
       if (!leaveOk()) return;
-      open(E.blankMap(k), { mirror: true, dirty: true }); closeDialog();
+      const size = (b.querySelector('input[name=nsize]:checked') || {}).value || 'standard';
+      open(E.blankMap(k, size), { mirror: true, dirty: true }); closeDialog(); VW.cam.x = 0; VW.cam.z = 0; VW.cam.dist = S.T.SIZE * 0.75;
     });
   });
 }
@@ -361,6 +377,13 @@ on(cv, 'pointerdown', e => {
     return;
   }
   if (tool === 'region') { regionStart = g; return; }
+  if (tool === 'ramp') {   // bottom, then top
+    if (!bridgeStart) { bridgeStart = g; return; }
+    E.snapshot(S);
+    if (E.ramp(S, bridgeStart.x, bridgeStart.z, g.x, g.z, brushR())) { VW.refreshAll(); touched(); }
+    else { S.undo.pop(); toast('A ramp needs its two ends at least 4 m apart.'); }
+    bridgeStart = null; VW.showLine(null); return;
+  }
   if (tool === 'bridge') {
     const gs = snapped(g, e);
     if (!bridgeStart) { bridgeStart = gs; return; }
@@ -370,7 +393,7 @@ on(cv, 'pointerdown', e => {
     bridgeStart = null; VW.showLine(null); return;
   }
   E.snapshot(S);
-  if (t.brush) { stroke = { x: g.x, z: g.z, target: S.T.hgt(g.x, g.z), acc: 0, any: false, snap: S.undo.length - 1 }; return; }
+  if (t.brush) { stroke = { x: g.x, z: g.z, target: S.T.hgt(g.x, g.z), acc: 0, any: false, snap: S.undo.length - 1, box: [g.x, g.z, g.x, g.z] }; return; }
   const gs = snapped(g, e);
   if (E.place(S, tool, gs.x, gs.z)) { VW.refreshObjects(); touched(); }
   else S.undo.pop();
@@ -384,8 +407,8 @@ on(cv, 'pointermove', e => {
     return;
   }
   const g = ground(e); hover = g;
-  if (g) $('#eCoord').textContent = `x ${snapped(g, e).x.toFixed(0)}  z ${snapped(g, e).z.toFixed(0)}  height ${S.T.hgt(g.x, g.z).toFixed(1)} m${S.T.terrainBlocked(g.x, g.z) ? '  · impassable' : S.T.level !== null && S.T.wetAt(g.x, g.z) && S.T.hgt(g.x, g.z) < S.T.level ? '  · ford' : ''}`;
-  if (stroke && g) { stroke.x = g.x; stroke.z = g.z; }
+  if (g) $('#eCoord').textContent = `x ${snapped(g, e).x.toFixed(0)}  z ${snapped(g, e).z.toFixed(0)}  height ${S.T.hgt(g.x, g.z).toFixed(1)} m${S.T.terrainBlocked(g.x, g.z) ? '  · impassable' : S.T.levelAt(g.x, g.z) !== null && S.T.hgt(g.x, g.z) < S.T.levelAt(g.x, g.z) ? `  · ford (water at ${S.T.levelAt(g.x, g.z)} m)` : ''}`;
+  if (stroke && g) { stroke.x = g.x; stroke.z = g.z; const b = stroke.box; b[0] = Math.min(b[0], g.x); b[1] = Math.min(b[1], g.z); b[2] = Math.max(b[2], g.x); b[3] = Math.max(b[3], g.z); }
   if (boxSel) { const r = cv.getBoundingClientRect(); boxSel.x1 = e.clientX - r.left; boxSel.y1 = e.clientY - r.top; drawBoxSel(); }
   if (regionStart && g) VW.showBox(regionStart, g);
   if (drag && g) {
@@ -396,7 +419,7 @@ on(cv, 'pointermove', e => {
     if (sels.some(o => o.kind === 'bridge')) VW.refreshBridges();
     VW.refreshObjects(); touched();
   }
-  if (bridgeStart && g) VW.showLine(bridgeStart, g);
+  if (bridgeStart && g) VW.showLine(bridgeStart, g);   // a bridge or a ramp being drawn
 });
 function pointerUp(e) {
   touches.delete(e.pointerId); if (touches.size < 2) gesture = null;
@@ -423,8 +446,11 @@ on(cv, 'pointercancel', pointerUp);
 on(cv, 'wheel', e => { e.preventDefault(); VW.cam.dist = clamp(VW.cam.dist * Math.exp(e.deltaY * 0.0012), 25, 520); }, { passive: false });
 function endStroke() {
   if (!stroke) return;
-  if (!stroke.any) S.undo.pop();
-  else { VW.refreshWaterMesh(); VW.refreshBridges(); VW.refreshObjects(); touched(); }
+  if (!stroke.any) { S.undo.pop(); if (tool === 'water' && S.T.levels.length >= 8) toast('A map has at most 8 water levels: paint at one of the levels it already has.'); }
+  else {
+    if (tool === 'plateau' && S.cliffEdges) { const R = brushR(), b = stroke.box; E.cliffSteep(S, b[0] - R - 4, b[1] - R - 4, b[2] + R + 4, b[3] + R + 4); VW.refreshGround(); }   // its steep sides become cliffs
+    VW.refreshWaterMesh(); VW.refreshBridges(); VW.refreshObjects(); touched();
+  }
   stroke = null;
 }
 // one step of the held brush
@@ -439,13 +465,13 @@ function applyStroke(dt) {
   if (!span) return;
   stroke.any = true; S.dirty = true; S.version++;
   VW.refreshGround(span);
-  if ((tool === 'water' || tool === 'dry' || S.T.level !== null) && performance.now() - waterT > 150) { waterT = performance.now(); VW.refreshWaterMesh(); }
+  if ((tool === 'water' || tool === 'dry' || S.T.levels.length) && performance.now() - waterT > 150) { waterT = performance.now(); VW.refreshWaterMesh(); }
 }
 // move the view: px pixels to the right on screen, py down
 function pan(px, py) {
   const k = VW.cam.dist * 0.0016, fx = Math.sin(VW.cam.yaw), fz = Math.cos(VW.cam.yaw), rx = -fz, rz = fx;
-  VW.cam.x = clamp(VW.cam.x + (rx * px - fx * py) * k, -240, 240);
-  VW.cam.z = clamp(VW.cam.z + (rz * px - fz * py) * k, -240, 240);
+  VW.cam.x = clamp(VW.cam.x + (rx * px - fx * py) * k, -S.T.HALF - 20, S.T.HALF + 20);
+  VW.cam.z = clamp(VW.cam.z + (rz * px - fz * py) * k, -S.T.HALF - 20, S.T.HALF + 20);
 }
 function gestureState() { const [a, b] = [...touches.values()]; return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; }
 function applyGesture() {
@@ -494,12 +520,16 @@ function mirror() {
 on($('#eSize'), 'input', () => { $('#eSizeV').textContent = brushR() + ' m'; });
 on($('#eStr'), 'input', () => { $('#eStrV').textContent = Math.round(strength() * 100) + '%'; });
 let levelSnap = false;
-on($('#eLevel'), 'input', () => { if (!levelSnap) { E.snapshot(S); levelSnap = true; } E.setWaterLevel(S, +$('#eLevel').value); showLevel(); VW.refreshGround(); VW.refreshWaterMesh(); E.changed(S); touched(); });
+on($('#eLevel'), 'input', () => { if (!levelSnap) { E.snapshot(S); levelSnap = true; } E.setWaterLevel(S, +$('#eLevel').value); showLevel(); showPools(); VW.refreshGround(); VW.refreshWaterMesh(); E.changed(S); touched(); });
 on($('#eLevel'), 'change', () => { levelSnap = false; });
+on($('#ePool'), 'change', () => { E.pickLevel(S, +$('#ePool').value); $('#eLevel').value = S.waterLevel; showLevel(); showPools(); });
 on($('#eSym'), 'change', mirror);
 on($('#ePads'), 'change', () => { S.levelPads = $('#ePads').checked; });
 on($('#eBlocked'), 'change', check);
 on($('#eGrid'), 'change', () => { gridStep = +$('#eGrid').value; VW.showGrid(gridStep); });
+on($('#ePaint'), 'change', () => { S.paint = +$('#ePaint').value; });
+on($('#eRise'), 'input', () => { S.plateauRise = +$('#eRise').value; $('#eRiseV').textContent = S.plateauRise + ' m'; });
+on($('#eCliffEdges'), 'change', () => { S.cliffEdges = $('#eCliffEdges').checked; });
 on($('#eTop'), 'click', topView);
 on($('#eProps'), 'change', e => { const k = e.target.dataset.p; if (k) setFromPanel(k, parseFloat(e.target.value)); });
 on($('#eProps'), 'click', e => { if (e.target.dataset.act === 'del') deleteSelection(); });
@@ -525,7 +555,15 @@ scene.fog.near = 500; scene.fog.far = 1300;
 resize(); addEventListener('resize', () => resize());
 buildTools(); boot(); setTool('select');
 // the tool list takes the height above the options panel (which grows and shrinks with each tool's help)
-const fitTools = () => { const o = $('#eopts').getBoundingClientRect(), t = $('#etools').getBoundingClientRect(); $('#etools').style.maxHeight = Math.max(140, o.top - t.top - 10) + 'px'; };
+// the tool list fits the space above the options panel; when it would have to scroll on a wide screen, it goes to two columns
+const fitTools = () => {
+  const el = $('#etools'), o = $('#eopts').getBoundingClientRect(), t = el.getBoundingClientRect();
+  el.style.maxHeight = Math.max(140, o.top - t.top - 10) + 'px';
+  el.classList.remove('two', 'three'); el.style.width = '';
+  if (innerWidth <= 900 || el.scrollHeight <= el.clientHeight + 2) return;
+  for (const c of ['two', 'three']) { el.classList.remove('two', 'three'); el.classList.add(c); if (el.scrollWidth <= el.clientWidth + 2) return; }
+  el.classList.remove('two', 'three');   // too short even for three: one column that scrolls
+};
 try { new ResizeObserver(fitTools).observe($('#eopts')); } catch (e) { /* older browsers: the CSS limit applies */ }
 on(window, 'resize', fitTools); fitTools();
 let last = performance.now();

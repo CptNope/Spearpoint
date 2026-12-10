@@ -21,7 +21,8 @@ An editor can't edit formulas. And a map someone paints by hand has no formula a
 
 **Terrain:**
 - **Heights:** the 111 × 111 grid of terrain vertices (4 m apart), stored as 16-bit centimetres in base64. This is exactly what is drawn.
-- **Water:** either none, or one surface level plus a bitset of the vertices where it is drawn. Water only shows where the ground is below that level, so a painted area can be generous and the shoreline still follows the ground.
+- **Water:** either none, or one surface level plus a bitset of the vertices where it is drawn. Water only shows where the ground is below that level, so a painted area can be generous and the shoreline still follows the ground. *Amended by [ADR 0055](0055-editor-tools-and-sizes.md):* a map can have up to 8 levels, stored as `{ levels, at }` with a level index per vertex. One level keeps this form.
+- **Paint and size** (*added by ADR 0055*): an optional ground paint byte per vertex, and the size, which is small (320 m), standard (440 m, the grid above) or large (560 m).
 - **Cliffs:** a bitset over the 2 m nav cells, marking impassable ground such as ridges and rock faces.
 - **Bridges:** straight segments `{x0, z0, x1, z1, w}`, at any heading, not just north–south.
 

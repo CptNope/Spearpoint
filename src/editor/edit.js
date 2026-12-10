@@ -1,7 +1,7 @@
 // Map editor: the map being edited and every change to it (ADR 0051). No DOM and no drawing here: ui.js and view.js
 // call these. Terrain edits go straight into the live terrain's arrays (terrain.js); objects are the map's own lists.
 import { makeTerrain, levelPad, BASE_PAD, POINT_PAD } from '../terrain.js';
-import { MAP_FORMAT, VS2_DEFAULT, checkMap, packHeights } from '../mapdata.js';
+import { MAP_FORMAT, vs2Default, checkMap, packHeights, SIZES } from '../mapdata.js';
 import { clamp, smooth } from '../engine.js';
 
 export const TOOLS = {
@@ -11,7 +11,10 @@ export const TOOLS = {
   lower: { name: 'Lower', group: 'Terrain', key: '2', brush: true, help: 'Hold to lower the ground.' },
   smooth: { name: 'Smooth', group: 'Terrain', key: '3', brush: true, help: 'Evens out bumps and steps.' },
   flatten: { name: 'Flatten', group: 'Terrain', key: '4', brush: true, help: 'Levels the ground to the height where you start.' },
-  water: { name: 'Water', group: 'Water', key: '5', brush: true, help: 'Paints where water is drawn. It shows only where the ground is below the water level, so lower the ground for a river bed. Water 0.6 m deep or more can\'t be crossed; shallower is a ford.' },
+  roughen: { name: 'Roughen', group: 'Terrain', key: 'J', brush: true, help: 'Adds bumps and hollows: natural-looking ground.' },
+  plateau: { name: 'Plateau', group: 'Terrain', key: 'L', brush: true, help: 'Builds a flat-topped rise, the plateau height above where you start. With cliff edges on, its steep sides become cliffs: leave a gap or a ramp to get up.' },
+  ramp: { name: 'Ramp', group: 'Terrain', key: 'U', help: 'Click the bottom, then the top: the ground between becomes an even slope, as wide as the brush.' },
+  water: { name: 'Water', group: 'Water', key: '5', brush: true, help: 'Paints water at the water level below (up to 8 levels on a map: lakes and rivers at different heights). It shows only where the ground is below its level, so lower the ground for a bed. 0.6 m deep or more can\'t be crossed; shallower is a ford.' },
   dry: { name: 'Dry', group: 'Water', key: '6', brush: true, help: 'Removes water.' },
   cliff: { name: 'Cliff', group: 'Cliffs', key: '7', brush: true, help: 'Marks ground nothing can cross: ridges and rock faces. It draws as rock.' },
   uncliff: { name: 'Clear cliff', group: 'Cliffs', key: '8', brush: true, help: 'Makes cliff ground passable again.' },
@@ -21,6 +24,7 @@ export const TOOLS = {
   trees: { name: 'Trees', group: 'Scenery', key: 'T', brush: true, help: 'Hold to plant trees. They block movement and sight.' },
   rocks: { name: 'Rocks', group: 'Scenery', key: 'K', help: 'Click to place a rock.' },
   erase: { name: 'Erase scenery', group: 'Scenery', key: 'X', brush: true, help: 'Removes trees and rocks under the brush.' },
+  paint: { name: 'Paint ground', group: 'Scenery', key: 'N', brush: true, help: 'Paints roads, sand, rock or meadow on the ground. It changes only how the ground looks.' },
 };
 
 // symmetry: every edit is copied to its twin spot, so neither side gets better ground. Rotate turns the map half a turn
@@ -39,15 +43,16 @@ const copy = o => JSON.parse(JSON.stringify(o));
 const r2 = v => Math.round(v * 100) / 100;
 
 // a new map: flat or rolling ground (point-symmetric), the usual bases, points and ore, no scenery
-export function blankMap(kind = 'flat') {
-  const N1 = 111, H = new Float32Array(N1 * N1);
+export function blankMap(kind = 'flat', sizeKey = 'standard') {
+  const Z = SIZES[sizeKey] || SIZES.standard, N1 = Z.seg + 1, half = Z.size / 2, f = Z.size / 440, H = new Float32Array(N1 * N1), sc = v => Math.round(v * f);
   for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++) {
-    const x = i * 4 - 220, z = j * 4 - 220;
+    const x = i * 4 - half, z = j * 4 - half;
     H[j * N1 + i] = kind === 'hills' ? 3.5 * Math.cos(0.021 * x + 0.013 * z) + 2.2 * Math.sin(0.017 * x) * Math.sin(0.023 * z) + 1.4 * Math.cos(0.043 * x - 0.037 * z) : 1;
   }
-  const m = { format: MAP_FORMAT, name: 'New map', blurb: '', size: 440, seg: 110, bases: [{ x: 0, z: -170 }, { x: 0, z: 170 }],
-    points: [{ n: 'A', x: -110, z: 0 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: 110, z: 0 }],
-    ore: [{ x: 58, z: -148 }, { x: -58, z: 148 }, { x: -66, z: -62 }, { x: 66, z: 62 }], heights: packHeights(H), water: null, cliff: '', bridges: [], bags: [], trees: [], rocks: [] };
+  // the bases, points and ore of the shipped maps, scaled to the size
+  const m = { format: MAP_FORMAT, name: 'New map', blurb: '', size: Z.size, seg: Z.seg, bases: [{ x: 0, z: -sc(170) }, { x: 0, z: sc(170) }],
+    points: [{ n: 'A', x: -sc(110), z: 0 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: sc(110), z: 0 }],
+    ore: [{ x: sc(58), z: -sc(148) }, { x: -sc(58), z: sc(148) }, { x: -sc(66), z: -sc(62) }, { x: sc(66), z: sc(62) }], heights: packHeights(H), water: null, cliff: '', bridges: [], bags: [], trees: [], rocks: [] };
   if (kind === 'hills') { const T = makeTerrain(m); for (const b of m.bases) levelPad(T, b.x, b.z, 40, BASE_PAD); for (const p of m.points) levelPad(T, p.x, p.z, 12, POINT_PAD); Object.assign(m, T.pack()); }
   return m;
 }
@@ -56,7 +61,7 @@ export function blankMap(kind = 'flat') {
 export function openMap(map, { id = null, from = null } = {}) {
   const m = copy(map);
   for (const k of ['bridges', 'bags', 'trees', 'rocks']) m[k] = m[k] || [];
-  const S = { m, T: makeTerrain(m), id, from, sym: 'rotate', levelPads: true, waterLevel: m.water ? m.water.level : -2.5, undo: [], redo: [], dirty: false, version: 0, rev: map.rev || 0 };
+  const S = { m, T: makeTerrain(m), id, from, sym: 'rotate', levelPads: true, waterLevel: m.water ? (Array.isArray(m.water.levels) ? m.water.levels[0] : m.water.level) : -2.5, paint: 1, plateauRise: 8, cliffEdges: true, undo: [], redo: [], dirty: false, version: 0, rev: map.rev || 0 };
   Object.defineProperty(S, 'mirror', { get: () => S.sym !== 'off' });   // any symmetry at all
   S.sym = detectSymmetry(S);
   return S;
@@ -70,15 +75,16 @@ export function mapOf(S) {
 }
 
 /* ---------- undo ---------- */
+const state = S => ({ G: S.T.G.slice(), WET: S.T.WET.slice(), CLIFF: S.T.CLIFF.slice(), PAINT: S.T.PAINT.slice(), levels: S.T.levels.slice(), m: copy(S.m) });
 export function snapshot(S) {
-  S.undo.push({ G: S.T.G.slice(), WET: S.T.WET.slice(), CLIFF: S.T.CLIFF.slice(), level: S.T.level, m: copy(S.m) });
+  S.undo.push(state(S));
   if (S.undo.length > 40) S.undo.shift();
   S.redo.length = 0;
 }
 function restore(S, from, to) {
   const s = from.pop(); if (!s) return false;
-  to.push({ G: S.T.G.slice(), WET: S.T.WET.slice(), CLIFF: S.T.CLIFF.slice(), level: S.T.level, m: copy(S.m) });
-  S.T.G.set(s.G); S.T.WET.set(s.WET); S.T.CLIFF.set(s.CLIFF); S.T.level = s.level; S.m = s.m;
+  to.push(state(S));
+  S.T.G.set(s.G); S.T.WET.set(s.WET); S.T.CLIFF.set(s.CLIFF); S.T.PAINT.set(s.PAINT); S.T.levels = s.levels.slice(); S.m = s.m;
   syncTerrain(S); changed(S); return true;
 }
 export const undo = S => restore(S, S.undo, S.redo);
@@ -104,7 +110,8 @@ function span(S, bx, bz, R) {
 // one step of a terrain brush; returns the vertex span changed (to redraw), or null
 export function brush(S, tool, bx, bz, R, strength, dt, target) {
   if (!ok(bx, bz, R, strength, dt) || R <= 0) return null;
-  if (tool === 'flatten' && !ok(target)) return null;
+  if ((tool === 'flatten' || tool === 'plateau') && !ok(target)) return null;
+  if (tool === 'plateau' && !ok(S.plateauRise)) return null;
   const { G, WET, CLIFF, N1, CELL, HALF, CNN } = S.T, Y = symOf(S);
   if (tool === 'cliff' || tool === 'uncliff') {
     const v = tool === 'cliff' ? 1 : 0, lo = (c, r) => clamp(Math.floor((c - r + HALF) / 2), 0, CNN - 1), hi = (c, r) => clamp(Math.ceil((c + r + HALF) / 2), 0, CNN - 1);
@@ -115,29 +122,106 @@ export function brush(S, tool, bx, bz, R, strength, dt, target) {
   }
   const sp = span(S, bx, bz, R), [i0, j0, i1, j1] = sp;
   if (tool === 'water' || tool === 'dry') {
-    if (tool === 'water' && S.T.level === null) S.T.level = S.waterLevel;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (weight(S, i * CELL - HALF, j * CELL - HALF, bx, bz, R) > 0.25) WET[j * N1 + i] = tool === 'water' ? 1 : 0;
-    if (!WET.some(v => v)) S.T.level = null;
+    const v = tool === 'water' ? levelIndex(S, S.waterLevel) : 0; if (v < 0) return null;   // a ninth level: refused
+    if (tool === 'water') S.newLevel = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (weight(S, i * CELL - HALF, j * CELL - HALF, bx, bz, R) > 0.25) WET[j * N1 + i] = v;
+    return [i0 - 1, j0 - 1, i1 + 1, j1 + 1];
+  }
+  if (tool === 'paint') {
+    const v = clamp(S.paint | 0, 0, 4);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (weight(S, i * CELL - HALF, j * CELL - HALF, bx, bz, R) > 0.3) S.T.PAINT[j * N1 + i] = v;
     return [i0 - 1, j0 - 1, i1 + 1, j1 + 1];
   }
   const rate = strength * dt * 6;   // metres a second at the centre, at full strength
   const old = tool === 'smooth' ? G.slice() : null;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const k = j * N1 + i, w = weight(S, i * CELL - HALF, j * CELL - HALF, bx, bz, R); if (!w) continue;
+    const k = j * N1 + i, w = weight(S, i * CELL - HALF, j * CELL - HALF, bx, bz, R); if (!w) continue; const was = G[k];
     if (tool === 'raise') G[k] += rate * w;
     else if (tool === 'lower') G[k] -= rate * w;
     else if (tool === 'flatten') G[k] += (target - G[k]) * clamp(rate * w * 0.5, 0, 1);
+    else if (tool === 'roughen') G[k] += (bump(S, i, j) - 0.5) * rate * w * 1.6;
+    else if (tool === 'plateau') { const top = target + clamp(S.plateauRise, 2, 20), ww = clamp((w - 0.15) * 3, 0, 1); G[k] += (top - G[k]) * clamp(ww * clamp(rate * 0.6, 0.05, 1), 0, 1); if (ww >= 1 && Math.abs(G[k] - top) < 0.6) G[k] = top; }
     else if (tool === 'smooth') {
       let s = 0, n = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < N1 && jj < N1) { s += old[jj * N1 + ii]; n++; } }
       G[k] += (s / n - G[k]) * clamp(rate * w * 0.4, 0, 1);
     }
-    G[k] = clamp(G[k], -30, 60);
+    G[k] = Number.isFinite(G[k]) ? clamp(G[k], -30, 60) : was;   // a bad value never reaches the map
   }
   S.T.resetDecks();
   return [i0 - 1, j0 - 1, i1 + 1, j1 + 1];
 }
-// the water level for the whole map
-export function setWaterLevel(S, v) { if (!ok(v)) return; v = clamp(v, -20, 40); S.waterLevel = v; if (S.T.level !== null) S.T.level = v; }
+// a water level's index (1..8) for painting, adding the level if it's new; -1 if the map already has eight
+function levelIndex(S, v) {
+  const T = S.T; let k = T.levels.findIndex(l => Math.abs(l - v) < 0.01);
+  if (k >= 0) return k + 1;
+  T.compactLevels(); if (T.levels.length >= 8) return -1;
+  T.levels.push(v); return T.levels.length;
+}
+// the selected water level: the slider moves the water at that level (every pool at it), and the water brush paints at it.
+// With "new level" picked (S.newLevel), the slider only sets the level the next water goes in at.
+export function setWaterLevel(S, v) {
+  if (!ok(v)) return; v = r2(clamp(v, -20, 40)); const T = S.T;
+  T.compactLevels(); const k = S.newLevel ? -1 : T.levels.findIndex(l => Math.abs(l - S.waterLevel) < 0.01);
+  if (k >= 0) { T.levels[k] = v; T.compactLevels(); }   // moving onto another level merges the two
+  S.waterLevel = v;
+}
+// pick which water level the slider and brush work on: an index into the map's levels, or -1 for a new level
+export function pickLevel(S, k) {
+  S.T.compactLevels();
+  if (k >= 0 && k < S.T.levels.length) { S.newLevel = false; S.waterLevel = S.T.levels[k]; } else S.newLevel = true;
+}
+// the selected level's index (-1: a new level)
+export function pickedLevel(S) { return S.newLevel ? -1 : S.T.levels.findIndex(l => Math.abs(l - S.waterLevel) < 0.01); }
+// roughen's bumps: fixed per grid vertex (so strokes build on each other), and the same at a vertex and its twin
+function bump(S, i, j) {
+  const Y = symOf(S), n = S.T.SEG; let a = i, b = j;
+  if (Y) { const [ti, tj] = Y.vtx(i, j, n); if (tj * (n + 1) + ti < b * (n + 1) + a) { a = ti; b = tj; } }
+  let h = Math.imul(a * 374761393 + b * 668265263, 1274126177) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177);
+  const v1 = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  return 0.6 * v1 + 0.4 * (0.5 + 0.5 * Math.sin(a * 0.9 + b * 0.4) * Math.cos(b * 0.7 - a * 0.3));
+}
+// after a plateau stroke: steep ground in the stroke's box becomes cliff (cells whose corners differ by 2.5 m or more)
+export function cliffSteep(S, x0, z0, x1, z1) {
+  if (!ok(x0, z0, x1, z1)) return;
+  const T = S.T, Y = symOf(S), H0 = S.T.HALF; [x0, z0, x1, z1] = [x0, z0, x1, z1].map(v => clamp(v, -H0, H0));
+  const boxes = [[x0, z0, x1, z1]];
+  if (Y) { const [a, b] = Y.pt(x0, z0), [c, d] = Y.pt(x1, z1); boxes.push([a, b, c, d]); }
+  for (const [a, b, c, d] of boxes) for (let z = Math.min(b, d); z <= Math.max(b, d); z += 2) for (let x = Math.min(a, c); x <= Math.max(a, c); x += 2) {
+    const i = Math.floor((x + T.HALF) / 2), j = Math.floor((z + T.HALF) / 2); if (i < 0 || j < 0 || i >= T.CNN || j >= T.CNN) continue;
+    const cx = i * 2 - T.HALF + 1, cz = j * 2 - T.HALF + 1, hs = [T.hgt(cx - 1, cz - 1), T.hgt(cx + 1, cz - 1), T.hgt(cx - 1, cz + 1), T.hgt(cx + 1, cz + 1)];
+    if (Math.max(...hs) - Math.min(...hs) >= 2.5) T.CLIFF[j * T.CNN + i] = 1;
+  }
+  if (Y) for (const [a, b, c, d] of boxes) evenOut(S, Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d));   // keep cliffs exactly symmetric
+}
+// a ramp: the ground along a strip from a to b becomes an even slope between their heights, R wide, easing out at the
+// sides and ends; the twin strip too
+export function ramp(S, ax, az, bx, bz, R) {
+  if (!ok(ax, az, bx, bz, R) || R <= 0 || Math.hypot(bx - ax, bz - az) < 4) return false;
+  if (![ax, az, bx, bz].every(v => Math.abs(v) <= S.T.HALF)) return false;   // both ends on the map
+  R = Math.min(R, 40);
+  const T = S.T, Y = symOf(S), ha = T.hgt(ax, az), hb = T.hgt(bx, bz);
+  const boxes = [];
+  const strip = (ax, az, bx, bz) => {
+    boxes.push([Math.min(ax, bx) - R - 8, Math.min(az, bz) - R - 8, Math.max(ax, bx) + R + 8, Math.max(az, bz) + R + 8]);
+    const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, C = T.CELL, H = T.HALF;
+    const i0 = clamp(Math.floor((Math.min(ax, bx) - R - 4 + H) / C), 0, T.SEG), i1 = clamp(Math.ceil((Math.max(ax, bx) + R + 4 + H) / C), 0, T.SEG);
+    const j0 = clamp(Math.floor((Math.min(az, bz) - R - 4 + H) / C), 0, T.SEG), j1 = clamp(Math.ceil((Math.max(az, bz) + R + 4 + H) / C), 0, T.SEG);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = i * C - H, z = j * C - H, t = (x - ax) * ux + (z - az) * uz, d = Math.abs((x - ax) * uz - (z - az) * ux);
+      const over = Math.max(0, -t, t - L), w = (d < R * 0.6 ? 1 : 1 - smooth(clamp((d - R * 0.6) / (R * 0.4), 0, 1))) * (1 - smooth(clamp(over / 6, 0, 1)));
+      if (w > 0) { const k = j * T.N1 + i; T.G[k] = clamp(T.G[k] + (ha + (hb - ha) * clamp(t / L, 0, 1) - T.G[k]) * w, -30, 60); }
+    }
+    // the ramp cuts through cliffs on its way up (so it can climb a cliff-edged plateau)
+    for (let z = Math.min(az, bz) - R; z <= Math.max(az, bz) + R; z += 2) for (let x = Math.min(ax, bx) - R; x <= Math.max(ax, bx) + R; x += 2) {
+      const ci = Math.floor((x + H) / 2), cj = Math.floor((z + H) / 2); if (ci < 0 || cj < 0 || ci >= T.CNN || cj >= T.CNN) continue;
+      const cx = ci * 2 - H + 1, cz = cj * 2 - H + 1, t = (cx - ax) * ux + (cz - az) * uz, d = Math.abs((cx - ax) * uz - (cz - az) * ux);
+      if (d < R * 0.6 && t > -2 && t < L + 2) T.CLIFF[cj * T.CNN + ci] = 0;
+    }
+  };
+  strip(ax, az, bx, bz);
+  if (Y) { const [cx, cz] = Y.pt(ax, az), [dx, dz] = Y.pt(bx, bz); strip(cx, cz, dx, dz); for (const b of boxes) evenOut(S, ...b); }   // where the two strips meet
+  T.resetDecks(); changed(S); return true;
+}
 
 /* ---------- objects ---------- */
 // every object the select tool can pick, as { kind, list, i, x, z }
@@ -150,8 +234,8 @@ export function objects(S) {
   m.rocks.forEach((t, i) => out.push({ kind: 'rocks', i, x: t[0], z: t[1], r: Math.max(2, t[2] * 1.2) }));
   m.trees.forEach((t, i) => out.push({ kind: 'trees', i, x: t[0], z: t[1], r: 2 }));
   m.bridges.forEach((b, i) => out.push({ kind: 'bridge', i, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, r: Math.max(4, Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2) }));
-  (m.vs2 || VS2_DEFAULT).bases.forEach((b, i) => out.push({ kind: 'vs2base', i, x: b.x, z: b.z, r: 10 }));
-  (m.vs2 || VS2_DEFAULT).ore.forEach((o, i) => out.push({ kind: 'vs2ore', i, x: o.x, z: o.z, r: 9 }));
+  (m.vs2 || vs2Default(m.size)).bases.forEach((b, i) => out.push({ kind: 'vs2base', i, x: b.x, z: b.z, r: 10 }));
+  (m.vs2 || vs2Default(m.size)).ore.forEach((o, i) => out.push({ kind: 'vs2ore', i, x: o.x, z: o.z, r: 9 }));
   return out;
 }
 const PRIO = { point: 0, base: 1, vs2base: 2, ore: 3, vs2ore: 4, bridge: 5, bags: 6, rocks: 7, trees: 8 };
@@ -170,8 +254,8 @@ export function pick(S, x, z) {
 // the map before anything can change them (the defaults themselves are shared by every map)
 const pos = (S, o) => {
   const m = S.m;
-  if ((o.kind === 'vs2base' || o.kind === 'vs2ore') && !m.vs2) m.vs2 = copy(VS2_DEFAULT);
-  const v2 = m.vs2 || VS2_DEFAULT;
+  if ((o.kind === 'vs2base' || o.kind === 'vs2ore') && !m.vs2) m.vs2 = copy(vs2Default(m.size));
+  const v2 = m.vs2 || vs2Default(m.size);
   if (o.kind === 'base') return m.bases[o.i]; if (o.kind === 'point') return m.points[o.i]; if (o.kind === 'ore') return m.ore[o.i];
   if (o.kind === 'vs2base') return v2.bases[o.i]; if (o.kind === 'vs2ore') return v2.ore[o.i];
   return null;
@@ -293,7 +377,7 @@ export function plant(S, bx, bz, R) {
   let n = 0;
   for (let k = 0; k < 3; k++) {
     const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * R, x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d;
-    if (S.m.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 4.5) || S.T.terrainBlocked(x, z) || (S.T.level !== null && S.T.wetAt(x, z) && S.T.hgt(x, z) < S.T.level + 0.5)) continue;
+    if (S.m.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 4.5) || S.T.terrainBlocked(x, z) || (S.T.levelAt(x, z) !== null && S.T.hgt(x, z) < S.T.levelAt(x, z) + 0.5)) continue;
     if (place(S, 'trees', x, z)) n++;
   }
   return n;
@@ -376,7 +460,7 @@ export function validate(S) {
   m.ore.forEach((o, i) => { if (!veh.some(s => at(s, o.x, o.z, 10))) warnings.push(`${label.ore(i)} can't be reached by harvesters`); });
   m.bases.forEach((b, i) => { if (!m.ore.some(o => Math.hypot(o.x - b.x, o.z - b.z) < 90 && at(veh[i], o.x, o.z, 10))) warnings.push(`${label.base(i)} has no ore field its harvesters can reach within 90 m`); });
   // 1v2's enemy bases (the map's own spots, or the defaults)
-  (m.vs2 || VS2_DEFAULT).bases.forEach((b, i) => { if (T.terrainBlocked(b.x, b.z) || !at(veh[0], b.x, b.z, 30)) warnings.push(`1v2 base ${i + 1} is on blocked ground or out of vehicles' reach: move it with the Select tool, or 1v2 won't play well here`); });
+  (m.vs2 || vs2Default(m.size)).bases.forEach((b, i) => { if (T.terrainBlocked(b.x, b.z) || !at(veh[0], b.x, b.z, 30)) warnings.push(`1v2 base ${i + 1} is on blocked ground or out of vehicles' reach: move it with the Select tool, or 1v2 won't play well here`); });
   // play
   const lumpy = b => { let lo = Infinity, hi = -Infinity; for (let a = 0; a < 6.28; a += 0.3) for (const d of [0, 10, 20, 30]) { const x = b.x + Math.sin(a) * d, z = b.z + Math.cos(a) * d; if (Math.abs(x) > T.EDGE - 10 || Math.abs(z) > T.EDGE - 10) continue; const y = T.hgt(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); } return hi - lo; };   // the build area inside the edge
   m.bases.forEach((b, i) => { const d = lumpy(b); if (d > 3) warnings.push(`${label.base(i)}'s ground rises ${d.toFixed(0)} m: buildings need level ground`); });
@@ -392,7 +476,7 @@ export function isMirrored(S, mode = S.sym === 'off' ? 'rotate' : S.sym) {
   const Y = SYMS[mode]; if (!Y) return false;
   const { G, N1 } = S.T, n = N1 - 1;
   const W = S.T.WET, C = S.T.CLIFF, CN = S.T.CNN;
-  for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++) { const [a, b] = Y.vtx(i, j, n); if (Math.abs(G[j * N1 + i] - G[b * N1 + a]) > 0.05 || W[j * N1 + i] !== W[b * N1 + a]) return false; }
+  for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++) { const [a, b] = Y.vtx(i, j, n); if (Math.abs(G[j * N1 + i] - G[b * N1 + a]) > 0.05 || W[j * N1 + i] !== W[b * N1 + a] || S.T.PAINT[j * N1 + i] !== S.T.PAINT[b * N1 + a]) return false; }
   for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const [a, b] = Y.vtx(i, j, CN - 1); if (C[j * CN + i] !== C[b * CN + a]) return false; }   // water and cliffs too
   const pairs = (list, xy) => list.every(a => { const [tx, tz] = Y.pt(...xy(a)); return list.some(b => Math.hypot(xy(b)[0] - tx, xy(b)[1] - tz) < 0.6); });
   const m = S.m, p = o => [o.x, o.z], t = o => [o[0], o[1]];
@@ -472,8 +556,8 @@ export function copyRegion(S, x0, z0, x1, z1) {
   const j0 = clamp(Math.round((Math.min(z0, z1) + H) / C), 0, T.SEG), j1 = clamp(Math.round((Math.max(z0, z1) + H) / C), 0, T.SEG);
   if (i1 - i0 < 2 || j1 - j0 < 2) return null;
   const w = i1 - i0 + 1, h = j1 - j0 + 1, cx = ((i0 + i1) / 2) * C - H, cz = ((j0 + j1) / 2) * C - H;
-  const heights = new Float32Array(w * h), wet = new Uint8Array(w * h);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j0 + j) * T.N1 + i0 + i; heights[j * w + i] = T.G[k]; wet[j * w + i] = T.WET[k]; }
+  const heights = new Float32Array(w * h), wet = new Float32Array(w * h), paint = new Uint8Array(w * h);   // wet: the water's level, or NaN
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j0 + j) * T.N1 + i0 + i; heights[j * w + i] = T.G[k]; wet[j * w + i] = T.WET[k] ? T.levels[T.WET[k] - 1] : NaN; paint[j * w + i] = T.PAINT[k]; }
   const cliff = []; for (let z = j0 * C - H; z < j1 * C - H; z += 2) for (let x = i0 * C - H; x < i1 * C - H; x += 2) if (T.cliffAt(x + 1, z + 1)) cliff.push([x + 1 - cx, z + 1 - cz]);
   const xa = i0 * C - H, xb = i1 * C - H, za = j0 * C - H, zb = j1 * C - H, inBox = (x, z) => x >= xa && x <= xb && z >= za && z <= zb;
   const objs = [];
@@ -481,7 +565,7 @@ export function copyRegion(S, x0, z0, x1, z1) {
     const [x, z] = kind === 'ore' ? [d.x, d.z] : kind === 'bridge' ? [(d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2] : d;
     if (inBox(x, z)) objs.push(shift({ kind, data: copy(d) }, -cx, -cz));
   }
-  return { objs, terrain: { w, h, heights, wet, cliff, level: T.level }, cx, cz };
+  return { objs, terrain: { w, h, heights, wet, paint, cliff }, cx, cz };
 }
 function centre(its) { let x = 0, z = 0; for (const it of its) { const [a, b] = at(it); x += a; z += b; } return [x / its.length, z / its.length]; }
 const at = it => it.kind === 'ore' ? [it.data.x, it.data.z] : it.kind === 'bridge' ? [(it.data.x0 + it.data.x1) / 2, (it.data.z0 + it.data.z1) / 2] : [it.data[0], it.data[1]];
@@ -518,9 +602,9 @@ export function paste(S, clip, x, z) {
   const full = Object.entries(need).some(([k, n]) => S.m[CLIP_KINDS[k]].length + n > LIM[k]);
   if (!full) for (const p of fits) S.m[CLIP_KINDS[p.kind]].push(p.data);
   for (const [sx, sz, f] of spots) if (clip.terrain) pasteTerrain(S, clip.terrain, sx, sz, f);
-  if (clip.terrain && clip.terrain.level !== null && T.level === null) T.level = clip.terrain.level;
-  // a paste that overlaps its own twin (across the centre or the midline) would depend on which went first: even it out
-  if (clip.terrain && Y && spots.length === 2) { const r = Math.max(clip.terrain.w, clip.terrain.h) * C / 2 + C * 2; for (const [sx, sz] of spots) evenOut(S, sx - r, sz - r, sx + r, sz + r); }
+  // a paste that overlaps its own twin (across the centre or the midline) would depend on which went first, and one centred
+  // on its own twin spot goes in only once, as copied: even both out
+  if (clip.terrain && Y) { const r = Math.max(clip.terrain.w, clip.terrain.h) * C / 2 + C * 2; for (const [sx, sz] of spots) evenOut(S, sx - r, sz - r, sx + r, sz + r); }
   T.resetDecks(); syncTerrain(S); changed(S);
   return full ? 0 : fits.length;
 }
@@ -533,7 +617,8 @@ function pasteTerrain(S, t, cx, cz, f) {
     const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i > T.SEG || j > T.SEG) continue;
     const [lx, lz] = f(di, dj), si = Math.round(lx + hw), sj = Math.round(lz + hh); if (si < 0 || sj < 0 || si >= t.w || sj >= t.h) continue;
     const edge = si === 0 || sj === 0 || si === t.w - 1 || sj === t.h - 1, k = j * T.N1 + i, v = t.heights[sj * t.w + si];
-    T.G[k] = clamp(edge ? (T.G[k] + v) / 2 : v, -30, 60); if (!edge) T.WET[k] = t.wet[sj * t.w + si];
+    T.G[k] = clamp(edge ? (T.G[k] + v) / 2 : v, -30, 60);
+    if (!edge) { const L = t.wet[sj * t.w + si], li = Number.isFinite(L) ? levelIndex(S, L) : 0; if (li >= 0) T.WET[k] = li; T.PAINT[k] = t.paint[sj * t.w + si]; }
   }
   // cliffs: the clip's cells, through the same transform, and nothing else inside the box
   const box = (x, z) => { const [lx, lz] = f(x - cx, z - cz); return Math.abs(lx) < hw * C && Math.abs(lz) < hh * C; };
@@ -550,7 +635,7 @@ function evenOut(S, x0, z0, x1, z1) {
   const i0 = clamp(Math.floor((x0 + H) / C), 0, n), i1 = clamp(Math.ceil((x1 + H) / C), 0, n), j0 = clamp(Math.floor((z0 + H) / C), 0, n), j1 = clamp(Math.ceil((z1 + H) / C), 0, n);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const [a, b] = Y.vtx(i, j, n), k = j * T.N1 + i, t = b * T.N1 + a; if (k === t) continue;
-    const v = (T.G[k] + T.G[t]) / 2; T.G[k] = T.G[t] = v; T.WET[k] = T.WET[t] = T.WET[k] | T.WET[t];
+    const v = (T.G[k] + T.G[t]) / 2; T.G[k] = T.G[t] = v; T.WET[k] = T.WET[t] = Math.max(T.WET[k], T.WET[t]); T.PAINT[k] = T.PAINT[t] = Math.max(T.PAINT[k], T.PAINT[t]);
   }
   const N = T.CNN, c0 = clamp(Math.floor((x0 + H) / 2), 0, N - 1), c1 = clamp(Math.ceil((x1 + H) / 2), 0, N - 1), d0 = clamp(Math.floor((z0 + H) / 2), 0, N - 1), d1 = clamp(Math.ceil((z1 + H) / 2), 0, N - 1);
   for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) { const [a, b] = Y.vtx(i, j, N - 1), k = j * N + i, t = b * N + a; T.CLIFF[k] = T.CLIFF[t] = T.CLIFF[k] | T.CLIFF[t]; }

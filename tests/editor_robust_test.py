@@ -31,15 +31,15 @@ from harness import open_game
 
 ED = dict(page_file='editor.html', ready='() => !!(window.__editor && window.__editor.S)')
 
-FUZZ = """async ([mode, n, seed, every = 50]) => {
+FUZZ = """async ([mode, n, seed, every = 50, size = 'standard']) => {
   const { E } = window.__editor, md = await import('./src/mapdata.js');
   let s = seed >>> 0; const R = () => ((s = (s + 0x6D2B79F5) >>> 0, (() => { let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; })()));
   Math.random = R;   // planting and rock sizes, reproducible
-  const m = E.blankMap('flat');
-  if (mode === 'mirror') m.ore = [{ x: 58, z: -148 }, { x: 58, z: 148 }, { x: -66, z: -62 }, { x: -66, z: 62 }];
+  const m = E.blankMap('flat', size), W = m.size;
+  const k = W / 440; if (mode === 'mirror') m.ore = [{ x: 58 * k, z: -148 * k }, { x: 58 * k, z: 148 * k }, { x: -66 * k, z: -62 * k }, { x: -66 * k, z: 62 * k }];
   const S = E.openMap(m); E.setSymmetry(S, mode);
-  const xy = () => R() < 0.06 ? [[NaN, 0], [Infinity, 5], [1e9, -1e9], [-0, -0], [220, 220], [-300, 50]][Math.floor(R() * 6)] : [(R() - 0.5) * 440, (R() - 0.5) * 440];
-  const tools = ['raise', 'lower', 'smooth', 'flatten', 'water', 'dry', 'cliff', 'uncliff'], kinds = ['ore', 'bags', 'rocks', 'trees'];
+  const xy = () => R() < 0.06 ? [[NaN, 0], [Infinity, 5], [1e9, -1e9], [-0, -0], [220, 220], [-300, 50]][Math.floor(R() * 6)] : [(R() - 0.5) * W, (R() - 0.5) * W];
+  const tools = ['raise', 'lower', 'smooth', 'flatten', 'water', 'dry', 'cliff', 'uncliff', 'roughen', 'plateau', 'paint'], kinds = ['ore', 'bags', 'rocks', 'trees'];
   const problems = [], t0 = performance.now(); let ops = 0, last = '';
   const verify = when => {
     const map = E.mapOf(S), err = md.checkMap(map); if (err) return problems.push(`${when}: map check: ${err}`);
@@ -50,7 +50,7 @@ FUZZ = """async ([mode, n, seed, every = 50]) => {
   for (let i = 0; i < n; i++) {
     const r = R(), [x, z] = xy(); ops++;
     try {
-      if (r < 0.32) { const tl = tools[Math.floor(R() * tools.length)]; last = `brush ${tl} ${x},${z}`; E.snapshot(S); E.brush(S, tl, x, z, R() < 0.03 ? -5 : 3 + R() * 30, R(), 0.05 + R() * 0.2, R() < 0.03 ? NaN : (R() - 0.5) * 20); }
+      if (r < 0.32) { const tl = tools[Math.floor(R() * tools.length)]; last = `brush ${tl} ${x},${z}`; E.snapshot(S); S.paint = Math.floor(R() * 5); S.plateauRise = 2 + R() * 18; E.brush(S, tl, x, z, R() < 0.03 ? -5 : 3 + R() * 30, R(), 0.05 + R() * 0.2, R() < 0.03 ? NaN : (R() - 0.5) * 20); }
       else if (r < 0.48) { const k = kinds[Math.floor(R() * 4)]; last = `place ${k} ${x},${z}`; E.snapshot(S); E.place(S, k, x, z, { s: R() * 6 }); }
       else if (r < 0.52) { const [x1, z1] = xy(); last = `bridge`; E.snapshot(S); E.place(S, 'bridge', 0, 0, { x0: x, z0: z, x1, z1, w: R() * 14 }); }
       else if (r < 0.58) { last = `plant ${x},${z}`; E.snapshot(S); E.plant(S, x, z, 4 + R() * 20); }
@@ -58,7 +58,11 @@ FUZZ = """async ([mode, n, seed, every = 50]) => {
       else if (r < 0.74) { const os = E.objects(S), o = os[Math.floor(R() * os.length)]; last = `move ${o.kind} ${o.i} -> ${x},${z}`; E.snapshot(S); E.moveTo(S, o, x, z); if (R() < 0.3) E.levelUnder(S, E.objects(S).find(q => q.kind === o.kind && q.i === o.i) || o); }
       else if (r < 0.80) { const os = E.objects(S), o = os[Math.floor(R() * os.length)]; last = `remove ${o.kind} ${o.i}`; E.snapshot(S); E.remove(S, o); }
       else if (r < 0.83) { const os = E.objects(S).filter(o => o.kind === 'bags'); if (os.length) { last = 'turn'; E.snapshot(S); E.turn(S, os[Math.floor(R() * os.length)], R() < 0.1 ? NaN : (R() - 0.5) * 7); } }
-      else if (r < 0.86) { last = 'level'; E.snapshot(S); E.setWaterLevel(S, R() < 0.1 ? NaN : (R() - 0.5) * 100); }
+      else if (r < 0.86) { last = 'level'; E.snapshot(S); if (R() < 0.4) E.pickLevel(S, Math.floor(R() * 10) - 1); E.setWaterLevel(S, R() < 0.1 ? NaN : (R() - 0.5) * 100); }
+      else if (r < 0.88) {   // ADR 0055: ramps, and cliffs along steep sides
+        E.snapshot(S); if (R() < 0.6) { const [x1, z1] = xy(); last = `ramp ${x},${z} -> ${x1},${z1}`; E.ramp(S, x, z, x1, z1, R() < 0.03 ? -3 : 3 + R() * 12); }
+        else { last = `cliffSteep ${x},${z}`; E.cliffSteep(S, x, z, x + R() * 80, z + R() * 80); }
+      }
       else if (r < 0.91) {   // precise editing (ADR 0054): properties, groups, copy and paste
         const os = E.objects(S), pickN = k => Array.from({ length: k }, () => os[Math.floor(R() * os.length)]), q = R(); E.snapshot(S);
         if (q < 0.25) { const o = os[Math.floor(R() * os.length)], ks = Object.keys(E.props(S, o)), k = ks[Math.floor(R() * ks.length)]; last = `setProp ${o.kind} ${k}`; E.setProp(S, o, k, R() < 0.05 ? NaN : (R() - 0.5) * 500); }
@@ -114,9 +118,10 @@ async def main():
         check(r == ['rotate', 'rotate'], f'a shipped map opens with its own symmetry, rotate ({r})')
 
         # ---------- fuzzing ----------
-        for mode, seed in (('rotate', 7), ('mirror', 11), ('off', 13)):
-            r = await page.evaluate(FUZZ, [mode, 3000, seed])
-            check(not r['problems'], f'fuzz {mode}: {r["ops"]} random and hostile edits keep the map valid, in range, on the map{" and " + mode + "-symmetric" if mode != "off" else ""} ({r["problems"] or r["counts"]})')
+        for mode, seed, size in (('rotate', 7, 'standard'), ('mirror', 11, 'standard'), ('off', 13, 'standard'), ('rotate', 17, 'small'), ('mirror', 19, 'large')):
+            r = await page.evaluate(FUZZ, [mode, 3000, seed, 50, size])
+            mode = mode if size == 'standard' else f'{mode} ({size})'
+            check(not r['problems'], f'fuzz {mode}: {r["ops"]} random and hostile edits keep the map valid, in range, on the map{" and " + mode.split()[0] + "-symmetric" if mode != "off" else ""} ({r["problems"] or r["counts"]})')
             check(r['same'], f'fuzz {mode}: undoing {r["undone"]} steps and redoing them gives exactly the same map')
             check(r['ms'] / r['ops'] < 25, f'fuzz {mode}: {r["ms"] / r["ops"]:.1f} ms an edit on average')
         check(not errors, f'fuzz: no page errors ({errors[:3]})')
@@ -231,4 +236,5 @@ async def main():
     sys.exit(1 if failures else 0)
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

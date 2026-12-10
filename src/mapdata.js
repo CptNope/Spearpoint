@@ -8,6 +8,10 @@
 //   vs2:     optional { bases, ore }: the two enemy bases and extra ore for 1v2 (otherwise the defaults below)
 export const MAP_FORMAT = 1;
 export const VS2_DEFAULT = { bases: [{ x: -110, z: 165 }, { x: 110, z: 165 }], ore: [{ x: 58, z: 148 }] };
+// map sizes (ADR 0055): the grid stays 4 m, so a size is its number of cells
+export const SIZES = { small: { size: 320, seg: 80, name: 'Small (320 m)' }, standard: { size: 440, seg: 110, name: 'Standard (440 m)' }, large: { size: 560, seg: 140, name: 'Large (560 m)' } };
+// the 1v2 enemy bases for a map without its own: the standard spots, scaled to the map's size
+export const vs2Default = size => { const f = (size || 440) / 440, sc = q => ({ x: Math.round(q.x * f), z: Math.round(q.z * f) }); return { bases: VS2_DEFAULT.bases.map(sc), ore: VS2_DEFAULT.ore.map(sc) }; };
 
 export function b64enc(u8) {
   let s = '';
@@ -47,7 +51,7 @@ const LIMITS = { trees: 4000, rocks: 2000, bags: 200, bridges: 40, ore: 30 };
 export function checkMap(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return 'Not a map';
   if (m.format !== MAP_FORMAT) return `Map format ${m.format} isn't supported (this game reads format ${MAP_FORMAT})`;
-  if (m.size !== 440 || m.seg !== 110) return 'Maps are 440 m with a 110-cell grid';
+  if (!Object.values(SIZES).some(z => z.size === m.size && z.seg === m.seg)) return 'Maps are 320, 440 or 560 m across, on a 4 m grid';
   if (typeof m.name !== 'string' || !m.name.trim() || m.name.length > 40) return 'A map needs a name of up to 40 characters';
   if (m.blurb !== undefined && (typeof m.blurb !== 'string' || m.blurb.length > 200)) return 'The map\'s description is too long (200 characters at most)';
   const N1 = m.seg + 1, half = m.size / 2, edge = half - 24;
@@ -57,8 +61,20 @@ export function checkMap(m) {
   if (H.length !== N1 * N1 * 2) return 'The map\'s terrain is the wrong size';
   const I = new Int16Array(H.buffer, H.byteOffset, N1 * N1); for (let k = 0; k < I.length; k++) if (I[k] < -5000 || I[k] > 8000) return 'The map\'s terrain goes out of range (−50 m to 80 m)';
   if (m.water !== null && m.water !== undefined) {
-    if (typeof m.water !== 'object' || !Number.isFinite(m.water.level) || m.water.level < -20 || m.water.level > 40 || typeof m.water.wet !== 'string') return 'The map\'s water is malformed';
-    try { if (b64dec(m.water.wet).length > Math.ceil(N1 * N1 / 8)) return 'The map\'s water is the wrong size'; } catch (e) { return 'The map\'s water is damaged'; }
+    const W = m.water, lvl = v => Number.isFinite(v) && v >= -20 && v <= 40;
+    if (typeof W !== 'object') return 'The map\'s water is malformed';
+    if (Array.isArray(W.levels)) {   // several levels: a byte per vertex, 0 dry or 1..8
+      if (!W.levels.length || W.levels.length > 8 || !W.levels.every(lvl) || typeof W.at !== 'string') return 'The map\'s water is malformed (up to 8 levels, −20 m to 40 m)';
+      let A; try { A = b64dec(W.at); } catch (e) { return 'The map\'s water is damaged'; }
+      if (A.length !== N1 * N1 || A.some(v => v > W.levels.length)) return 'The map\'s water is the wrong size';
+    } else {
+      if (!lvl(W.level) || typeof W.wet !== 'string') return 'The map\'s water is malformed';
+      try { if (b64dec(W.wet).length > Math.ceil(N1 * N1 / 8)) return 'The map\'s water is the wrong size'; } catch (e) { return 'The map\'s water is damaged'; }
+    }
+  }
+  if (m.paint !== undefined) {
+    let P; try { P = typeof m.paint === 'string' ? b64dec(m.paint) : null; } catch (e) { P = null; }
+    if (!P || P.length !== N1 * N1 || P.some(v => v > 4)) return 'The map\'s paint is damaged';
   }
   if (m.cliff !== undefined && typeof m.cliff !== 'string') return 'The map\'s cliffs are malformed';
   if (m.cliff) try { if (b64dec(m.cliff).length > Math.ceil((m.size / 2) ** 2 / 8)) return 'The map\'s cliffs are the wrong size'; } catch (e) { return 'The map\'s cliffs are damaged'; }

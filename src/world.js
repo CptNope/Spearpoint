@@ -13,7 +13,7 @@ export const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed 
 export const T = makeTerrain(MAP, { extraBases: MAP.vs2bases || [] });
 const PADS = T.PADS;
 export const WATER = T.level, BRIDGES = T.BRIDGES;
-export const { wetAt, cliffAt, terrainBlocked, onBridge, sightY, hgt, groundY, groundColor } = T;
+export const { wetAt, levelAt, cliffAt, terrainBlocked, onBridge, sightY, hgt, groundY, groundColor } = T;
 
 /* ---------- obstacles (trees, rocks, buildings) ---------- */
 export const OBS = [];
@@ -280,7 +280,7 @@ function inst(geo, mat, list, fn, shadow = true) {
 }
 function clearSpot(x, z, pad) {
   if (Math.abs(x) > EDGE - 6 || Math.abs(z) > EDGE - 6) return false;
-  if (terrainBlocked(x, z) || (WATER !== null && hgt(x, z) < WATER + 0.8) || onBridge(x, z, pad + 3)) return false;
+  if (terrainBlocked(x, z) || (levelAt(x, z) !== null && hgt(x, z) < levelAt(x, z) + 0.8) || onBridge(x, z, pad + 3)) return false;
   for (const f of PADS) if (Math.hypot(x - f.x, z - f.z) < f.r * (f.r > 50 ? 0.85 : 1) + pad) return false;
   for (const f of ORE) if (Math.hypot(x - f.x, z - f.z) < f.r + 6) return false;
   for (const o of OBS) if (Math.hypot(x - o.x, z - o.z) < o.r + 3) return false;
@@ -303,7 +303,7 @@ export function buildWorld() {
     const outer = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), flat(0xb39566)); outer.position.y = 9; scene.add(outer); }
 
   // the water's surface and the bridges (terrain.js); fog.js shares its fog texture and strength with the water
-  if (WATER !== null) { const water = waterMesh(T); water.material.userData.fogOfWar = true; scene.add(water); }
+  if (T.levels.length) { const water = waterMesh(T); water.material.userData.fogOfWar = true; scene.add(water); }
   const decks = bridgesMesh(T); if (decks) scene.add(decks);
 
   // trees and rocks, placed one by one in the map's data; any on a base pad or an ore field (1v2's extra bases and

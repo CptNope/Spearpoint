@@ -7,6 +7,25 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.17] — 2026-12-10
+
+More tools and map sizes in the map editor (ADR 0055): the last of three rounds of editor work.
+
+### Added
+- **Ramp (U):** click the bottom, then the top, for an even slope between them. It cuts through cliffs on its way.
+- **Roughen (J):** bumps that build up with each stroke, the same on both sides.
+- **Plateau (L):** a flat top 2–20 m above where you start. With **Cliff edges** on, its steep sides become cliffs, so it's high ground you reach by a ramp or a gap.
+- **Paint (N):** road, sand, rock or meadow ground, in the editor and the game.
+- **Water at up to 8 levels:** pick a level to move its water or paint more of it, or pick New level for water at another height. A lake on a plateau and a river below it can be on one map, each blocking and fording by its own depth.
+- **Map sizes:** small (320 m), standard (440 m) and large (560 m) in New map, with bases, points, ore and 1v2 spots scaled to fit.
+
+### Changed
+- **The water level slider** goes from −10 to 30 m.
+- **The tool list** goes to two or three columns when it wouldn't otherwise fit above the options.
+
+### Fixed
+- **A region pasted exactly on the centre** (or on the midline, mirrored) went in as copied and left the map out of symmetry. Found by the fuzzer.
+
 ## [1.0.0-alpha.16] — 2026-12-10
 
 Precise editing in the map editor (ADR 0054): the second of three rounds of editor work.

@@ -2,7 +2,7 @@
 // draw them. The game builds one at load (world.js); the map editor keeps one live and edits its arrays in place.
 import { THREE, clamp, lerp, smooth, sun } from './engine.js';
 import { merge as mergeParts } from './models.js';
-import { unpackHeights, unpackBits, packHeights, packBits } from './mapdata.js';
+import { unpackHeights, unpackBits, packHeights, packBits, b64enc, b64dec } from './mapdata.js';
 
 export const BASE_PAD = 72, POINT_PAD = 24;   // the level ground around bases and capture points
 
@@ -20,10 +20,15 @@ export function makeTerrain(map, { extraBases = [] } = {}) {
   const T = { SIZE, HALF, SEG, CELL, N1, EDGE, CNN };
   // the terrain grid's vertex heights, exactly as drawn
   const G = T.G = unpackHeights(map.heights, N1 * N1);
-  // water: a surface at one level over the marked vertices, shown wherever the ground is below it; cliffs: impassable
-  // cells at nav resolution (ridges, rock faces)
-  T.level = map.water ? map.water.level : null;
-  T.WET = unpackBits(map.water ? map.water.wet : '', N1 * N1);
+  // water: each vertex is dry (0) or belongs to one of up to eight water levels (1..8, into T.levels); the surface shows
+  // wherever the ground is below its level. A map with one level keeps the older form, { level, wet }. Cliffs: impassable
+  // cells at nav resolution (ridges, rock faces). Paint: what each vertex looks like (roads, sand, rock, meadow), for looks
+  const W = map.water;
+  T.levels = W ? (Array.isArray(W.levels) ? W.levels.slice() : [W.level]) : [];
+  T.WET = W && W.at !== undefined ? Uint8Array.from(b64dec(W.at).subarray(0, N1 * N1)) : unpackBits(W ? W.wet : '', N1 * N1);
+  if (T.WET.length < N1 * N1) { const w = new Uint8Array(N1 * N1); w.set(T.WET); T.WET = w; }
+  T.PAINT = new Uint8Array(N1 * N1); if (map.paint) T.PAINT.set(b64dec(map.paint).subarray(0, N1 * N1));
+  Object.defineProperty(T, 'level', { get: () => T.levels.length && T.WET.some(v => v) ? T.levels[0] : null });   // "is there water at all" (and the first level)
   T.CLIFF = unpackBits(map.cliff, CNN * CNN);
   T.BRIDGES = [];
   T.PADS = [];
@@ -40,11 +45,16 @@ export function makeTerrain(map, { extraBases = [] } = {}) {
     return u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
   };
   const hgt = T.hgt = terrainY;
-  const wetAt = T.wetAt = (x, z) => {
-    if (T.level === null) return false;
+  // the water level at a spot (from the corners of its grid cell: the highest of any that are wet), or null
+  const levelAt = T.levelAt = (x, z) => {
+    if (!T.levels.length) return null;
     const W = T.WET, fx = clamp((x + HALF) / CELL, 0, SEG), fz = clamp((z + HALF) / CELL, 0, SEG), i = Math.min(fx | 0, SEG - 1), j = Math.min(fz | 0, SEG - 1);
-    return !!(W[j * N1 + i] | W[j * N1 + i + 1] | W[(j + 1) * N1 + i] | W[(j + 1) * N1 + i + 1]);
+    const a = W[j * N1 + i], b = W[j * N1 + i + 1], c = W[(j + 1) * N1 + i], d = W[(j + 1) * N1 + i + 1];
+    if (!(a | b | c | d)) return null;
+    let L = -Infinity; for (const k of [a, b, c, d]) if (k && T.levels[k - 1] > L) L = T.levels[k - 1];
+    return L;
   };
+  const wetAt = T.wetAt = (x, z) => levelAt(x, z) !== null;
   const cliffAt = T.cliffAt = (x, z) => { const i = Math.floor((x + HALF) / 2), j = Math.floor((z + HALF) / 2); return i >= 0 && j >= 0 && i < CNN && j < CNN && T.CLIFF[j * CNN + i] === 1; };
   // on a bridge deck? (with a little margin past the rails, so nobody steps off the side into the river)
   const onBridge = T.onBridge = (x, z, m = 0) => {
@@ -58,9 +68,9 @@ export function makeTerrain(map, { extraBases = [] } = {}) {
     return lerp(b.y0, b.y1, t) + Math.sin(t * Math.PI) * 1.4;
   };
   T.resetDecks = () => { for (const b of T.BRIDGES) b.y0 = b.y1 = undefined; };
-  T.terrainBlocked = (x, z) => cliffAt(x, z) || (T.level !== null && wetAt(x, z) && hgt(x, z) < T.level - 0.6 && !onBridge(x, z));   // deep water can't be crossed
+  T.terrainBlocked = (x, z) => { if (cliffAt(x, z)) return true; const L = levelAt(x, z); return L !== null && hgt(x, z) < L - 0.6 && !onBridge(x, z); };   // deep water can't be crossed
   // the surface sight travels over: ground, water, or a bridge deck (fog, ADR 0041/0043)
-  T.sightY = (x, z) => { const b = onBridge(x, z); return Math.max(hgt(x, z), T.level !== null && wetAt(x, z) ? T.level : -Infinity, b ? deckY(b, x, z) : -Infinity); };
+  T.sightY = (x, z) => { const b = onBridge(x, z), L = levelAt(x, z); return Math.max(hgt(x, z), L !== null ? L : -Infinity, b ? deckY(b, x, z) : -Infinity); };
   T.groundY = (x, z) => {
     if (T.BRIDGES.length) { const b = onBridge(x, z); if (b) return Math.max(deckY(b, x, z), terrainY(x, z)); }   // walk on the deck (ADR 0043)
     return terrainY(x, z);
@@ -69,14 +79,17 @@ export function makeTerrain(map, { extraBases = [] } = {}) {
   // slopes, snow on high peaks, dirt on base pads and points, ore stains
   const cliffNear = (x, z) => { let n = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (cliffAt(x + i * 2, z + j * 2)) n++; return n / 25; };
   T.groundColor = (x, z, h, out) => {
-    const n = Math.sin(x * 0.3) * Math.cos(z * 0.27) * 0.5 + Math.sin(x * 0.07 + z * 0.05) * 0.5, W = T.level;
+    const n = Math.sin(x * 0.3) * Math.cos(z * 0.27) * 0.5 + Math.sin(x * 0.07 + z * 0.05) * 0.5, W = levelAt(x, z);
     out.copy(cGrass).lerp(cDry, clamp((h + 5) / 14 + n * 0.22, 0, 1));
     if (h > 7) out.lerp(cHigh, clamp((h - 7) / 7, 0, 1));
     // water: a teal bed, pale gravel in the shallows (shallow enough to see through), sand on the banks
-    if (W !== null && h < W + 1.2 && wetAt(x, z)) out.lerp(h < W - 0.6 ? cBed : h < W ? cFord : cSand, h < W - 0.6 ? clamp((W - h) / 2, 0.5, 1) : 0.75);
+    if (W !== null && h < W + 1.2) out.lerp(h < W - 0.6 ? cBed : h < W ? cFord : cSand, h < W - 0.6 ? clamp((W - h) / 2, 0.5, 1) : 0.75);
     const slope = Math.hypot(hgt(x + 2, z) - hgt(x - 2, z), hgt(x, z + 2) - hgt(x, z - 2)) / 4, rock = Math.max(cliffNear(x, z) * 1.4, (slope - 0.55) / 0.6);
     if (rock > 0) out.lerp(cRock, clamp(rock, 0, 0.9));
     if (h > 24) out.lerp(cSnow, clamp((h - 24) / 5, 0, 1));
+    // paint, from the nearest vertex: roads are a worn track, the rest take over the ground's colour
+    const p = T.PAINT[clamp(Math.round((z + HALF) / CELL), 0, SEG) * N1 + clamp(Math.round((x + HALF) / CELL), 0, SEG)];
+    if (p) out.lerp(PAINTS[p].col, PAINTS[p].k + n * 0.06);
     for (const f of T.PADS) { const d = Math.hypot(x - f.x, z - f.z), rr = f.r * (f.r > 50 ? 0.5 : 0.6); if (d < rr) out.lerp(cDirt, 0.7 * (1 - d / rr)); }
     for (const o of T.ore) { const d = Math.hypot(x - o.x, z - o.z); if (d < 16) out.lerp(cOre, 0.8 * (1 - d / 16)); }
     const e = Math.max(Math.abs(x), Math.abs(z));
@@ -84,11 +97,28 @@ export function makeTerrain(map, { extraBases = [] } = {}) {
     return out;
   };
   // the arrays back into the map's packed fields
-  T.pack = () => ({ heights: packHeights(G), water: T.level === null ? null : { level: T.level, wet: packBits(T.WET) }, cliff: packBits(T.CLIFF) });
+  // (levels nothing uses are dropped; one level keeps the older { level, wet } form; no paint, no paint field)
+  T.compactLevels = () => {
+    // levels at the same height are one level
+    const used = [...new Set(T.WET)].filter(Boolean).sort((a, b) => a - b), map = new Uint8Array(256), out = [];
+    for (const k of used) { const v = T.levels[k - 1], at = out.findIndex(l => Math.abs(l - v) < 0.01); if (at >= 0) map[k] = at + 1; else { out.push(v); map[k] = out.length; } }
+    T.levels = out; for (let k = 0; k < T.WET.length; k++) T.WET[k] = map[T.WET[k]];
+  };
+  T.pack = () => {
+    T.compactLevels();
+    const water = !T.levels.length ? null : T.levels.length === 1 ? { level: T.levels[0], wet: packBits(T.WET) } : { levels: T.levels.slice(), at: b64enc(T.WET) };
+    const out = { heights: packHeights(G), water, cliff: packBits(T.CLIFF) };
+    if (T.PAINT.some(v => v)) out.paint = b64enc(T.PAINT);
+    return out;
+  };
   for (const b of extraBases) levelPad(T, b.x, b.z, 40, BASE_PAD);   // 1v2's extra bases aren't part of a map's own terrain
   return T;
 }
 const cGrass = new THREE.Color(0x6f8045), cDry = new THREE.Color(0x98914f), cHigh = new THREE.Color(0xbc9c69), cDirt = new THREE.Color(0xa7875a), cOre = new THREE.Color(0x8a6a3a);
+// ground paint (ADR 0055): looks only. k is how much the paint takes over the ground's own colour
+export const PAINTS = [null,
+  { name: 'Road', col: new THREE.Color(0x8d7656), k: 0.82 }, { name: 'Sand', col: new THREE.Color(0xcdb888), k: 0.78 },
+  { name: 'Rock', col: new THREE.Color(0x7a746c), k: 0.85 }, { name: 'Meadow', col: new THREE.Color(0x56772f), k: 0.7 }];
 const cBed = new THREE.Color(0x2b5a66), cFord = new THREE.Color(0xcbb98a), cSand = new THREE.Color(0xb7a57a), cRock = new THREE.Color(0x7d7468), cSnow = new THREE.Color(0xe9ecef);
 
 /* ---------- meshes ---------- */
@@ -152,17 +182,18 @@ export function waterMesh(T) {
   return water;
 }
 export function refreshWater(T, water) {
-  const n = T.SEG * 2, n1 = n + 1, st = T.SIZE / n, pos = new Float32Array(n1 * n1 * 3), depth = new Float32Array(n1 * n1), idx = [], L = T.level === null ? 0 : T.level;
+  const n = T.SEG * 2, n1 = n + 1, st = T.SIZE / n, pos = new Float32Array(n1 * n1 * 3), depth = new Float32Array(n1 * n1), idx = [];
   for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) {
-    const x = i * st - T.HALF, z = j * st - T.HALF, k = j * n1 + i; pos[k * 3] = x; pos[k * 3 + 1] = L; pos[k * 3 + 2] = z;
-    depth[k] = T.wetAt(x, z) ? L - T.hgt(x, z) : -1;   // only the water's area: hollows beyond it stay dry
+    // each vertex at its own water's level (pools at different heights); dry ones only mark the edge
+    const x = i * st - T.HALF, z = j * st - T.HALF, k = j * n1 + i, L = T.levelAt(x, z); pos[k * 3] = x; pos[k * 3 + 1] = L === null ? T.hgt(x, z) : L; pos[k * 3 + 2] = z;
+    depth[k] = L === null ? -1 : L - T.hgt(x, z);   // only the water's area: hollows beyond it stay dry
   }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const a0 = j * n1 + i, a1 = a0 + 1, b0 = a0 + n1, b1 = b0 + 1;
     if (Math.max(depth[a0], depth[a1], depth[b0], depth[b1]) > 0) idx.push(a0, b0, a1, a1, b0, b1);
   }
   const g = water.geometry; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('depth', new THREE.BufferAttribute(depth, 1)); g.setIndex(idx);
-  water.visible = T.level !== null && idx.length > 0;
+  water.visible = idx.length > 0;
 }
 
 // bridges (ADR 0043): plank decks with kerbs, rails and posts, on stone piers; one merged mesh for them all

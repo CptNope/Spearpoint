@@ -3,7 +3,7 @@
 // "can this side see that spot?" is then one array lookup. Your side's grid also darkens the ground and the minimap.
 import { THREE, scene } from './engine.js';
 import { G } from './state.js';
-import { SIZE, HALF, terrain, sightY } from './world.js';
+import { SIZE, HALF, terrain, sightY, trees } from './world.js';
 import { VISION, side } from './config.js';
 
 export const FC = 4, NF = Math.round(SIZE / FC);   // 110 × 110 cells
@@ -33,11 +33,24 @@ export function eyeOf(e) {
 /* ---------- sight over terrain (ADR 0041) ----------
    Each eye casts rays outward over the grid, keeping the steepest angle to the ground seen so far along each ray. A cell
    is seen if something standing in it (TARGET metres tall: a soldier's head and shoulders) rises above that angle; ground behind a crest is hidden.
-   Terrain only: trees and structures don't block sight. Ground heights per cell are fixed, so they're sampled once. */
+   Woods thin sight out (#59): each cell holds how much of it the tree crowns cover, and a ray loses that much of its
+   reach crossing it, so you see a lone tree's far side, and a few metres into a wood but not through it, nor anyone
+   standing deep inside. An eye well above the canopy (on a hill or a tall structure) looks over it. Structures don't block
+   sight. Ground heights and trees are fixed, so both are sampled once. */
 const FH = new Float32Array(NF * NF);
 // over the river, sight skims the water, not the riverbed
 for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) FH[j * NF + i] = sightY(-HALF + (i + 0.5) * FC, -HALF + (j + 0.5) * FC);   // and over bridge decks (ADR 0043)
 const TARGET = 1.5, STEP = FC * 0.7, RAYS = new Map();
+// foliage: the share of each cell under tree crowns (a crown is about 1.6 m × the tree's scale across its middle), filled
+// the first time sight is stamped, after the world has placed its trees
+const LEAF = new Float32Array(NF * NF), THIN = 0.55, SEEN = 0.3, CANOPY = 9;
+let leafy = false;
+function growLeaves() {
+  leafy = true;
+  for (const t of trees) { const i = Math.floor((t.x + HALF) / FC), j = Math.floor((t.z + HALF) / FC); if (i >= 0 && j >= 0 && i < NF && j < NF) LEAF[j * NF + i] += Math.PI * (1.6 * t.s) ** 2 / (FC * FC); }
+  for (let k = 0; k < LEAF.length; k++) LEAF[k] = Math.min(1, LEAF[k]);
+}
+export const leafAt = (x, z) => { if (!leafy) growLeaves(); const k = fIdx(x, z); return k < 0 ? 0 : LEAF[k]; };
 function rays(r) {   // unit directions, spaced so neighbouring rays are under a cell apart at the edge of sight
   const n = Math.max(24, Math.ceil(2 * Math.PI * r / (FC * 0.8))); if (RAYS.has(n)) return RAYS.get(n);
   const out = new Float32Array(n * 2); for (let a = 0; a < n; a++) { out[a * 2] = Math.cos(a / n * 2 * Math.PI); out[a * 2 + 1] = Math.sin(a / n * 2 * Math.PI); }
@@ -46,6 +59,7 @@ function rays(r) {   // unit directions, spaced so neighbouring rays are under a
 export const stats = { rays: 0, samples: 0, ms: 0 };
 // stamp(sd): everything on side sd (allies share sight, ADR 0042)
 export function stamp(sd) {
+  if (!leafy) growLeaves();
   const t0 = performance.now(), V = vis[sd], E = explored[sd]; V.fill(0);
   const mark = (i, j) => { if (i >= 0 && j >= 0 && i < NF && j < NF) { const k = j * NF + i; V[k] = 1; E[k] = 1; } };
   const eye = (x, z, r, h) => {
@@ -54,13 +68,15 @@ export function stamp(sd) {
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) mark(gi + a, gj + b);   // always: the ground at your feet
     const R = rays(r);
     for (let n = 0; n < R.length; n += 2) {
-      const dx = R[n], dz = R[n + 1]; let best = -Infinity;
+      const dx = R[n], dz = R[n + 1]; let best = -Infinity, clear = 1, last = k0;
       for (let d = STEP; d <= r; d += STEP) {
         const i = Math.floor((x + dx * d + HALF) / FC), j = Math.floor((z + dz * d + HALF) / FC);
         if (i < 0 || j < 0 || i >= NF || j >= NF) break;
         const k = j * NF + i, g = FH[k];
-        if ((g + TARGET - ey) / d >= best) { V[k] = 1; E[k] = 1; }
+        if ((g + TARGET - ey) / d >= best && clear >= SEEN) { V[k] = 1; E[k] = 1; }
         const s = (g - ey) / d; if (s > best) best = s;
+        // leaving a wooded cell at eye level thins what's beyond it (once per cell, however many steps fall in it)
+        if (k !== last) { last = k; if (LEAF[k] && ey - g < CANOPY) { clear *= 1 - THIN * LEAF[k]; if (clear < SEEN) break; } }   // nothing further along is visible through the wood
         stats.samples++;
       }
       stats.rays++;

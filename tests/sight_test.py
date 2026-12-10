@@ -1,6 +1,6 @@
 """Sight over terrain test (v0.7, ADR 0041).
 
-Hills, the mountain ridge and river banks block sight on the fog grid: a soldier at the foot of the ridge sees none of
+Hills, the mountain ridge, river banks and woods block sight on the fog grid: a soldier at the foot of the ridge sees none of
 the far side; across the river he sees the water and the far bank; a soldier just behind a crest can't see the hollow
 beyond it, but one standing on the crest can; a tower sees further over the same crest than a soldier; ground right
 around an eye is always visible; and an enemy hidden behind the ridge can't be targeted. Stamping stays cheap.
@@ -102,6 +102,40 @@ async def main():
               f.stamp(0); const seen = f.visibleTo(0, q.hollow[0], q.hollow[1]); G.buildings.filter(b => b.team === 0 && b !== t).forEach(b => { b.alive = true; }); return [f.eyeOf(t), seen]; }""", r)
             check(r2[1], f'valley: a gun tower in the same spot sees over the crest (eye {r2[0]:.1f} m)')
         check(not errors, f'valley: no page errors ({errors[:3]})')
+        await browser.close()
+
+        # ---------- woods (#59): a few metres in, not through; a lone tree doesn't hide what's behind it; from a plateau
+        # above the canopy you see over the wood ----------
+        MAKE = """async () => { const c = await import('./src/config.js'), md = await import('./src/mapdata.js'), v = c.BUILTIN_MAPS.valley;
+          const H = md.unpackHeights(v.heights, 111 * 111);
+          for (let j = 0; j < 111; j++) for (let i = 0; i < 111; i++) { const x = i * 4 - 220, z = j * 4 - 220; H[j * 111 + i] = 2 + (x > 120 && x < 180 && z < -99 && z > -150 ? 16 : 0); }   // flat, with a plateau
+          const trees = [[-100, 0, 1, 0]];   // a lone tree
+          for (let x = 40; x <= 80; x += 4) for (let z = -80; z <= -48; z += 4) trees.push([x, z, 1.1, 0]);       // a dense wood, 32 m deep
+          for (let x = 130; x <= 170; x += 4) for (let z = -92; z <= -64; z += 4) trees.push([x, z, 1.1, 0]);     // a wood below the plateau
+          localStorage.setItem(c.CUSTOM_MAPS_KEY, JSON.stringify({ wood: { ...v, name: 'Woods', heights: md.packHeights(H), trees, rocks: [], bags: [], water: null, cliff: '' } })); }"""
+        browser, page, errors = await open_game(p, '')
+        await page.evaluate(MAKE)
+        await page.goto(page.url.split('?')[0] + '?map=custom:wood')
+        await page.wait_for_function('() => window.__spearpoint && window.__spearpointDebug', timeout=30000)
+        await page.click('#deploy')
+        await page.wait_for_function('() => window.__spearpoint.started')
+        await page.evaluate(SETUP)
+        await page.evaluate(SEE, [60, -110])
+        r = await page.evaluate("() => { const f = window.__f; return { edge: f.visibleTo(0, 60, -79), in1: f.visibleTo(0, 60, -73), deep: f.visibleTo(0, 60, -62), beyond: f.visibleTo(0, 60, -55), open: f.visibleTo(0, 20, -78), leaf: f.leafAt(60, -64) }; }")
+        check(r['edge'] and r['in1'], f'woods: you see the edge of a wood and a few metres in ({r})')
+        check(not r['deep'] and not r['beyond'], 'woods: but not deep into it, nor through it')
+        check(r['open'], 'woods: open ground beside the wood at the same distance stays visible')
+        await page.evaluate(SEE, [-100, -20])
+        r = await page.evaluate("() => [window.__f.visibleTo(0, -100, 10), window.__f.visibleTo(0, -100, 30)]")
+        check(all(r), f'woods: a lone tree doesn\'t hide the ground behind it ({r})')
+        await page.evaluate(SEE, [150, -100.5])
+        r = await page.evaluate("() => { const w = window.__w; return [window.__f.visibleTo(0, 150, -60), window.__f.visibleTo(0, 150, -55), +(w.hgt(150, -100.5) - w.hgt(150, -60)).toFixed(1)]; }")
+        check(r[0] and r[1], f'woods: from a plateau {r[2]} m above, you see over the canopy to the far side ({r[:2]})')
+        await page.evaluate(SEE, [90, -110])
+        r = await page.evaluate("""() => { const G = window.__spearpoint, D = window.__spearpointDebug, f = window.__f; const e = G.squads.find(q => q.team === 1 && q.type === 'rifle').leader;
+          e.p.set(60, D.groundY(60, -60), -60); const hidden = !f.visibleTo(0, 60, -60); return hidden; }""")
+        check(r, 'woods: an enemy standing deep in a wood is hidden from outside it')
+        check(not errors, f'woods: no page errors ({errors[:3]})')
         await browser.close()
 
     print(f'\n{"FAILED" if failures else "SIGHT PASSED"}: {len(failures)} failure(s)')

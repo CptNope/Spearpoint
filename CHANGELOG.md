@@ -7,6 +7,16 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.14] — 2026-12-09
+
+### Added
+- **Map links (ADR 0052):** the map editor's Share builds a link that carries the whole map: a play link that opens the game on it, and an editor link that opens it in the editor. Nothing is uploaded, and the shipped maps come to about 13 K characters. A copy joins your maps when you open one, and a bad link says why.
+- **Load map file** on the start screen plays a map someone sent you as a file, which is how to share on Discord, where a link is too long for a message.
+- **APC firing ports (#47):** up to four soldiers riding in an APC fire their rifles or machine guns from the ports, at 60% of their usual accuracy (less on the move). Nothing can shoot them while they ride. Rocket soldiers have to get out to fire.
+
+### Changed
+- **Woods block sight (#59):** sight thins out through trees. You see a lone tree's far side, and a few metres into a wood but not through it, so anyone deep inside is hidden. From 9 m or more above the canopy, on a hill or a tall structure, you see over it.
+
 ## [1.0.0-alpha.13] — 2026-12-08
 
 ### Fixed

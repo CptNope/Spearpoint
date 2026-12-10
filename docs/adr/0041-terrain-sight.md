@@ -1,6 +1,6 @@
 # ADR 0041: Hills, ridges and river banks block sight
 
-- **Status:** Accepted
+- **Status:** Accepted · Amended in 1.0.0-alpha.14 (#59): woods thin sight. Each fog cell holds its tree-crown cover; a ray's reach falls by `0.55 ×` that cover per cell crossed, and cells are hidden below 30%, unless the eye is 9 m or more above the cell's ground
 - **Date:** 2026-12-06
 - **Area:** Fog of war, world
 - **Extends:** [ADR 0032](0032-grid-fog-and-artillery.md) (the fog grid). **Amends:** [ADR 0039](0039-maps-river-and-pass.md) (the mountain pass's passes are wider)

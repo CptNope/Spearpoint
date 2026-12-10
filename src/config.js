@@ -13,7 +13,7 @@ export const TEAM = [
 import valley from './maps/valley.js';
 import river from './maps/river.js';
 import pass from './maps/pass.js';
-import { VS2_DEFAULT, checkMap, decodeLink, linkId } from './mapdata.js';
+import { vs2Default, checkMap, decodeLink, linkId } from './mapdata.js';
 export const BUILTIN_MAPS = { valley, river, pass };
 export const CUSTOM_MAPS_KEY = 'spearpoint.maps.v1';
 export function customMaps() {
@@ -39,7 +39,7 @@ export const MAP_KEY = chosenMap in MAPS ? chosenMap : 'valley';
 // 1v2 (ADR 0042): two enemy commanders, allied, with bases side by side on the far half of the map (the map's own
 // pair, or the defaults); the second gets its own home ore field. Chosen like the map, at load
 export const VERSUS = (query('vs') || saved.vs) === '1v2' ? '1v2' : '1v1';
-const vs2 = MAPS[MAP_KEY].vs2 || VS2_DEFAULT;
+const vs2 = MAPS[MAP_KEY].vs2 || vs2Default(MAPS[MAP_KEY].size);
 export const MAP = VERSUS === '1v2'
   ? { ...MAPS[MAP_KEY], bases: [MAPS[MAP_KEY].bases[0], ...vs2.bases], ore: [...MAPS[MAP_KEY].ore, ...vs2.ore], vs2bases: vs2.bases }
   : MAPS[MAP_KEY];

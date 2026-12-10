@@ -58,6 +58,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0052](0052-map-links.md) | Sharing maps as links that carry the whole map, and loading map files from the start screen | Maps, tools | Accepted |
 | [0053](0053-editor-robustness.md) | A map editor that's hard to break: symmetry modes, drafts per tab, safe saving, guarded edits, strict map checks | Maps, tools | Accepted |
 | [0054](0054-editor-precise-editing.md) | Precise editing: a properties panel, multi-select and group moves, copy and paste of objects and regions, a grid, a top view | Maps, tools | Accepted |
+| [0055](0055-editor-tools-and-sizes.md) | More terrain tools (ramp, roughen, plateau with cliff edges, paint), water at up to 8 levels, small and large maps | Maps, tools | Accepted |
 
 ## How the decisions connect
 
@@ -117,6 +118,7 @@ flowchart LR
       A0051 --> A0052[0052 Map links]
       A0051 --> A0053[0053 Editor robustness]
       A0053 --> A0054[0054 Precise editing]
+      A0054 --> A0055[0055 Tools and sizes]
       A0022 --> A0028[0028 Scouting and flanking]
       A0017 --> A0023[0023 Fast soak runs]
       A0023 --> A0022

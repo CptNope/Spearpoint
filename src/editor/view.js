@@ -3,7 +3,7 @@
 import { THREE, scene, flat, TAU, clamp } from '../engine.js';
 import { terrainMesh, refreshTerrain, waterMesh, refreshWater, bridgesMesh } from '../terrain.js';
 import { TEAM } from '../config.js';
-import { VS2_DEFAULT } from '../mapdata.js';
+import { vs2Default } from '../mapdata.js';
 
 const V = {};
 export function makeView(S) {
@@ -122,7 +122,7 @@ export function refreshObjects() {
   // ore: a cluster of crystals, the same scatter every time for a field at that spot
   const cr = [];
   const ore = (o, tag) => { let s = Math.abs(Math.floor(o.x * 73 + o.z * 191)) + 1; const rn = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 24; k++) { const a = rn() * TAU, d = Math.sqrt(rn()) * 10; cr.push({ x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d, s: 0.5 + rn() * 0.9, r: rn() * TAU }); } if (tag) sprite(g, tag, 'rgba(110,80,20,.85)', o.x, gy(o.x, o.z) + 6, o.z, 0.7); };
-  m.ore.forEach(o => ore(o)); const v2 = m.vs2 || VS2_DEFAULT; v2.ore.forEach(o => ore(o, '1v2 ore'));
+  m.ore.forEach(o => ore(o)); const v2 = m.vs2 || vs2Default(m.size); v2.ore.forEach(o => ore(o, '1v2 ore'));
   inst(g, geos.crystal, crystalMat, cr, c => { dummy.position.set(c.x, gy(c.x, c.z) + 0.3 * c.s, c.z); dummy.rotation.set(0.2, c.r, 0.1); dummy.scale.setScalar(c.s); }, false);
   // bases: the team's colour on a pad the size of the base, with a stand-in headquarters
   const base = (b, col, txt, alpha) => {

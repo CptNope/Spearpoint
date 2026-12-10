@@ -152,7 +152,9 @@ export const BUILD_MENU = ['power', 'refinery', 'barracks', 'factory', 'armory',
 export const WALL = { seg: 2, maxLen: 80, gap: 0.6 };
 // transports (ADR 0031): a squad boards once its leader is this close to the APC's edge; passengers of a destroyed APC
 // bail out having taken this share of their health
-export const TRANSPORT = { boardReach: 3.5, bailDamage: 0.4 };
+// ports (#47): soldiers riding in an APC fire small arms through firing ports, up to `ports` at a time, at `portAcc` of
+// their usual accuracy (narrow slits, a moving hull). Rocket teams can't fire from inside
+export const TRANSPORT = { boardReach: 3.5, bailDamage: 0.4, ports: 4, portAcc: 0.6 };
 // fog of war (ADR 0032): how far each kind of unit or structure sees, in metres (structures add their radius)
 export const VISION = { infantry: 60, vehicle: 60, scout: 95, arty: 40, building: 45, tower: 65 };
 // upgrade cost/time as a fraction of the building's cost (HQ uses a flat price)

@@ -133,7 +133,7 @@ export function unload(apc, bail) {
     const side = (i - (al.length - 1) / 2) * 1.3, back = apc.radius + 1.6 + (i % 2) * 1.1;
     let x = apc.p.x - fx * back + fz * side, z = apc.p.z - fz * back - fx * side;
     if (!walkable(x, z, u.radius, u.team)) { x = apc.p.x + fz * side; z = apc.p.z - fx * side; }
-    u.p.set(x, groundY(x, z), z); u.h = apc.th + Math.PI; u.inside = null; u.m.g.visible = true; u.spd = 0;
+    u.p.set(x, groundY(x, z), z); u.h = apc.th + Math.PI; u.inside = null; u.port = false; u.tgt = null; u.m.g.visible = true; u.spd = 0;
     G.units.push(u);
   });
   apc.cargo = null; sq.inApc = null; sq.order = null; sq.hold = null; sq.post = { x: apc.p.x, z: apc.p.z };

@@ -242,6 +242,20 @@ async def main():
         r = await page.evaluate(f"""async () => {{ {JS} const ent = await import('./src/entities.js'); ent.board(RS, AP); ent.kill(AP); D.step(0.05, 2);
           const al = RS.units.filter(u => u.alive); return [!RS.inApc, al.length > 0, al.every(u => u.hp < u.maxhp), al.every(u => G.units.includes(u))]; }}""")
         check(r == [True, True, True, True], f'passengers of a destroyed APC bail out hurt ({r})')
+        # firing ports (#47): riflemen aboard shoot from the hull, four at a time, and can't be shot back; rockets stay quiet
+        r = await page.evaluate(f"""async () => {{ {JS} const ent = await import('./src/entities.js');
+          const ap = D.spawnVehicle(0, 'apc', HQ0.x - 40, HQ0.z + 90, 0).units[0], s = D.spawnSquad(0, 'rifle', HQ0.x - 40, HQ0.z + 86, 0); ent.board(s, ap);
+          const e = D.spawnSquad(1, 'rifle', HQ0.x - 40, HQ0.z + 118, Math.PI); for (const u of e.units) u.W = null;   // targets that don't shoot back, so only the ports fire
+          const hp0 = e.units.reduce((n, u) => n + u.hp, 0), mine0 = s.units.reduce((n, u) => n + u.hp, 0);
+          D.step(0.05, 120); const ports = s.units.filter(u => u.port).length;
+          const hp1 = e.units.reduce((n, u) => n + Math.max(0, u.hp), 0), mine1 = s.units.reduce((n, u) => n + u.hp, 0);
+          const at = D.spawnSquad(0, 'at', HQ0.x - 20, HQ0.z + 86, 0), ap2 = D.spawnVehicle(0, 'apc', HQ0.x - 20, HQ0.z + 90, 0).units[0]; ent.board(at, ap2);
+          const e2 = D.spawnSquad(1, 'rifle', HQ0.x - 20, HQ0.z + 118, Math.PI); for (const u of e2.units) u.W = null;
+          D.step(0.05, 120);
+          return {{ ports, dealt: Math.round(hp0 - hp1), mineHurt: Math.round(mine0 - mine1), atPorts: at.units.filter(u => u.port && u.W && u.W.proj).length, atRifles: at.units.filter(u => u.port && !u.W.proj).length, rockets: at.units.filter(u => u.W && u.W.proj).length, aboard: !!s.inApc }}; }}""")
+        check(r['aboard'] and r['ports'] == 4 and r['dealt'] > 60, f'riflemen in an APC fire from four ports and hit what\'s in range ({r})')
+        check(r['mineHurt'] == 0, 'the soldiers inside can\'t be shot while they ride')
+        check(r['rockets'] > 0 and r['atPorts'] == 0, f'rocket soldiers don\'t fire from inside (an AT squad\'s riflemen do: {r["atRifles"]})')
         # F: a squad leader you control boards an empty APC and takes the wheel; F again unloads and steps out
         await page.evaluate(f"""() => {{ {JS} const a = D.spawnVehicle(0, 'apc', HQ0.x + 40, HQ0.z + 50, 0); window.AQ = a.units[0];
           const s = D.spawnSquad(0, 'rifle', HQ0.x + 40, HQ0.z + 45, 0); window.RT = s; D.possess(s.leader); s.leader.p.set(AQ.p.x, s.leader.p.y, AQ.p.z - 4.5); }}""")

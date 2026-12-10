@@ -11,7 +11,8 @@ const $ = s => document.querySelector(s);
 // overwrite each other's work; drafts from other tabs or earlier visits can be recovered from Open
 const DRAFTS_KEY = 'spearpoint.editor.drafts', OLD_DRAFT_KEY = 'spearpoint.editor.draft';
 const TAB = (() => { try { return sessionStorage.getItem('spearpoint.editor.tab') || (sessionStorage.setItem('spearpoint.editor.tab', E.newId()), sessionStorage.getItem('spearpoint.editor.tab')); } catch (e) { return E.newId(); } })();
-let S = null, tool = 'select', sel = null, draftOk = true, otherTab = false;
+let S = null, tool = 'select', sels = [], draftOk = true, otherTab = false, clip = null, gridStep = 0;
+const prim = () => sels[0] || null;
 // every handler runs guarded: if an edit throws part-way, the map goes back to how it was before that edit (its undo
 // step), the tools reset, a draft is kept, and you're told. The editor keeps running either way
 const errors = (window.__editorErrors = []);
@@ -23,7 +24,7 @@ function recover(e, before) {
   const broken = () => { const m = E.mapOf(S); return !!checkMap(m) || S.T.G.some(v => !Number.isFinite(v)); };
   try {
     if ((before !== undefined && S.undo.length > before) || broken()) { if (E.undo(S)) { S.redo.pop(); undone = true; } }
-    VW.refreshAll(); VW.showLine(null); VW.showSelection(null); sel = null;
+    VW.refreshAll(); VW.showLine(null); select([]); VW.showBox(null);
   } catch (e2) { console.error(e2); }
   toast(undone ? `That edit hit a problem and was undone (${errors[errors.length - 1]}). Your map is as it was before it.` : `Something went wrong (${errors[errors.length - 1]}), but your map wasn't changed.`);
   try { saveDraft(); } catch (e3) { /* storage */ }
@@ -64,7 +65,7 @@ const otherDrafts = () => Object.entries(readDrafts()).filter(([k, v]) => k !== 
 
 /* ---------- opening maps ---------- */
 function open(map, opts = {}) {
-  S = E.openMap(map, opts); sel = null; bridgeStart = null;
+  S = E.openMap(map, opts); sels = []; bridgeStart = null;
   VW.makeView(S);
   $('#eName').value = S.m.name || ''; $('#eBlurb').value = S.m.blurb || '';
   if (opts.sym) E.setSymmetry(S, opts.sym); else if (opts.mirror !== undefined) E.toggleMirror(S, opts.mirror);   // otherwise whatever the map already follows
@@ -74,7 +75,7 @@ function open(map, opts = {}) {
   if (opts.rev !== undefined) S.rev = opts.rev;
   otherTab = false;
   VW.showSelection(null); VW.showLine(null);
-  check(); state(); saveDraft();
+  check(); state(); saveDraft(); VW.showGrid(gridStep); select([]);
 }
 function boot() {
   const q = new URLSearchParams(location.search), key = q.get('map');
@@ -117,7 +118,8 @@ function setTool(k) {
   $('#eopts').classList.toggle('nobrush', !t.brush);
   document.querySelector('.strengthrow').classList.toggle('gone', !['raise', 'lower', 'smooth', 'flatten'].includes(k));
   $('#eHelp').textContent = t.help + (S && S.mirror && k !== 'select' ? ` Copied to its twin spot (${E.SYMS[S.sym].name.toLowerCase()}).` : '');
-  if (k !== 'select') { sel = null; VW.showSelection(null); }
+  if (k !== 'select') select([]);
+  VW.showBox(null); regionStart = null;
 }
 const brushR = () => +$('#eSize').value, strength = () => +$('#eStr').value;
 function showLevel() { const v = +$('#eLevel').value; $('#eLevelV').textContent = (v < 0 ? '−' : '') + Math.abs(v) + ' m'; }
@@ -270,6 +272,66 @@ function playTest() {
   S.dirty = false; location.href = `index.html?map=custom:${S.id}`;
 }
 
+/* ---------- precise editing (ADR 0054) ---------- */
+// the selection: rings under every object, and the properties panel for one, or a summary for several
+function select(list) { sels = list.filter(Boolean); reselect(); showProps(); }
+function reselect() { const all = E.objects(S); sels = sels.map(o => all.find(q => q.kind === o.kind && q.i === o.i)).filter(Boolean); VW.showSelections(sels); }
+const NAMES = { base: 'Base', point: 'Capture point', ore: 'Ore field', bags: 'Sandbag arc', rocks: 'Rock', trees: 'Tree', bridge: 'Bridge', vs2base: '1v2 base', vs2ore: '1v2 ore field' };
+const LABELS = { x: 'East–west (x)', z: 'North–south (z)', x0: 'Start x', z0: 'Start z', x1: 'End x', z1: 'End z', w: 'Half-width (m)', face: 'Facing (°)', s: 'Size', turn: 'Turn (°)' };
+function showProps() {
+  const box = $('#eProps'); if (!box) return;
+  if (!sels.length) { box.classList.add('gone'); box.innerHTML = ''; return; }
+  box.classList.remove('gone');
+  if (sels.length > 1) {
+    const counts = {}; for (const o of sels) counts[NAMES[o.kind]] = (counts[NAMES[o.kind]] || 0) + 1;
+    box.innerHTML = `<h3>${sels.length} selected</h3><p class="sub">${esc(Object.entries(counts).map(([k, n]) => `${n} ${k.toLowerCase()}${n > 1 ? 's' : ''}`).join(', '))}</p>
+      <p class="sub">Drag any of them to move them together, or nudge with the arrow keys (Shift: 10 m). Ctrl+C copies, Ctrl+X cuts.</p><button data-act="del">Delete</button>`;
+    return;
+  }
+  const o = prim(), p = E.props(S, o), name = o.kind === 'point' ? `Capture point ${S.m.points[o.i].n}` : o.kind === 'base' ? `Base ${o.i + 1}` : NAMES[o.kind];
+  const tw = E.twin(S, o);
+  box.innerHTML = `<h3>${esc(name)}</h3>${tw ? '<p class="sub">Its twin follows.</p>' : ''}<div class="fields">${Object.entries(p).map(([k, v]) => `<label>${LABELS[k]}<input type="number" step="${k === 'face' || k === 'turn' ? 5 : k === 's' ? 0.1 : 1}" data-p="${k}" value="${v}"></label>`).join('')}</div>`
+    + (['ore', 'bags', 'rocks', 'trees', 'bridge'].includes(o.kind) ? '<button data-act="del">Delete</button>' : '');
+}
+function setFromPanel(k, v) {
+  const o = prim(); if (!o) return;
+  E.snapshot(S);
+  if (!E.setProp(S, o, k, v)) { S.undo.pop(); toast(k.startsWith('x') || k.startsWith('z') ? 'A bridge is 8–200 m long and stays on the map.' : 'That value isn\'t allowed here.'); showProps(); return; }
+  if (['base', 'point', 'vs2base'].includes(o.kind)) E.levelUnder(S, o);
+  reselect(); VW.refreshAll(); touched(); showProps();
+}
+function deleteSelection() {
+  E.snapshot(S);
+  const n = E.removeGroup(S, sels);
+  if (!n) { S.undo.pop(); toast('Bases and capture points can be moved but not removed, and a map keeps at least two ore fields.'); return; }
+  select([]); VW.refreshBridges(); VW.refreshObjects(); touched();
+}
+function nudge(dx, dz) { E.snapshot(S); E.moveGroup(S, sels, E.startOf(S, sels), dx, dz); reselect(); VW.refreshBridges(); VW.refreshObjects(); touched(); showProps(); }
+function pasteAt(g) {
+  if (!clip) return toast('Nothing copied yet: select objects and press Ctrl+C, or use Copy region.');
+  if (!g) return toast('Point at the ground where it should go, then press Ctrl+V.');
+  const p = snapped(g, {}); E.snapshot(S);
+  const n = E.paste(S, clip, p.x, p.z);
+  if (!n && !clip.terrain) { S.undo.pop(); return toast('Nothing fitted there: too close to the edge, or the map is full.'); }
+  VW.refreshAll(); touched(); toast(`Pasted ${clip.terrain ? 'the region' : n + ' object' + (n > 1 ? 's' : '')}${S.mirror ? ', and at the twin spot' : ''}.`);
+}
+// the grid: positions snap to it while it's shown (hold Ctrl to place freely)
+const snapped = (g, e) => gridStep && !(e && (e.ctrlKey || e.metaKey)) ? { ...g, x: E.snap(g.x, gridStep), z: E.snap(g.z, gridStep) } : g;
+// box-select: a rectangle drawn over the view while Shift-dragging
+let boxSel = null, regionStart = null;
+function drawBoxSel() {
+  const el = $('#eBoxSel'); if (!boxSel) { el.classList.add('gone'); return; }
+  const r = cv.getBoundingClientRect(), b = boxSel;
+  Object.assign(el.style, { left: r.left + Math.min(b.x0, b.x1) + 'px', top: r.top + Math.min(b.y0, b.y1) + 'px', width: Math.abs(b.x1 - b.x0) + 'px', height: Math.abs(b.y1 - b.y0) + 'px' }); el.classList.remove('gone');
+}
+// the top-down view (F): straight down, north up; F again goes back
+let lastPitch = null;
+function topView() {
+  if (lastPitch === null) { lastPitch = VW.cam.pitch; VW.cam.pitch = 1.5699; VW.cam.yaw = 0; toast('Top-down view: F goes back.'); }
+  else { VW.cam.pitch = lastPitch; lastPitch = null; }
+  $('#eTop').classList.toggle('on', lastPitch !== null);
+}
+
 /* ---------- input ---------- */
 const cv = renderer.domElement;
 let ptr = null, hover = null, stroke = null, drag = null, bridgeStart = null;
@@ -286,38 +348,52 @@ on(cv, 'pointerdown', e => {
   hover = g;
   const t = E.TOOLS[tool];
   if (tool === 'select') {
-    const o = E.pick(S, g.x, g.z); sel = o; VW.showSelection(o);
-    if (o) drag = { o, dx: o.x - g.x, dz: o.z - g.z, moved: false, tw: E.twin(S, o) };
+    const o = E.pick(S, g.x, g.z), has = o && sels.some(q => q.kind === o.kind && q.i === o.i);
+    if (e.shiftKey) {   // Shift: click adds or removes; drag from open ground draws a selection box
+      if (o) select(has ? sels.filter(q => !(q.kind === o.kind && q.i === o.i)) : [...sels, o]);
+      else { const r = cv.getBoundingClientRect(); boxSel = { x0: e.clientX - r.left, y0: e.clientY - r.top, x1: e.clientX - r.left, y1: e.clientY - r.top }; drawBoxSel(); }
+      return;
+    }
+    if (!o) { select([]); return; }
+    if (!has) select([o]);
+    // a drag moves the selection: one object (by the grab point) or all of them together
+    drag = sels.length > 1 ? { group: true, start: E.startOf(S, sels), g0: g, moved: false } : { o: prim(), dx: o.x - g.x, dz: o.z - g.z, moved: false, tw: E.twin(S, o) };
     return;
   }
+  if (tool === 'region') { regionStart = g; return; }
   if (tool === 'bridge') {
-    if (!bridgeStart) { bridgeStart = g; return; }
+    const gs = snapped(g, e);
+    if (!bridgeStart) { bridgeStart = gs; return; }
     E.snapshot(S);
-    if (E.place(S, 'bridge', 0, 0, { x0: bridgeStart.x, z0: bridgeStart.z, x1: g.x, z1: g.z })) { VW.refreshBridges(); VW.refreshObjects(); touched(); }
+    if (E.place(S, 'bridge', 0, 0, { x0: bridgeStart.x, z0: bridgeStart.z, x1: gs.x, z1: gs.z })) { VW.refreshBridges(); VW.refreshObjects(); touched(); }
     else { S.undo.pop(); toast('A bridge needs to be at least 8 m long.'); }
     bridgeStart = null; VW.showLine(null); return;
   }
   E.snapshot(S);
   if (t.brush) { stroke = { x: g.x, z: g.z, target: S.T.hgt(g.x, g.z), acc: 0, any: false, snap: S.undo.length - 1 }; return; }
-  if (E.place(S, tool, g.x, g.z)) { VW.refreshObjects(); touched(); }
+  const gs = snapped(g, e);
+  if (E.place(S, tool, gs.x, gs.z)) { VW.refreshObjects(); touched(); }
   else S.undo.pop();
 });
 on(cv, 'pointermove', e => {
   if (e.pointerType === 'touch' && touches.has(e.pointerId)) { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (gesture) { applyGesture(); return; } }
   if (ptr) {
     const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y; ptr.x = e.clientX; ptr.y = e.clientY;
-    if (ptr.mode === 'turn') { VW.cam.yaw -= dx * 0.005; VW.cam.pitch = clamp(VW.cam.pitch + dy * 0.004, 0.25, 1.45); }
+    if (ptr.mode === 'turn') { VW.cam.yaw -= dx * 0.005; VW.cam.pitch = clamp(VW.cam.pitch + dy * 0.004, 0.25, 1.5699); lastPitch = null; $('#eTop').classList.remove('on'); }
     else pan(-dx, -dy);
     return;
   }
   const g = ground(e); hover = g;
-  if (g) $('#eCoord').textContent = `x ${g.x.toFixed(0)}  z ${g.z.toFixed(0)}  height ${S.T.hgt(g.x, g.z).toFixed(1)} m${S.T.terrainBlocked(g.x, g.z) ? '  · impassable' : S.T.level !== null && S.T.wetAt(g.x, g.z) && S.T.hgt(g.x, g.z) < S.T.level ? '  · ford' : ''}`;
+  if (g) $('#eCoord').textContent = `x ${snapped(g, e).x.toFixed(0)}  z ${snapped(g, e).z.toFixed(0)}  height ${S.T.hgt(g.x, g.z).toFixed(1)} m${S.T.terrainBlocked(g.x, g.z) ? '  · impassable' : S.T.level !== null && S.T.wetAt(g.x, g.z) && S.T.hgt(g.x, g.z) < S.T.level ? '  · ford' : ''}`;
   if (stroke && g) { stroke.x = g.x; stroke.z = g.z; }
+  if (boxSel) { const r = cv.getBoundingClientRect(); boxSel.x1 = e.clientX - r.left; boxSel.y1 = e.clientY - r.top; drawBoxSel(); }
+  if (regionStart && g) VW.showBox(regionStart, g);
   if (drag && g) {
     if (!drag.moved) { E.snapshot(S); drag.moved = true; }
-    E.moveTo(S, drag.o, g.x + drag.dx, g.z + drag.dz, drag.tw);
-    const o = E.objects(S).find(q => q.kind === drag.o.kind && q.i === drag.o.i); sel = o; VW.showSelection(o);
-    if (drag.o.kind === 'bridge') VW.refreshBridges();
+    if (drag.group) { const t = snapped({ x: g.x - drag.g0.x, z: g.z - drag.g0.z }, e); E.moveGroup(S, sels, drag.start, t.x, t.z); }
+    else { const t = snapped({ x: g.x + drag.dx, z: g.z + drag.dz }, e); E.moveTo(S, drag.o, t.x, t.z, drag.tw); }
+    reselect();
+    if (sels.some(o => o.kind === 'bridge')) VW.refreshBridges();
     VW.refreshObjects(); touched();
   }
   if (bridgeStart && g) VW.showLine(bridgeStart, g);
@@ -326,8 +402,19 @@ function pointerUp(e) {
   touches.delete(e.pointerId); if (touches.size < 2) gesture = null;
   if (ptr) { ptr = null; return; }
   if (drag) {
-    if (drag.moved && E.levelUnder(S, drag.o)) { VW.refreshGround(); VW.refreshWaterMesh(); VW.refreshBridges(); VW.refreshObjects(); touched(); }
-    drag = null;
+    if (drag.moved && sels.map(o => E.levelUnder(S, o)).some(Boolean)) { VW.refreshGround(); VW.refreshWaterMesh(); VW.refreshBridges(); VW.refreshObjects(); touched(); }
+    drag = null; showProps();
+  }
+  if (boxSel) {   // everything whose spot is inside the box joins the selection
+    const r = cv.getBoundingClientRect(), b = boxSel, xa = Math.min(b.x0, b.x1), xb = Math.max(b.x0, b.x1), ya = Math.min(b.y0, b.y1), yb = Math.max(b.y0, b.y1);
+    const inside = E.within(S, (x, z) => { const p = VW.onScreen(camera, x, z, r.width, r.height); return p && p[0] >= xa && p[0] <= xb && p[1] >= ya && p[1] <= yb; });
+    const key = o => o.kind + ':' + o.i, have = new Set(sels.map(key));
+    boxSel = null; drawBoxSel(); select([...sels, ...inside.filter(o => !have.has(key(o)))]);
+  }
+  if (regionStart) {
+    const g = ground(e) || hover; VW.showBox(null);
+    if (g) { const c = E.copyRegion(S, regionStart.x, regionStart.z, g.x, g.z); if (c) { clip = c; toast(`Copied a ${Math.round(Math.abs(g.x - regionStart.x))} × ${Math.round(Math.abs(g.z - regionStart.z))} m region with ${c.objs.length} object${c.objs.length === 1 ? '' : 's'}: Ctrl+V pastes it at the cursor.`); } else toast('Drag a box at least 8 m across to copy a region.'); }
+    regionStart = null;
   }
   endStroke();
 }
@@ -374,13 +461,18 @@ on(window, 'keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'Z') { e.preventDefault(); doUndo(e.shiftKey); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'Y') { e.preventDefault(); doUndo(true); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'S') { e.preventDefault(); save(); return; }
+  if ((e.ctrlKey || e.metaKey) && (k === 'C' || k === 'X')) { if (!sels.length) return; const c = E.copyObjects(S, sels); if (!c) return toast('Bases and capture points can\'t be copied: they\'re part of every map.'); clip = c; e.preventDefault(); if (k === 'X') { deleteSelection(); toast(`Cut ${c.objs.length} object${c.objs.length > 1 ? 's' : ''}: Ctrl+V pastes at the cursor.`); } else toast(`Copied ${c.objs.length} object${c.objs.length > 1 ? 's' : ''}: Ctrl+V pastes at the cursor.`); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'V') { e.preventDefault(); pasteAt(hover); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'A' && tool === 'select') { e.preventDefault(); select(E.objects(S).filter(o => !['trees', 'rocks'].includes(o.kind))); return; }
   if (e.ctrlKey || e.metaKey) return;
-  if (k === 'Delete' || k === 'Backspace') { if (sel) { E.snapshot(S); if (E.remove(S, sel)) { sel = null; VW.showSelection(null); VW.refreshBridges(); VW.refreshObjects(); touched(); } else { S.undo.pop(); toast('Bases and capture points can be moved but not removed, and a map keeps at least two ore fields.'); } } return; }
-  if (k === 'R' && sel && sel.kind === 'bags') { E.snapshot(S); E.turn(S, sel, e.shiftKey ? -Math.PI / 6 : Math.PI / 6); VW.refreshObjects(); touched(); return; }
+  if (k === 'Delete' || k === 'Backspace') { if (sels.length) deleteSelection(); return; }
+  if (k === 'R' && prim() && prim().kind === 'bags') { E.snapshot(S); E.turn(S, prim(), e.shiftKey ? -Math.PI / 6 : Math.PI / 6); VW.refreshObjects(); touched(); showProps(); return; }
+  if (k.startsWith('Arrow') && sels.length && tool === 'select') { const d = e.shiftKey ? 10 : 1, [dx, dz] = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[k]; nudge(dx, dz); e.preventDefault(); return; }
+  if (k === 'F') { topView(); return; }
   if (k === 'M') { const o = ['rotate', 'mirror', 'off']; $('#eSym').value = o[(o.indexOf($('#eSym').value) + 1) % 3]; mirror(); return; }
   if (k === 'P') { $('#eBlocked').checked = !$('#eBlocked').checked; check(); return; }
   if (k === '[' || k === ']') { $('#eSize').value = +$('#eSize').value + (k === ']' ? 2 : -2); $('#eSizeV').textContent = brushR() + ' m'; return; }
-  if (k === 'Escape') { bridgeStart = null; VW.showLine(null); sel = null; VW.showSelection(null); return; }
+  if (k === 'Escape') { bridgeStart = null; VW.showLine(null); regionStart = null; VW.showBox(null); select([]); return; }
   const t = Object.entries(E.TOOLS).find(([, v]) => v.key === k);
   if (t) { setTool(t[0]); return; }
   keys.add(k);
@@ -389,7 +481,7 @@ on(window, 'keyup', e => keys.delete(e.key.length === 1 ? e.key.toUpperCase() : 
 on(window, 'blur', () => keys.clear());
 function doUndo(re) {
   if (!(re ? E.redo(S) : E.undo(S))) return;
-  sel = null; VW.showSelection(null);
+  select([]);
   $('#eName').value = S.m.name || ''; VW.refreshAll(); touched();
 }
 function mirror() {
@@ -407,6 +499,10 @@ on($('#eLevel'), 'change', () => { levelSnap = false; });
 on($('#eSym'), 'change', mirror);
 on($('#ePads'), 'change', () => { S.levelPads = $('#ePads').checked; });
 on($('#eBlocked'), 'change', check);
+on($('#eGrid'), 'change', () => { gridStep = +$('#eGrid').value; VW.showGrid(gridStep); });
+on($('#eTop'), 'click', topView);
+on($('#eProps'), 'change', e => { const k = e.target.dataset.p; if (k) setFromPanel(k, parseFloat(e.target.value)); });
+on($('#eProps'), 'click', e => { if (e.target.dataset.act === 'del') deleteSelection(); });
 on($('#eName'), 'input', () => { S.m.name = $('#eName').value; E.changed(S); touched(); });
 on($('#eBlurb'), 'input', () => { S.m.blurb = $('#eBlurb').value; E.changed(S); touched(); });
 on($('#eNew'), 'click', newDialog);
@@ -428,6 +524,10 @@ $('#app').appendChild(renderer.domElement);
 scene.fog.near = 500; scene.fog.far = 1300;
 resize(); addEventListener('resize', () => resize());
 buildTools(); boot(); setTool('select');
+// the tool list takes the height above the options panel (which grows and shrinks with each tool's help)
+const fitTools = () => { const o = $('#eopts').getBoundingClientRect(), t = $('#etools').getBoundingClientRect(); $('#etools').style.maxHeight = Math.max(140, o.top - t.top - 10) + 'px'; };
+try { new ResizeObserver(fitTools).observe($('#eopts')); } catch (e) { /* older browsers: the CSS limit applies */ }
+on(window, 'resize', fitTools); fitTools();
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);   // first, so the loop never stops

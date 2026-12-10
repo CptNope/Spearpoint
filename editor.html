@@ -43,20 +43,24 @@
     <label title="Level the ground under bases and capture points when you move them"><input type="checkbox" id="ePads" checked> Level pads</label>
     <label title="Red: nothing can pass. Amber: soldiers fit, vehicles don't (they need gaps about 5.5 m wide)"><input type="checkbox" id="eBlocked"> Where vehicles can't go <kbd>P</kbd></label>
   </div>
+  <div class="row checks"><label title="Positions snap to the grid while it's shown; hold Ctrl to place freely">Grid <select id="eGrid"><option value="0">Off</option><option value="4">4 m</option><option value="10">10 m</option><option value="20">20 m</option></select></label><button id="eTop" class="mini" title="Look straight down, north up (F)">Top view <kbd>F</kbd></button></div>
   <p id="eHelp" class="help"></p>
 </section>
 
-<section id="echeck" class="panel" aria-live="polite">
+<section id="echeck" class="panel">
+  <div id="eProps" class="props gone" aria-live="polite"></div>
   <h3>Map check</h3>
   <ul id="eIssues"></ul>
   <label class="blurb">Description<textarea id="eBlurb" rows="3" maxlength="160" placeholder="One or two lines for the map list"></textarea></label>
   <p id="eCoord" class="coord"></p>
+  <p class="coord">View: right-drag turns, middle-drag or Shift+right-drag pans, the wheel zooms, WASD pans, Q and E turn, F looks straight down.</p>
 </section>
 
 <div id="edlg" class="cover gone" role="dialog" aria-modal="true" aria-labelledby="edlgT">
   <div class="panel box"><h2 id="edlgT"></h2><div id="edlgB"></div><div class="btns"><button id="edlgX" class="ghost">Close</button></div></div>
 </div>
 <div id="etoast" class="panel gone" role="status"></div>
+<div id="eBoxSel" class="gone" aria-hidden="true"></div>
 
 <script type="module" src="src/editor/editor.js"></script>
 </body>

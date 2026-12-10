@@ -5,7 +5,8 @@ import { MAP_FORMAT, VS2_DEFAULT, checkMap, packHeights } from '../mapdata.js';
 import { clamp, smooth } from '../engine.js';
 
 export const TOOLS = {
-  select: { name: 'Select and move', group: 'Select', key: 'V', help: 'Drag bases, capture points, ore, sandbags, scenery and bridges. Delete removes, R turns sandbags. Right-drag turns the view, middle-drag or Shift+right-drag pans, the wheel zooms; WASD pans, Q and E turn.' },
+  select: { name: 'Select and move', group: 'Select', key: 'V', help: 'Click selects, Shift+click adds, Shift+drag a box selects many. Drag or arrow keys move; exact values go in the panel on the right. Delete removes, R turns sandbags, Ctrl+C/X/V copy, cut, paste.' },
+  region: { name: 'Copy region', group: 'Select', key: 'Y', help: 'Drag a box over the ground to copy its terrain, water, cliffs and objects; Ctrl+V pastes it where you point (and at the twin spot, turned to match).' },
   raise: { name: 'Raise', group: 'Terrain', key: '1', brush: true, help: 'Hold to raise the ground.' },
   lower: { name: 'Lower', group: 'Terrain', key: '2', brush: true, help: 'Hold to lower the ground.' },
   smooth: { name: 'Smooth', group: 'Terrain', key: '3', brush: true, help: 'Evens out bumps and steps.' },
@@ -398,3 +399,161 @@ export function isMirrored(S, mode = S.sym === 'off' ? 'rotate' : S.sym) {
   return pairs(m.bases, p) && pairs(m.points, p) && pairs(m.ore, p) && pairs(m.trees, t) && pairs(m.rocks, t) && pairs(m.bags, t);
 }
 export const detectSymmetry = S => isMirrored(S, 'rotate') ? 'rotate' : isMirrored(S, 'mirror') ? 'mirror' : 'off';
+
+/* ---------- precise editing (ADR 0054) ---------- */
+// an object's properties, for the properties panel
+export function props(S, o) {
+  const m = S.m;
+  if (o.kind === 'bridge') { const b = m.bridges[o.i]; return { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, w: b.w }; }
+  if (o.kind === 'bags') { const b = m.bags[o.i]; return { x: b[0], z: b[1], face: Math.round(wrap(b[2]) * 180 / Math.PI) }; }
+  if (o.kind === 'trees' || o.kind === 'rocks') { const t = m[o.kind][o.i]; return { x: t[0], z: t[1], s: t[2], turn: Math.round(wrap(t[3]) * 180 / Math.PI) }; }
+  const p = pos(S, o); return { x: p.x, z: p.z };
+}
+// set one property (and keep the twin in step); false if the value isn't allowed
+export function setProp(S, o, k, v) {
+  if (!ok(v)) return false;
+  const Y = symOf(S), tw = twin(S, o), m = S.m;
+  if (k === 'x' || k === 'z') { const p = props(S, o); moveTo(S, o, k === 'x' ? v : p.x, k === 'z' ? v : p.z, tw); return true; }
+  if (o.kind === 'bridge') {
+    const b = m.bridges[o.i], H = S.T.HALF, nb = { ...b };
+    if (k === 'w') nb.w = r2(clamp(v, 2, 10)); else if (['x0', 'z0', 'x1', 'z1'].includes(k)) nb[k] = r2(clamp(v, -H, H)); else return false;
+    const L = Math.hypot(nb.x1 - nb.x0, nb.z1 - nb.z0); if (L < 8 || L > 200) return false;
+    Object.assign(b, nb);
+    if (tw) { const t = m.bridges[tw.i], [a0x, a0z] = Y.pt(b.x0, b.z0), [a1x, a1z] = Y.pt(b.x1, b.z1); Object.assign(t, { x0: r2(a0x), z0: r2(a0z), x1: r2(a1x), z1: r2(a1z), w: b.w }); }
+  } else if (o.kind === 'bags' && k === 'face') { const b = m.bags[o.i]; b[2] = r2(wrap(v * Math.PI / 180)); if (tw) m.bags[tw.i][2] = r2(wrap(Y.ang(b[2]))); }
+  else if ((o.kind === 'trees' || o.kind === 'rocks') && (k === 's' || k === 'turn')) {
+    const t = m[o.kind][o.i];
+    if (k === 's') t[2] = r2(clamp(v, 0.3, o.kind === 'trees' ? 4 : 5)); else t[3] = r2(wrap(v * Math.PI / 180));
+    if (tw) { const u = m[o.kind][tw.i]; u[2] = t[2]; u[3] = r2(wrap(Y.ang(t[3]))); }
+  } else return false;
+  syncTerrain(S); changed(S); return true;
+}
+// the selection, without twins of something already in it (moving one moves its twin)
+function lead(S, sels) {
+  const out = [], seen = new Set(), key = o => o.kind + ':' + o.i;
+  for (const o of sels) { if (seen.has(key(o))) continue; out.push(o); seen.add(key(o)); const t = twin(S, o); if (t) seen.add(key(t)); }
+  return out;
+}
+// move several objects by (dx, dz), from where they were when the move began (start: their positions then)
+export function moveGroup(S, sels, start, dx, dz) {
+  if (!ok(dx, dz)) return;
+  for (const o of lead(S, sels)) { const p = start.get(o.kind + ':' + o.i); if (p) moveTo(S, o, p.x + dx, p.z + dz); }
+}
+export const startOf = (S, sels) => new Map(sels.map(o => { const q = objects(S).find(x => x.kind === o.kind && x.i === o.i); return [o.kind + ':' + o.i, q ? { x: q.x, z: q.z } : { x: 0, z: 0 }]; }));
+// remove several (bases, points and 1v2 spots stay; a map keeps two ore fields); highest index first so the rest keep theirs
+export function removeGroup(S, sels) {
+  let n = 0;
+  const order = lead(S, sels).sort((a, b) => b.i - a.i);
+  for (const kind of ['bridge', 'bags', 'rocks', 'trees', 'ore']) for (const o of order.filter(q => q.kind === kind)) {
+    const list = S.m[LIST[kind]]; if (o.i >= list.length) continue;
+    const tw = twin(S, o); if (kind === 'ore' && S.m.ore.length - (tw ? 2 : 1) < 2) continue;
+    const gone = [o.i, tw ? tw.i : -1].sort((a, b) => b - a); for (const i of gone) if (i >= 0) list.splice(i, 1); n++;
+    // later indices in this list moved down: fix the rest of the order
+    for (const q of order) if (q.kind === kind) for (const g of gone) if (g >= 0 && q.i > g) q.i--;
+  }
+  if (n) { syncTerrain(S); changed(S); }
+  return n;
+}
+// objects inside a box on the ground (x0..x1, z0..z1), or under a screen rectangle (inRect tells)
+export const within = (S, inRect) => objects(S).filter(o => inRect(o.x, o.z));
+
+/* copy and paste: a clip is a set of objects around its centre, and optionally the terrain of a box (heights, water,
+   cliffs, on the 4 m grid). Pasting puts it at a spot (on the grid, so terrain lands exactly) and, under a symmetry, at
+   the twin spot too, turned or reflected to match */
+const CLIP_KINDS = { ore: 'ore', bags: 'bags', rocks: 'rocks', trees: 'trees', bridge: 'bridges' };
+export function copyObjects(S, sels) {
+  const its = sels.filter(o => CLIP_KINDS[o.kind]).map(o => ({ kind: o.kind, data: copy(S.m[CLIP_KINDS[o.kind]][o.i]) }));
+  if (!its.length) return null;
+  const c = centre(its); return { objs: its.map(it => shift(it, -c[0], -c[1])), terrain: null };
+}
+export function copyRegion(S, x0, z0, x1, z1) {
+  if (!ok(x0, z0, x1, z1)) return null;
+  const T = S.T, C = T.CELL, H = T.HALF, i0 = clamp(Math.round((Math.min(x0, x1) + H) / C), 0, T.SEG), i1 = clamp(Math.round((Math.max(x0, x1) + H) / C), 0, T.SEG);
+  const j0 = clamp(Math.round((Math.min(z0, z1) + H) / C), 0, T.SEG), j1 = clamp(Math.round((Math.max(z0, z1) + H) / C), 0, T.SEG);
+  if (i1 - i0 < 2 || j1 - j0 < 2) return null;
+  const w = i1 - i0 + 1, h = j1 - j0 + 1, cx = ((i0 + i1) / 2) * C - H, cz = ((j0 + j1) / 2) * C - H;
+  const heights = new Float32Array(w * h), wet = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j0 + j) * T.N1 + i0 + i; heights[j * w + i] = T.G[k]; wet[j * w + i] = T.WET[k]; }
+  const cliff = []; for (let z = j0 * C - H; z < j1 * C - H; z += 2) for (let x = i0 * C - H; x < i1 * C - H; x += 2) if (T.cliffAt(x + 1, z + 1)) cliff.push([x + 1 - cx, z + 1 - cz]);
+  const xa = i0 * C - H, xb = i1 * C - H, za = j0 * C - H, zb = j1 * C - H, inBox = (x, z) => x >= xa && x <= xb && z >= za && z <= zb;
+  const objs = [];
+  for (const [kind, list] of Object.entries(CLIP_KINDS)) for (const d of S.m[list]) {
+    const [x, z] = kind === 'ore' ? [d.x, d.z] : kind === 'bridge' ? [(d.x0 + d.x1) / 2, (d.z0 + d.z1) / 2] : d;
+    if (inBox(x, z)) objs.push(shift({ kind, data: copy(d) }, -cx, -cz));
+  }
+  return { objs, terrain: { w, h, heights, wet, cliff, level: T.level }, cx, cz };
+}
+function centre(its) { let x = 0, z = 0; for (const it of its) { const [a, b] = at(it); x += a; z += b; } return [x / its.length, z / its.length]; }
+const at = it => it.kind === 'ore' ? [it.data.x, it.data.z] : it.kind === 'bridge' ? [(it.data.x0 + it.data.x1) / 2, (it.data.z0 + it.data.z1) / 2] : [it.data[0], it.data[1]];
+// an item moved by (dx, dz), or put through a point transform f (and angle transform a)
+function shift(it, dx, dz) { return mapItem(it, (x, z) => [x + dx, z + dz], v => v); }
+function mapItem(it, f, a) {
+  const d = copy(it.data);
+  if (it.kind === 'ore') { [d.x, d.z] = f(d.x, d.z); d.x = r2(d.x); d.z = r2(d.z); }
+  else if (it.kind === 'bridge') { [d.x0, d.z0] = f(d.x0, d.z0); [d.x1, d.z1] = f(d.x1, d.z1); for (const k of ['x0', 'z0', 'x1', 'z1']) d[k] = r2(d[k]); }
+  else { [d[0], d[1]] = f(d[0], d[1]); d[0] = r2(d[0]); d[1] = r2(d[1]); if (it.kind !== 'ore' && d.length > 2) { const ai = it.kind === 'bags' ? 2 : 3; d[ai] = r2(wrap(a(d[ai]))); } }
+  return { kind: it.kind, data: d };
+}
+// paste a clip with its centre at (x, z); returns how many objects went in. Under a symmetry the objects are the clip
+// and its exact twin (anything within 2 m of its own twin spot goes onto it, once), and they go in together or not at
+// all: a list too full for the whole set refuses the paste, so a half-pasted pair can't spoil the symmetry
+export function paste(S, clip, x, z) {
+  if (!clip || !ok(x, z)) return 0;
+  const T = S.T, Y = symOf(S), E = T.EDGE - 4, C = T.CELL;
+  if (clip.terrain) { x = Math.round((x + T.HALF) / C) * C - T.HALF; z = Math.round((z + T.HALF) / C) * C - T.HALF; }
+  const spots = [[x, z, (px, pz) => [px, pz]]];
+  if (Y) { const [tx, tz] = Y.pt(x, z); if (Math.hypot(tx - x, tz - z) > 2) spots.push([tx, tz, Y.pt]); }
+  // the objects: the clip at the spot, then each one's twin
+  const mine = clip.objs.map(it => mapItem(it, (px, pz) => [px + x, pz + z], v => v)), all = [];
+  for (const p of mine) {
+    if (!Y) { all.push(p); continue; }
+    const t = mapItem(p, Y.pt, Y.ang), [ax, az] = at(p), [bx, bz] = at(t);
+    if (Math.hypot(ax - bx, az - bz) <= 2) {   // its own twin: onto the centre or the midline, once
+      const [fx, fz] = Y.fix(ax, az); all.push(p.kind === 'bridge' ? p : mapItem(p, (px, pz) => [px + fx - ax, pz + fz - az], v => v));
+    } else all.push(p, t);
+  }
+  const fits = all.filter(p => { const [ox, oz] = at(p); return Math.abs(ox) <= E && Math.abs(oz) <= E && (p.kind !== 'bridge' || [p.data.x0, p.data.z0, p.data.x1, p.data.z1].every(v => Math.abs(v) <= T.HALF)); });
+  const need = {}; for (const p of fits) need[p.kind] = (need[p.kind] || 0) + 1;
+  const LIM = { ore: 30, bags: 200, rocks: 2000, trees: 4000, bridge: 40 };
+  const full = Object.entries(need).some(([k, n]) => S.m[CLIP_KINDS[k]].length + n > LIM[k]);
+  if (!full) for (const p of fits) S.m[CLIP_KINDS[p.kind]].push(p.data);
+  for (const [sx, sz, f] of spots) if (clip.terrain) pasteTerrain(S, clip.terrain, sx, sz, f);
+  if (clip.terrain && clip.terrain.level !== null && T.level === null) T.level = clip.terrain.level;
+  // a paste that overlaps its own twin (across the centre or the midline) would depend on which went first: even it out
+  if (clip.terrain && Y && spots.length === 2) { const r = Math.max(clip.terrain.w, clip.terrain.h) * C / 2 + C * 2; for (const [sx, sz] of spots) evenOut(S, sx - r, sz - r, sx + r, sz + r); }
+  T.resetDecks(); syncTerrain(S); changed(S);
+  return full ? 0 : fits.length;
+}
+// terrain from a clip into the grid around (cx, cz): the clip's cell at f⁻¹(offset), so a twin paste comes out turned or
+// reflected (both transforms are their own inverse); the outermost ring of vertices blends with what was there
+function pasteTerrain(S, t, cx, cz, f) {
+  const T = S.T, C = T.CELL, H = T.HALF, hw = (t.w - 1) / 2, hh = (t.h - 1) / 2;
+  const ci = Math.round((cx + H) / C), cj = Math.round((cz + H) / C), R = Math.ceil(Math.max(hw, hh)) + 1;
+  for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+    const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i > T.SEG || j > T.SEG) continue;
+    const [lx, lz] = f(di, dj), si = Math.round(lx + hw), sj = Math.round(lz + hh); if (si < 0 || sj < 0 || si >= t.w || sj >= t.h) continue;
+    const edge = si === 0 || sj === 0 || si === t.w - 1 || sj === t.h - 1, k = j * T.N1 + i, v = t.heights[sj * t.w + si];
+    T.G[k] = clamp(edge ? (T.G[k] + v) / 2 : v, -30, 60); if (!edge) T.WET[k] = t.wet[sj * t.w + si];
+  }
+  // cliffs: the clip's cells, through the same transform, and nothing else inside the box
+  const box = (x, z) => { const [lx, lz] = f(x - cx, z - cz); return Math.abs(lx) < hw * C && Math.abs(lz) < hh * C; };
+  for (let z = cz - R * C; z <= cz + R * C; z += 2) for (let x = cx - R * C; x <= cx + R * C; x += 2) {
+    const i = Math.floor((x + H) / 2), j = Math.floor((z + H) / 2); if (i < 0 || j < 0 || i >= T.CNN || j >= T.CNN) continue;
+    const mx = i * 2 - H + 1, mz = j * 2 - H + 1; if (box(mx, mz)) T.CLIFF[j * T.CNN + i] = 0;
+  }
+  for (const [lx, lz] of t.cliff) { const [x, z] = f(lx, lz), i = Math.floor((cx + x + H) / 2), j = Math.floor((cz + z + H) / 2); if (i >= 0 && j >= 0 && i < T.CNN && j < T.CNN) T.CLIFF[j * T.CNN + i] = 1; }
+}
+// make the ground in a box exactly symmetric: each height the average of it and its twin's; water and cliffs where
+// either has them
+function evenOut(S, x0, z0, x1, z1) {
+  const T = S.T, Y = symOf(S), H = T.HALF, C = T.CELL, n = T.SEG; if (!Y) return;
+  const i0 = clamp(Math.floor((x0 + H) / C), 0, n), i1 = clamp(Math.ceil((x1 + H) / C), 0, n), j0 = clamp(Math.floor((z0 + H) / C), 0, n), j1 = clamp(Math.ceil((z1 + H) / C), 0, n);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const [a, b] = Y.vtx(i, j, n), k = j * T.N1 + i, t = b * T.N1 + a; if (k === t) continue;
+    const v = (T.G[k] + T.G[t]) / 2; T.G[k] = T.G[t] = v; T.WET[k] = T.WET[t] = T.WET[k] | T.WET[t];
+  }
+  const N = T.CNN, c0 = clamp(Math.floor((x0 + H) / 2), 0, N - 1), c1 = clamp(Math.ceil((x1 + H) / 2), 0, N - 1), d0 = clamp(Math.floor((z0 + H) / 2), 0, N - 1), d1 = clamp(Math.ceil((z1 + H) / 2), 0, N - 1);
+  for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) { const [a, b] = Y.vtx(i, j, N - 1), k = j * N + i, t = b * N + a; T.CLIFF[k] = T.CLIFF[t] = T.CLIFF[k] | T.CLIFF[t]; }
+}
+// snapping to a grid of `step` metres
+export const snap = (v, step) => step > 0 && ok(v) ? Math.round(v / step) * step : v;

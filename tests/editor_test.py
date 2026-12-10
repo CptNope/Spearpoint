@@ -34,7 +34,7 @@ async def main():
           tools: document.querySelectorAll('#etools [data-tool]').length, state: document.querySelector('#eState').textContent }; }""")
         check(r['name'] == 'River crossing' and r['from'] == 'river' and r['mirror'], f'the editor opens a shipped map, mirrored ({r["name"]}, {r["state"]!r})')
         check(not r['issues']['errors'] and not r['issues']['warnings'], f'a shipped map passes the map check ({r["issues"]})')
-        check(r['tools'] == 15, f'the tool panel lists every tool ({r["tools"]})')
+        check(r['tools'] == 16, f'the tool panel lists every tool ({r["tools"]})')
 
         # terrain brushes, mirrored, and undo
         r = await page.evaluate("""() => { const { S, E } = window.__editor, T = S.T, h0 = [T.hgt(80, -90), T.hgt(-80, 90), T.hgt(80, 90)];

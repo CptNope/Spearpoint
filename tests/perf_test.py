@@ -67,6 +67,14 @@ async def main():
           Object.assign(G.cmd, {{ x: 0, z: 0 }}); G.camSnap = true; const far = await tris(150), I = await import('./src/instancing.js'); return [far, I.stats().drawn]; }}""")
         check(r[0] < 420000, f'the whole scene from the command view: {r[0]:,} triangles, shadows included (target: under 420,000)')
 
+        # smoke, fire and dust (ADR 0059): any amount is one draw call, and there's a limit to how many are kept
+        r = await page.evaluate(f"""async () => {{ {JS} const e = await import('./src/engine.js'), fx = await import('./src/fx.js'), P = await import('./src/puffs.js'), R = e.renderer; const loaded = await P.sheetReady;
+          const calls = async () => {{ await ({frame})(); const a = R.info.render.calls; await new Promise(r => requestAnimationFrame(r)); return R.info.render.calls - a; }};
+          fx.updateFx(400); fx.updateFx(0); const calm = await calls(); for (let i = 0; i < 60; i++) fx.explosion(e.V(i * 2 - 60, D.groundY(i * 2 - 60, 0) + 0.3, (i % 5) * 6), 1.4, ['', 'fuel', 'bld'][i % 3]);
+          fx.updateFx(0.05); const n = D.fxStats().puffs, busy = await calls(); let t = performance.now(); for (let i = 0; i < 60; i++) fx.updateFx(0.0005); t = (performance.now() - t) / 60;
+          fx.updateFx(30); return [loaded, calm, busy, n, P.PMAX, D.fxStats().puffs, +t.toFixed(2)]; }}""")
+        check(r[0] and r[3] <= r[4] and r[5] == 0 and r[2] - r[1] <= 5, f'60 explosions at once: {r[3]} puffs (limit {r[4]}), {r[2] - r[1]} more draw calls, {r[6]} ms a frame to move and sort; all gone afterwards')
+
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
         await browser.close()
     print('\nPERF ' + ('PASSED' if not failures else f'FAILED ({len(failures)})'))

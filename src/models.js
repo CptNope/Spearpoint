@@ -4,9 +4,7 @@ import { TEAM } from './config.js';
 import { part, track, skin } from './instancing.js';
 
 const SELM = new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0.9, depthWrite: false });
-export const FLASHM = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
 const RING = new THREE.RingGeometry(0.85, 1.05, 32).rotateX(-Math.PI / 2);
-const FLASH = new THREE.SphereGeometry(0.17, 6, 4);
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 function add(g, geo, mat, x, y, z, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } g.add(m); return m; }
@@ -99,9 +97,15 @@ export function bodyGeo(team, role) {
 }
 const legGeo = (team, side) => cached(`thigh${side}_${team}`, () => merge([P(B(0.15, 0.45, 0.17), TEAM[team].dark, 0, -0.225, 0)]));
 const shinGeo = (team, side) => cached(`shin${side}_${team}`, () => merge([P(B(0.13, 0.42, 0.15), TEAM[team].dark, 0, -0.21, 0), P(B(0.14, 0.1, 0.06), C.pouch, 0, -0.03, 0.08), P(B(0.15, 0.1, 0.27), C.boot, 0, -0.45, 0.05)]));
-const FLASH_GEO = merge([P(new THREE.PlaneGeometry(0.12, 0.42), 0xffffff, 0, 0, 0.2, Math.PI / 2), P(new THREE.PlaneGeometry(0.42, 0.12).rotateY(Math.PI / 2), 0xffffff, 0, 0, 0.2), P(SPH(0.06, 6, 4), 0xffffff, 0, 0, 0)]);
-const FLASHM2 = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-function flashMesh(parent, at, scale = 1) { const f = new THREE.Mesh(FLASH_GEO, FLASHM2); f.position.set(...at); f.scale.setScalar(scale); f.visible = false; parent.add(f); return f; }
+// a tongue of flame: three crossed blades and a star across the bore, bright in the middle and fading to nothing at every edge
+const FLASH_GEO = (() => {
+  const pos = [], col = [], hot = [1.6, 1.15, 0.6], tri = (...v) => v.forEach(([x, y, z, k]) => { pos.push(x, y, z); col.push(hot[0] * k, hot[1] * k * k, hot[2] * k * k * k); });
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const a = i * Math.PI / 3, x = Math.cos(a) * 0.085 * s, y = Math.sin(a) * 0.085 * s; tri([0, 0, -0.02, 1], [x, y, 0.13, 0], [0, 0, 0.17, 0.9]); tri([0, 0, 0.17, 0.9], [x, y, 0.13, 0], [0, 0, 0.5, 0]); }
+  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 0.4, w = 0.22, p = (t, r, k) => [Math.cos(t) * r, Math.sin(t) * r, 0.03, k]; tri(p(0, 0, 0.9), p(a - w, 0.05, 0.1), p(a, 0.2, 0)); tri(p(0, 0, 0.9), p(a, 0.2, 0), p(a + w, 0.05, 0.1)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+})();
+const FLASHM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+function flashMesh(parent, at, scale = 1) { const f = new THREE.Mesh(FLASH_GEO, FLASHM); f.position.set(...at); f.scale.setScalar(scale); f.visible = false; parent.add(f); return f; }
 
 export function makeInfantry(team, role) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
@@ -266,7 +270,7 @@ export function makeBuilding(team, type, D, ghost = false) {
     const big = type === 'ctower';
     r.head = new THREE.Group(); r.head.position.y = 4.2; body.add(r.head);
     put(r.head, cached(`${type}head_${team}`, () => merge(HEAD[type](T))), 0, 0, 0);
-    r.fl = add(r.head, FLASH, FLASHM, 0, 0.1, big ? 4 : 1.95, false); if (big) r.fl.scale.setScalar(2);
+    r.fl = flashMesh(r.head, [0, 0.1, big ? 4 : 1.95], big ? 4 : 1.8);
     r.fl.visible = false;
   }
   // level chevrons on the front

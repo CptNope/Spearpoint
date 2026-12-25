@@ -40,7 +40,8 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/gamepad.js` | Controller: command cursor that also presses HUD buttons, twin-stick field controls |
 | `src/touch.js` | Touch gestures, action bar, virtual stick and field buttons |
 | `src/hud.js` | DOM HUD, overlay canvas, minimap, toasts |
-| `src/fx.js` | Instanced tracers and sparks, muzzle lights, impacts, explosions, smoke, order pings, layered synthesised audio ([ADR 0021](adr/0021-weapon-feel.md)); instanced scorch marks and rubble ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)) |
+| `src/fx.js` | Instanced tracers and sparks, muzzle lights, impacts, explosions, debris, order pings, layered synthesised audio ([ADR 0021](adr/0021-weapon-feel.md)); instanced scorch marks and rubble ([ADR 0036](adr/0036-key-rebinding-and-battle-feedback.md)) |
+| `src/puffs.js` | Smoke, fire, dust and flashes: sun-lit sprites in one sorted draw call; the sheet comes from `tools/fx/puffs.py` ([ADR 0059](adr/0059-smoke-and-fire.md)) |
 | `src/main.js` | Boot, initial bases, main loop, end of match |
 | `tools/bake_maps.py` | One-off: baked the old procedural maps into map data (ADR 0050); kept for the record |
 | `tools/gen-docs.mjs` | Regenerates stat tables in the docs from `config.js` ([ADR 0018](adr/0018-generated-stat-tables.md)) |

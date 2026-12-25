@@ -3,6 +3,7 @@ import { THREE, scene, camera, clamp } from './engine.js';
 import { G } from './state.js';
 import { groundY } from './world.js';
 import { visibleTo } from './fog.js';
+import { puff, updatePuffs, puffsOn, flash, glow, fireball, column, ring, spray, flame, thick, thin, TINTS } from './puffs.js';
 
 const ADD = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), _c = new THREE.Vector3();
@@ -111,42 +112,75 @@ function updateRubble(dt) {
   rubbleMesh.count = i; rubbleMesh.instanceMatrix.needsUpdate = true; if (rubbleMesh.instanceColor) rubbleMesh.instanceColor.needsUpdate = true;
 }
 
-export const fxStats = () => ({ scorch: scorches.length, rubble: piles.length, chunks: rubbleMesh.count });
-
-/* ---------- pooled puffs for explosions, smoke, dust ---------- */
-const SPH = new THREE.SphereGeometry(1, 10, 8);
-const pool = [];
-function puff(kind, pos, size, life, vel) {
-  let p = pool.find(q => !q.on && q.kind === kind);
-  if (!p) {
-    const mat = kind === 'fire'
-      ? ADD(0xffb347)
-      : new THREE.MeshStandardMaterial({ color: kind === 'dust' ? 0xb09870 : kind === 'grit' ? 0x8a8070 : 0x55504a, transparent: true, depthWrite: false, roughness: 1, flatShading: true });
-    p = { kind, mesh: new THREE.Mesh(SPH, mat) }; scene.add(p.mesh); pool.push(p);
+/* ---------- debris: chunks thrown by explosions. They bounce, settle and sink; a few trail smoke. One draw call ---------- */
+const CMAX = 200;
+const chunkMesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1).scale(1, 0.5, 0.8), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), CMAX);
+chunkMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); chunkMesh.frustumCulled = false; chunkMesh.count = 0; chunkMesh.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(chunkMesh);
+const chunks = [], CHUNK = { ground: [0x6b5338, 0x7d6545, 0x54422f], fuel: [0x35332f, 0x4a4640, 0x5a4a3c], bld: [0x8d857a, 0x6f6a62, 0xa39a8c] };
+function throwChunks(pos, n, size, kind) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, out = (0.3 + Math.random()) * 5.5 * Math.sqrt(size), s = (0.05 + Math.random() * Math.random() * 0.22) * (kind === 'ground' ? 0.8 : 1) * Math.sqrt(size);
+    chunks.push({ p: pos.clone(), v: new THREE.Vector3(Math.sin(a) * out, (0.5 + Math.random()) * 8 * Math.sqrt(size), Math.cos(a) * out), axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), turn: Math.random() * 6, spin: 6 + Math.random() * 14,
+      s, c: new THREE.Color(CHUNK[kind][i % 3]), t: 0, life: 2.6 + Math.random() * 2, trail: i < 3 && size >= 0.9 && kind !== 'ground' ? 0.01 : 0, down: false });
+    if (chunks.length > CMAX) chunks.shift();
   }
-  Object.assign(p, { on: true, t: 0, life, size, vel: vel || new THREE.Vector3() });
-  p.mesh.position.copy(pos); p.mesh.visible = true; p.mesh.scale.setScalar(size * 0.3);
-  return p;
 }
-export function explosion(pos, size = 1) {
-  puff('fire', pos, 2.2 * size, 0.35);
-  puff('fire', pos.clone().add(new THREE.Vector3(0, 0.6 * size, 0)), 1.5 * size, 0.25);
-  for (let i = 0; i < 3 + size * 2; i++) puff('smoke', pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * size * 2, Math.random() * size, (Math.random() - 0.5) * size * 2)), (1.2 + Math.random()) * size, 1.6 + Math.random(), new THREE.Vector3((Math.random() - 0.5) * 0.8, 1.2 + Math.random(), (Math.random() - 0.5) * 0.8));
-  puff('dust', new THREE.Vector3(pos.x, groundY(pos.x, pos.z) + 0.3, pos.z), 1.8 * size, 0.9, new THREE.Vector3(0, 0.4, 0));
+function updateChunks(dt) {
+  let n = 0;
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    const c = chunks[i]; c.t += dt; if (c.t > c.life) { chunks.splice(i, 1); continue; }
+    if (!c.down) {
+      c.v.y -= 16 * dt; c.p.addScaledVector(c.v, dt); c.turn += c.spin * dt;
+      const g = groundY(c.p.x, c.p.z) + c.s * 0.3;
+      if (c.p.y < g) { c.p.y = g; if (c.v.y > -3) c.down = true; else { c.v.y *= -0.3; c.v.x *= 0.45; c.v.z *= 0.45; c.spin *= 0.4; c.trail = 0; } }
+      if (c.trail > 0 && (c.trail -= dt) <= 0) { c.trail = 0.035; puff(thick(), c.p, { from: 0.3, to: 0.75, life: 0.9, alpha: 0.4, heat: c.t < 0.4 ? 0.9 : 0, cool: 0.35, tint: TINTS.DARK, rise: 0.4 }); }
+    }
+  }
+  for (const c of chunks) { _v.copy(c.p); _v.y -= Math.max(0, c.t - c.life + 0.6) * c.s * 3; _m.compose(_v, _q.setFromAxisAngle(c.axis, c.turn), _s.setScalar(c.s)); chunkMesh.setMatrixAt(n, _m); chunkMesh.setColorAt(n++, c.c); }
+  chunkMesh.count = n; if (n) { chunkMesh.instanceMatrix.needsUpdate = true; chunkMesh.instanceColor.needsUpdate = true; }
+}
+
+export const fxStats = () => ({ scorch: scorches.length, rubble: piles.length, chunks: rubbleMesh.count, puffs: puffsOn(), debris: chunks.length });
+
+/* ---------- explosions, smoke and dust (ADR 0059), made from the sprites in puffs.js ---------- */
+// what: 'fuel' (a vehicle: a rolling fireball and black smoke), 'bld' (a structure: concrete dust), else a shell or
+// rocket, which throws up earth if it lands on the ground
+export function explosion(pos, size = 1, what = '') {
+  const gy = groundY(pos.x, pos.z), low = pos.y - gy < 1.4, foot = _d.set(pos.x, gy, pos.z).clone(), tint = what === 'bld' ? TINTS.CEMENT : TINTS.EARTH;
+  flash(pos, 2.6 * size, 0.09, 6); glow(pos, 4.5 * size, 0.35, 0.28);
+  fireball(pos, (what === 'fuel' ? 1.9 : what === 'bld' ? 1.3 : 1.25) * size, Math.round((what === 'fuel' ? 7 : 4) + size * 2));
+  column(pos, (what === 'fuel' ? 1.7 : 1.4) * size, Math.round(3 + size * 3), what === 'fuel' ? TINTS.SOOT : what === 'bld' ? TINTS.CEMENT : TINTS.DARK, 2.4 + size);
+  if (low || what) ring(foot, 1.5 * size, Math.round(5 + size * 4), tint);
+  if (low && !what) { spray(foot, 2.1 * size); if (size > 0.8) spray(foot, 2.7 * size, TINTS.DIRT, 0.85); }
+  throwChunks(_c.copy(pos).setY(Math.max(pos.y, gy + 0.3)), Math.round(5 + size * 8), size, what || 'ground');
   spark(pos, 10 + size * 8, 9 * size);
   muzzleLight(pos, 4 * size);
-  if (size >= 0.85 && pos.y - groundY(pos.x, pos.z) < 3) scorch(pos.x, pos.z, 1.2 + size * 1.3 + Math.random() * 0.6);   // shells, artillery, wrecks leave a mark
+  if (size >= 0.85 && pos.y - gy < 3) scorch(pos.x, pos.z, 1.2 + size * 1.3 + Math.random() * 0.6);   // shells, artillery, wrecks leave a mark
   sound(pos, 'boom', size);
 }
-export function smoke(pos, size = 1) { puff('smoke', pos, size, 2.2, new THREE.Vector3((Math.random() - 0.5) * 0.5, 1.6, (Math.random() - 0.5) * 0.5)); }
-export function dust(pos) { puff('dust', pos, 0.5, 0.5, new THREE.Vector3(0, 0.5, 0)); }
+// a rocket's trail (small), or smoke from something damaged
+export function smoke(pos, size = 1) {
+  if (size < 0.5) puff(thin(), pos, { from: size * 1.3, to: size * 2.4, life: 1, alpha: 0.5, heat: 0.75, cool: 0.08, tint: TINTS.PALE, rise: 0.25, wind: 0.4 });
+  else puff(thick(), pos, { from: size * 0.4, to: size * 1.7, life: 2.8, v: _d.set((Math.random() - 0.5) * 0.6, 1.8, (Math.random() - 0.5) * 0.6), alpha: 0.75, fadeIn: 0.15, tint: TINTS.DARK, rise: 1.7, drag: 0.6, wind: 1 });
+}
+// something on fire: flames at the foot, black smoke rolling off the top
+export function burn(pos, size = 1) { flame(pos, size); if (Math.random() < 0.4) puff(thick(), _c.copy(pos).setY(pos.y + size * 0.9), { from: size * 0.45, to: size * 2, life: 3.4, v: _d.set((Math.random() - 0.5) * 0.6, 2.4, (Math.random() - 0.5) * 0.6), alpha: 0.85, fadeIn: 0.1, tint: TINTS.SOOT, rise: 2.1, drag: 0.6, heat: 0.7, cool: 0.12, wind: 1.1 }); }
+export function dust(pos) { puff(thin(), pos, { from: 0.25, to: 0.9, life: 1, v: _d.set((Math.random() - 0.5), 0.8, (Math.random() - 0.5)), alpha: 0.55, tint: TINTS.EARTH, rise: 0.3 }); }
+// a shot: a flash at the muzzle and smoke pushed out ahead. power: 1 rifle, 1.3 mounted gun, 2.2 cannon or rocket
+export function shot(pos, dir, power) {
+  if (pos.distanceToSquared(camera.position) > 180 * 180) return;
+  const big = power > 2; if (pos.distanceToSquared(camera.position) > 2.5) flash(_c.copy(pos).addScaledVector(dir, big ? 0.5 : 0.12), big ? 1.5 : 0.26 * power, big ? 0.08 : 0.05, big ? 5 : 3);
+  if (!big) { if (Math.random() < 0.35) puff(thin(), _c.copy(pos).addScaledVector(dir, 0.3), { from: 0.06, to: 0.4 * power, life: 0.6, v: _d.copy(dir).multiplyScalar(2.5), drag: 5, alpha: 0.28, tint: TINTS.PALE, rise: 0.5 }); return; }
+  for (let i = 0; i < 6; i++) puff(i < 2 ? thick() : thin(), _c.copy(pos).addScaledVector(dir, 0.4 + i * 0.35), { from: 0.25, to: 1 + Math.random() * 0.7, life: 1 + Math.random() * 0.6, v: _d.copy(dir).multiplyScalar(9 - i).add(_s.set(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).multiplyScalar(2)), drag: 4.5, alpha: 0.55, heat: i < 3 ? 0.9 : 0, cool: 0.12, tint: TINTS.GREY, rise: 0.4 });
+  if (pos.y - groundY(pos.x, pos.z) < 3) ring(pos, 1.1, 5, TINTS.EARTH);   // the blast lifts dust off the ground
+}
 // bullet impacts, by what was hit: inf (cloth puff), veh / bld (sparks), ground (dirt kick)
 export function impact(pos, kind) {
   if (pos.distanceToSquared(camera.position) > 160 * 160) return;
   if (kind === 'spark') { spark(pos, 3); return; }   // an engineer's welding
-  if (kind === 'veh' || kind === 'bld' || kind === 'obs') { spark(pos, 5); puff('grit', pos, 0.22, 0.35, new THREE.Vector3(0, 0.6, 0)); }
-  else if (kind === 'inf') puff('grit', pos, 0.18, 0.3, new THREE.Vector3(0, 0.4, 0));
-  else { puff('dust', pos, 0.3, 0.45, new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.4, (Math.random() - 0.5) * 0.4)); if (Math.random() < 0.4) spark(pos, 2, 3); }
+  if (kind === 'veh' || kind === 'bld' || kind === 'obs') { spark(pos, 5); puff(thin(), pos, { from: 0.1, to: 0.45, life: 0.55, alpha: 0.5, tint: TINTS.GREY, rise: 0.6 }); }
+  else if (kind === 'inf') puff(thin(), pos, { from: 0.08, to: 0.32, life: 0.4, alpha: 0.5, tint: TINTS.GREY, rise: 0.3 });
+  else { spray(pos, 0.28 + Math.random() * 0.18, TINTS.DIRT, 0.35); puff(thin(), pos, { from: 0.12, to: 0.6, life: 0.8, v: _d.set((Math.random() - 0.5) * 0.4, 1.2, (Math.random() - 0.5) * 0.4), alpha: 0.5, tint: TINTS.EARTH, rise: 0.3 }); if (Math.random() < 0.4) spark(pos, 2, 3); }
 }
 
 /* ---------- projectiles (visual part; sim owns damage) ---------- */
@@ -183,15 +217,7 @@ export function updateFx(dt) {
   sparkMesh.count = k; sparkMesh.instanceMatrix.needsUpdate = true;
   // muzzle lights
   for (const s of lights) { s.t = Math.max(0, s.t - dt); s.l.intensity = s.t > 0 ? 14 * s.k * (s.t / (0.06 * s.k)) : 0; }
-  // puffs
-  for (const p of pool) {
-    if (!p.on) continue;
-    p.t += dt; const q = p.t / p.life;
-    if (q >= 1) { p.on = false; p.mesh.visible = false; continue; }
-    p.mesh.position.addScaledVector(p.vel, dt);
-    p.mesh.scale.setScalar(p.size * (p.kind === 'fire' ? 0.4 + q * 0.8 : 0.4 + q * 1.1));
-    p.mesh.material.opacity = p.kind === 'fire' ? (1 - q) : (1 - q) * 0.55;
-  }
+  updateChunks(dt); updatePuffs(dt);
   if (pingT > 0) { pingT -= dt * 1.4; ping.scale.setScalar(1 + (1 - pingT) * 3); ping.material.opacity = Math.max(0, pingT); if (pingT <= 0) ping.visible = false; }
 }
 

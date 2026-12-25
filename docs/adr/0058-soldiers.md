@@ -1,6 +1,6 @@
 # ADR 0058: Soldiers from free models, at two levels of detail
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Rendering
 

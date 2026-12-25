@@ -8,7 +8,7 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 - v1.0: the release checklist (human-played timings, real devices).
 
 ### Added
-- **Textured ground** (ADR 0061): grass, gravelly dirt, cracked rock and rippled sand, following the height, slope, water and paint of the map. Pebbles and grass show through each other where two meet.
+- **Textured ground** (ADR 0061): grass, gravelly dirt, cracked rock and rippled sand, following the height, slope, water and paint of the map. Pebbles and grass show through each other where two meet. **Settings → Graphics → Ground textures** turns them off on a slow device.
 - **New capture points:** a paved base with a steel flagpole, a cloth flag that moves in the wind, and a line with twelve ground lamps, all in the owner's colour.
 - **The game's own trees, rocks, ore, sandbags, headquarters and capture points in the map editor**, instead of plain shapes.
 

@@ -78,9 +78,9 @@ async def main():
         check(sum(r['mined'][:2]) < sum(r['grown'][:2]), f"ore disappears as it's mined and comes back ({sum(r['mined'][:2])} crystals against {sum(r['grown'][:2])})")
 
         # the ground (ADR 0061): its textures are in, they average out so the map's colours stay true, and the land beyond starts on the map's own edge
-        r = await page.evaluate(f"""async () => {{ {JS} const g = await import('./src/ground.js'), on = await g.groundReady;
-          const img = await createImageBitmap(await (await fetch('assets/ground.webp')).blob()), c = document.createElement('canvas'); c.width = 512; c.height = 2048; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-          const mean = [0, 1, 2, 3].map(k => {{ const d = x.getImageData(0, k * 512, 512, 512).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += ((d[i + 1] / 255 + 0.055) / 1.055) ** 2.4; return +(s / (d.length / 4)).toFixed(3); }});
+        r = await page.evaluate(f"""async () => {{ {JS} const g = await import('./src/ground.js'), before = await g.groundReady, on = await g.setGround(true);
+          const img = await createImageBitmap(await (await fetch('assets/ground.webp')).blob()), c = document.createElement('canvas'); c.width = 512; c.height = 2560; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+          const mean = [0, 1, 2, 3, 4].map(k => {{ const d = x.getImageData(0, k * 512, 512, 512).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += ((d[i + 1] / 255 + 0.055) / 1.055) ** 2.4; return +(s / (d.length / 4)).toFixed(3); }});
           const tr = await import('./src/terrain.js'), T2 = tr.makeTerrain((await import('./src/config.js')).MAP), p = tr.outerMesh(T2).geometry.attributes.position; let gap = 0; for (let i = 0; i < T2.SEG * 4; i++) gap = Math.max(gap, Math.abs(p.getY(i) - T2.hgt(p.getX(i), p.getZ(i)))); return [on, mean, gap]; }}""")
         check(r[0] and all(abs(m - 0.22) < 0.012 for m in r[1]), f'the ground is textured, and each texture averages the grey the shader expects ({r[1]}, target 0.22)')
         check(r[2] < 0.01, f'the land beyond the map meets its edge (largest gap {r[2]:.4f} m)')

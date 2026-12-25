@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Paints the four ground textures in assets/ground.webp (ADR 0061): grass, dirt, rock and sand, one under the other.
+"""Paints the ground textures in assets/ground.webp (ADR 0061), one under the other: grass, dirt, rock, sand, and soft
+mottling that is laid over them all at a larger size.
 
     python3 tools/ground/ground.py [out.webp]        (needs numpy, scipy, cairocffi and Pillow)
 
@@ -122,6 +123,13 @@ def sand():
     return np.stack([v * (1.06 + warm), v, v * (0.86 - warm)], -1)
 
 
+def mottle():
+    # soft patches of light and dark, warm and cool, seen across many metres: they hide that the others repeat
+    v = 0.47 + 0.05 * noise(3, 9) + 0.035 * noise(9, 28) + 0.02 * noise(28, 90) + 0.012 * noise(90, 200)
+    warm = 0.03 * noise(3, 10)
+    return np.stack([v * (1 + warm), v, v * (1 - warm)], -1)
+
+
 def level(img):
     """even out slow drifts in brightness (they'd show as a pattern), then bring every channel's mean to MEAN"""
     lin = np.clip(img, 0.02, 1) ** 2.2
@@ -135,6 +143,6 @@ def level(img):
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/ground.webp'
-    sheet = np.concatenate([level(f()) for f in (grass, dirt, rock, sand)])
+    sheet = np.concatenate([level(f()) for f in (grass, dirt, rock, sand, mottle)])
     Image.fromarray((sheet * 255 + 0.5).astype(np.uint8)).save(out, quality=82, method=6)
     print(out)

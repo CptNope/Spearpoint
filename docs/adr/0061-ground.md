@@ -13,10 +13,10 @@ The ground covers most of the screen, so whatever is added to it is paid for in 
 ## Decision
 
 - **`groundColor` still decides the colour of the ground.** Textures only make a spot lighter, darker, warmer or cooler than that. Every texture averages the same grey, and the shader divides by it, so the map, the minimap and the editor's paint keep their colours.
-- **Four textures: grass, dirt, rock and sand**, 512 pixels for every 6 m, in one picture of about 330 KB. `groundColor` also says what each grid corner is made of, and the shader blends them. Where two meet, the taller one shows through.
+- **Four textures: grass, dirt, rock and sand**, 512 pixels for every 6 m, in one picture of about 370 KB. `groundColor` also says what each grid corner is made of, and the shader blends them. Where two meet, the taller one shows through.
 - **`tools/ground/ground.py` draws them** from noise, scattered pebbles and 15,000 blades of grass. They repeat without a seam, which a picture from an image model doesn't.
 - **Steep faces are always rock, seen from the side.** The other three are painted from above and would smear down a cliff.
-- **Two larger copies of the textures, turned, hide the repeats**, and the detail fades from high up so units stand out.
+- **A fifth texture of soft mottling, laid over the others at six times the size, hides the repeats**, and the detail fades from high up so units stand out.
 - **The land beyond the map starts on the map's own edge**, corner for corner, and settles into low hills.
 - **`src/flags.js` builds the capture points** in code, for the game and the editor: the base, pole and lamps are one mesh, and the flag is moved by its shader.
 - **`src/glb.js` reads the detailed models**, so the editor can use them without loading the game.
@@ -25,6 +25,7 @@ The ground covers most of the screen, so whatever is added to it is paid for in 
 ## Consequences
 
 - **Good:** the ground reads as grass, gravel and rock up close, and nothing about play changes: heights, obstacles and the simulation are the same.
-- **Cost:** up to eight texture reads per ground pixel, usually three or four, and 7,900 triangles for the land beyond the map.
+- **Cost:** two texture reads for a pixel of grass, up to seven where everything meets, and 7,900 triangles for the land beyond the map. MS_LINE
+- **There's a setting:** Settings → Graphics → Ground textures. It starts switched off in browsers with no graphics card, where the ground costs half as much again to draw.
 - **Without WebGL 2, or until the picture loads,** the ground is drawn in its plain colours, as it is with `?art=0`.
 - **Bridges** are still plain boxes.

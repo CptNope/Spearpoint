@@ -1,12 +1,13 @@
 // Settings (ADR 0033): look sensitivity per device, invert Y, shadow quality, render scale and volume, kept in
 // localStorage when the browser allows it (it can be unavailable or throw, so every access is guarded).
 import { renderer, sun } from './engine.js';
+import { setGround, TEXTURED } from './ground.js';
 import { setVolume } from './fx.js';
 import { setAmbience, setVoice } from './soundscape.js';
 import { ACTIONS, label, bind, keyName, PAD_ACTIONS, PB, padLabel, bindPad, btnName, phys } from './bindings.js';
 
 const KEY = 'spearpoint.settings.v1';
-export const DEFAULTS = { mouseSens: 1, padSens: 1, touchSens: 1, invertY: false, shadows: 'high', renderScale: 1, volume: 0.8, ambience: 0.6, voice: true, keys: {}, pad: {}, southpaw: false };   // keys: action → KeyboardEvent.code, only those you changed (bindings.js)
+export const DEFAULTS = { mouseSens: 1, padSens: 1, touchSens: 1, invertY: false, shadows: 'high', ground: TEXTURED, renderScale: 1, volume: 0.8, ambience: 0.6, voice: true, keys: {}, pad: {}, southpaw: false };   // keys: action → KeyboardEvent.code, only those you changed (bindings.js)
 export const S = { ...DEFAULTS };
 try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in DEFAULTS) if (typeof saved[k] === typeof DEFAULTS[k]) S[k] = saved[k]; } catch (e) { /* no storage: defaults */ }
 
@@ -20,6 +21,7 @@ export function apply() {
   const size = SHADOW[S.shadows] ?? 2048;
   sun.castShadow = size > 0;
   if (size && sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  setGround(S.ground).catch(() => {});   // art.js reports a picture that can't be loaded
   setVolume(S.volume); setAmbience(S.ambience); setVoice(S.voice);
   dispatchEvent(new Event('resize'));   // the canvas picks up the new pixel ratio
 }
@@ -36,6 +38,7 @@ const ROWS = [
   ['southpaw', 'Swap controller sticks (southpaw)', 'check'],
   ['Graphics'],
   ['shadows', 'Shadows', 'select', [['high', 'High'], ['low', 'Low'], ['off', 'Off']]],
+  ['ground', 'Ground textures', 'check'],
   ['renderScale', 'Render scale', 'range', 0.5, 1, 0.05, v => `${Math.round(v * 100)}%`],
   ['Sound'],
   ['volume', 'Volume', 'range', 0, 1, 0.05, v => `${Math.round(v * 100)}%`],

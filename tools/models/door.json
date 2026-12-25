@@ -1,0 +1,22 @@
+{
+  "scale": [
+    3.6,
+    3.7,
+    4.2
+  ],
+  "offset": [
+    0,
+    0.1,
+    0
+  ],
+  "texture": 512,
+  "grey": 0.7,
+  "brighten": 1.25,
+  "solid": 0.012,
+  "parts": [
+    {
+      "name": "gatedoor",
+      "faces": 220
+    }
+  ]
+}

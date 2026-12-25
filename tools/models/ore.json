@@ -1,0 +1,36 @@
+{
+  "scale": [
+    2.4,
+    2.9,
+    2.4
+  ],
+  "offset": [
+    0,
+    1.1,
+    0
+  ],
+  "natural": true,
+  "texture": 1024,
+  "solid": 0.02,
+  "parts": [
+    {
+      "name": "ore",
+      "faces": 360
+    },
+    {
+      "name": "ore_far",
+      "same": "ore",
+      "faces": 72,
+      "texels": 0.4
+    }
+  ],
+  "cell": 0.01,
+  "snap": false,
+  "tint": [
+    0.95,
+    3.0,
+    2.4
+  ],
+  "brighten": 1.2,
+  "finish": 512
+}

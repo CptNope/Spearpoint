@@ -21,6 +21,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/fog.js` | Grid fog of war: each side's 4 m visibility grid, stamped by rays that terrain blocks (ADR 0041), `visibleTo`, the fog texture on the ground and the minimap shroud (ADR 0032) |
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced drawing of units and structures: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034, 0056) |
+| `src/scenery.js` | Trees, rocks, ore crystals and sandbags: only those in view, with a lighter copy far away; plain shapes until the detailed models load ([ADR 0060](adr/0060-scenery.md)) |
 | `src/art.js` | Loads the detailed models in `assets/models` and swaps them into the pools by part name, with team paint in the shader (ADR 0057); soldiers and weapons with a lighter copy for far away (ADR 0058) |
 | `src/skirmish.js` | The skirmish setup: the start-screen panel, the saved choice, URL overrides, and each AI side's plan (`aiParams`), fire and income factors (ADR 0038) |
 | `src/tutorial.js` | The tutorial: ten steps (instructions per device, a done check that reads the state, an encyclopedia link), the step card, the objective ring, the finish screen; sets up the enemy AT team on point C (ADR 0046) |

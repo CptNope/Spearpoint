@@ -59,13 +59,23 @@ async def main():
           Object.assign(G.cmd, {{ x: 0, z: 0, yaw: 0, dist: 140 }}); await ({frame})(); const a = R.info.render.calls; await new Promise(r => requestAnimationFrame(r)); return [R.info.render.calls - a, G.buildings.length]; }}""")
         check(r[0] < 200, f'{r[1]} structures and both armies draw in {r[0]} draw calls, shadows included (target: under 200)')
         # detailed models (ADR 0057) replace the built ones in the same pools
-        r = await page.evaluate(f"""async () => {{ {JS} const res = await D.artReady; const I = await import('./src/instancing.js'); return [res.filter(x => x.status === 'fulfilled').length, res.length, ['tankhull_0', 'tankturret_0', 'tankgun_0', ...['hq', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'gtowerhead', 'ctower', 'ctowerhead'].flatMap(n => [n + '_0', n + '_1'])].filter(n => !I.skinned(n))]; }}""")
+        r = await page.evaluate(f"""async () => {{ {JS} const res = await D.artReady; const I = await import('./src/instancing.js'); return [res.filter(x => x.status === 'fulfilled').length, res.length, ['tankhull_0', 'tankturret_0', 'tankgun_0', ...['hq', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'gtowerhead', 'ctower', 'ctowerhead', 'wall', 'gate', 'gatedoor'].flatMap(n => [n + '_0', n + '_1'])].filter(n => !I.skinned(n))]; }}""")
         check(r[0] == r[1] and not r[2], f'all {r[1]} detailed models load and replace their parts, both teams (loaded {r[0]}, parts still built: {r[2]})')
 
         # soldiers far from the camera are drawn with a lighter copy (ADR 0058): same army, close and far
         r = await page.evaluate(f"""async () => {{ {JS} const R = (await import('./src/engine.js')).renderer, tris = async dist => {{ G.cmd.dist = dist; await ({frame})(); await ({frame})(); const a = R.info.render.triangles; await new Promise(r => requestAnimationFrame(r)); return R.info.render.triangles - a; }};
           Object.assign(G.cmd, {{ x: 0, z: 0 }}); G.camSnap = true; const far = await tris(150), I = await import('./src/instancing.js'); return [far, I.stats().drawn]; }}""")
         check(r[0] < 420000, f'the whole scene from the command view: {r[0]:,} triangles, shadows included (target: under 420,000)')
+
+        # scenery (ADR 0060): detailed, lighter far away, and left out when the camera looks elsewhere
+        r = await page.evaluate(f"""async () => {{ {JS} const w = await import('./src/world.js'), sum = () => {{ const s = D.sceneryStats(); return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, [v.near, v.far, v.items, v.art]])); }};
+          const t = w.trees.reduce((a, b) => Math.hypot(b.x, b.z) < Math.hypot(a.x, a.z) ? b : a), y = D.groundY(t.x, t.z), look = async (pos, at) => {{ G.photo = {{ pos, look: at, fov: 55, shadow: 60 }}; await ({frame})(); return sum(); }};
+          const close = await look([t.x + 12, y + 4, t.z], [t.x, y + 3, t.z]), up = await look([t.x + 12, y + 40, t.z], [t.x + 12.1, y + 400, t.z]);
+          const f = w.ORE[0], full = f.amt; f.amt = 0; w.updateOre(f); const mined = await look([f.x, w.groundY(f.x, f.z) + 30, f.z - 1], [f.x, w.groundY(f.x, f.z), f.z]); f.amt = full; w.updateOre(f); const grown = await look([f.x, w.groundY(f.x, f.z) + 30, f.z - 1], [f.x, w.groundY(f.x, f.z), f.z]);
+          G.photo = null; return {{ close, up, mined: mined.ore, grown: grown.ore }}; }}""")
+        check(all(v[3] for v in r['close'].values()) and r['close']['tree'][0] >= 1 and r['close']['tree'][0] + r['close']['tree'][1] <= r['close']['tree'][2], f"detailed scenery near the camera ({r['close']['tree'][0]} trees close, {r['close']['tree'][1]} far, of {r['close']['tree'][2]})")
+        check(sum(v[0] + v[1] for v in r['up'].values()) == 0, f"nothing is drawn when the camera looks at the sky ({r['up']})")
+        check(sum(r['mined'][:2]) < sum(r['grown'][:2]), f"ore disappears as it's mined and comes back ({sum(r['mined'][:2])} crystals against {sum(r['grown'][:2])})")
 
         # smoke, fire and dust (ADR 0059): any amount is one draw call, and there's a limit to how many are kept
         r = await page.evaluate(f"""async () => {{ {JS} const e = await import('./src/engine.js'), fx = await import('./src/fx.js'), P = await import('./src/puffs.js'), R = e.renderer; const loaded = await P.sheetReady;

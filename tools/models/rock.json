@@ -1,0 +1,32 @@
+{
+  "scale": [
+    2.3,
+    1.5,
+    2.3
+  ],
+  "offset": [
+    0,
+    0.55,
+    0
+  ],
+  "natural": true,
+  "texture": 1024,
+  "solid": 0.02,
+  "parts": [
+    {
+      "name": "rock",
+      "faces": 320
+    },
+    {
+      "name": "rock_far",
+      "same": "rock",
+      "faces": 84,
+      "texels": 0.4
+    }
+  ],
+  "cell": 0.012,
+  "snap": false,
+  "grey": 0.35,
+  "brighten": 1.1,
+  "finish": 512
+}

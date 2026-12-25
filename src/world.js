@@ -1,6 +1,7 @@
 // Terrain, scenery, ore fields, capture points, ray queries and the navigation grid.
 import { THREE, scene, flat, TAU, lerp, clamp } from './engine.js';
 import { MAP, ECON, TEAM, side } from './config.js';
+import { scatter, restand } from './scenery.js';
 import { makeTerrain, terrainMesh, waterMesh, bridgesMesh } from './terrain.js';
 
 export const SIZE = MAP.size, HALF = SIZE / 2, SEG = MAP.seg, CELL = SIZE / SEG, N1 = SEG + 1, EDGE = HALF - 24;
@@ -267,17 +268,10 @@ export function los(a, b, ignore, eyeA = 1.6, eyeB = 1.3) {
 }
 
 /* ---------- ore fields & capture points (runtime state) ---------- */
-export const ORE = MAP.ore.map((o, i) => ({ id: i, x: o.x, z: o.z, r: 11, amt: ECON.oreFieldAmount, max: ECON.oreFieldAmount, crystals: [], mesh: null }));
+export const ORE = MAP.ore.map((o, i) => ({ id: i, x: o.x, z: o.z, r: 11, amt: ECON.oreFieldAmount, max: ECON.oreFieldAmount, crystals: [] }));
 export const POINTS = MAP.points.map(p => ({ ...p, y: 0, own: -1, prog: 0 }));
 export function oreAt(x, z, pad = 0) { for (const f of ORE) if (Math.hypot(x - f.x, z - f.z) < f.r + pad) return f; return null; }
 
-const dummy = new THREE.Object3D();
-function inst(geo, mat, list, fn, shadow = true) {
-  const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
-  m.count = list.length;
-  list.forEach((t, i) => { fn(t); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); });
-  m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m;
-}
 function clearSpot(x, z, pad) {
   if (Math.abs(x) > EDGE - 6 || Math.abs(z) > EDGE - 6) return false;
   if (terrainBlocked(x, z) || (levelAt(x, z) !== null && hgt(x, z) < levelAt(x, z) + 0.8) || onBridge(x, z, pad + 3)) return false;
@@ -292,7 +286,6 @@ function labelTex(txt) {
   g.fillStyle = '#fff'; g.font = 'bold 68px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 68);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const oreDummyCol = new THREE.Color();
 export let terrain = null;
 export const trees = [];
 
@@ -322,22 +315,21 @@ export function buildWorld() {
   };
   POINTS.forEach(p => { arc(p.x, p.z - 7, Math.PI); arc(p.x, p.z + 7, 0); });
   for (const [x, z, face] of MAP.bags || []) if (clearOf(x, z)) arc(x, z, face);
-  inst(new THREE.BoxGeometry(0.95, 0.36, 0.5).translate(0, 0.18, 0), flat(0x9c8a62), bags, t => { dummy.position.set(t.x, groundY(t.x, t.z) + t.y, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(1); });
-  const placeTree = t => { dummy.position.set(t.x, groundY(t.x, t.z) - 0.1, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(t.s); };
-  inst(new THREE.CylinderGeometry(0.22, 0.32, 1.8, 5).translate(0, 0.9, 0), flat(0x5b4330), trees, placeTree);
-  inst(new THREE.ConeGeometry(1.9, 4.2, 7).translate(0, 3.5, 0), flat(0x4b5f35), trees, placeTree);
-  inst(new THREE.ConeGeometry(1.35, 3.1, 7).translate(0, 5.3, 0), flat(0x5c7242), trees, placeTree);
-  inst(new THREE.DodecahedronGeometry(1, 0), flat(0x8e8473), rocks, t => { dummy.position.set(t.x, groundY(t.x, t.z) + t.s * 0.25, t.z); dummy.rotation.set(t.r, t.r * 2, 0); dummy.scale.set(t.s * 1.2, t.s * 0.8, t.s); });
+  const at = (o, x, y, z, ry, k) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(k); };
+  const placeBag = (o, t) => at(o, t.x, groundY(t.x, t.z) + t.y, t.z, t.r, 1), placeTree = (o, t) => at(o, t.x, groundY(t.x, t.z) - 0.1, t.z, t.r, t.s);
+  scatter('bag', bags, [[new THREE.BoxGeometry(0.95, 0.36, 0.5).translate(0, 0.18, 0), flat(0x9c8a62)]], placeBag, placeBag, { reach: 2, far: 45 });
+  scatter('tree', trees, [[new THREE.CylinderGeometry(0.22, 0.32, 1.8, 5).translate(0, 0.9, 0), flat(0x5b4330)], [new THREE.ConeGeometry(1.9, 4.2, 7).translate(0, 3.5, 0), flat(0x4b5f35)], [new THREE.ConeGeometry(1.35, 3.1, 7).translate(0, 5.3, 0), flat(0x5c7242)]],
+    placeTree, placeTree, { reach: 15, far: 60 });
+  scatter('rock', rocks, [[new THREE.DodecahedronGeometry(1, 0), flat(0x8e8473)]],
+    (o, t) => { o.position.set(t.x, groundY(t.x, t.z) + t.s * 0.25, t.z); o.rotation.set(t.r, t.r * 2, 0); o.scale.set(t.s * 1.2, t.s * 0.8, t.s); }, (o, t) => at(o, t.x, groundY(t.x, t.z) - t.s * 0.12, t.z, t.r * 2, t.s), { reach: 5, far: 60 });
 
   // ore crystals
-  const crystalGeo = new THREE.OctahedronGeometry(1, 0).scale(0.6, 1.4, 0.6);
-  const crystalMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0x6a4200, emissiveIntensity: 0.5, flatShading: true, roughness: 0.4, metalness: 0.1 });
-  for (const f of ORE) {
-    for (let k = 0; k < 42; k++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * (f.r - 1), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; f.crystals.push({ x, z, s: 0.5 + rnd() * 0.9, r: rnd() * TAU, tilt: (rnd() - 0.5) * 0.6 }); }
-    f.mesh = inst(crystalGeo, crystalMat, f.crystals, () => {}, false);
-    f.mesh.castShadow = true;
-    updateOre(f);
-  }
+  const crystalMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0x6a4200, emissiveIntensity: 0.5, flatShading: true, roughness: 0.4, metalness: 0.1 }), all = [];
+  for (const f of ORE) for (let k = 0; k < 42; k++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * (f.r - 1), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d, c = { x, z, s: 0.5 + rnd() * 0.9, r: rnd() * TAU, tilt: (rnd() - 0.5) * 0.6, f, i: k }; f.crystals.push(c); all.push(c); }
+  // they shrink as the field is mined, and the last ones in the list go first
+  const left = c => { const frac = c.f.amt / c.f.max; return c.i / c.f.crystals.length < frac * 1.05 + 0.02 ? c.s * (0.55 + 0.45 * frac) : 0.0001; };
+  const placeOre = (o, c) => { const s = left(c); at(o, c.x, groundY(c.x, c.z) + 0.3 * s, c.z, c.r, s); o.rotation.x = c.tilt; o.rotation.z = c.tilt * 0.5; };
+  scatter('ore', all, [[new THREE.OctahedronGeometry(1, 0).scale(0.6, 1.4, 0.6), crystalMat]], placeOre, (o, c) => { placeOre(o, c); o.scale.multiplyScalar(0.85); o.position.y -= 0.3 * o.scale.y; }, { reach: 4, far: 50 });
 
   // capture points
   POINTS.forEach(p => {
@@ -353,15 +345,6 @@ export function buildWorld() {
     sp.scale.set(3.4, 3.4, 1); sp.position.set(p.x, p.y + 10.5, p.z); scene.add(sp); p.label = sp;
   });
 }
-// shrink crystals as the field is mined
-export function updateOre(f) {
-  const frac = f.amt / f.max;
-  f.crystals.forEach((c, i) => {
-    const vis = i / f.crystals.length < frac * 1.05 + 0.02;
-    const s = vis ? c.s * (0.55 + 0.45 * frac) : 0.0001;
-    dummy.position.set(c.x, groundY(c.x, c.z) + 0.3 * s, c.z); dummy.rotation.set(c.tilt, c.r, c.tilt * 0.5); dummy.scale.setScalar(s); dummy.updateMatrix();
-    f.mesh.setMatrixAt(i, dummy.matrix);
-  });
-  f.mesh.instanceMatrix.needsUpdate = true;
-}
+// the field has been mined, or has grown back: its crystals change size
+export const updateOre = f => restand('ore', c => c.f === f);
 export const TEAMCOL = TEAM.map(t => t.color);

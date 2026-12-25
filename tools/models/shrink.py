@@ -31,7 +31,8 @@ C = V[FV].mean(1)
 # a texel of plain team paint, for the faces that close the holes
 T = np.asarray(tex).astype(float); th, tw = T.shape[:2]
 cu = UV[F].mean(1); px = T[np.clip(((1 - cu[:, 1]) * th).astype(int), 0, th - 1), np.clip((cu[:, 0] * tw).astype(int), 0, tw - 1)]
-blue = px[:, 2] - px[:, :2].max(1); strong = np.flatnonzero(blue > 0.6 * blue.max()); fill_uv = cu[strong[np.argsort(blue[strong])[len(strong) // 2]]]
+blue = px[:, 2] - px[:, :2].max(1); NATURAL = cfg.get('natural', False)   # scenery: no team paint, so colours stay as they are
+strong = np.arange(len(blue)) if NATURAL else np.flatnonzero(blue > 0.6 * blue.max()); fill_uv = cu[strong[np.argsort(blue[strong])[len(strong) // 2]]]
 
 # extra team paint: upward faces inside these boxes (a parapet's top, so the owner shows from the command view)
 UVF = UV[F].copy(); fnn = np.cross(V[FV[:, 1]] - V[FV[:, 0]], V[FV[:, 2]] - V[FV[:, 0]]); fnn /= np.linalg.norm(fnn, axis=1, keepdims=True) + 1e-12
@@ -61,17 +62,18 @@ def solid_skin(faces, thin, cell=0.004):
     # inside: something above, and something on all four sides (a gap in a wall only fools a few cells, which the blur mends)
     seen = lambda ax, flip: np.flip(np.logical_or.accumulate(np.flip(shell, ax), ax), ax) if flip else np.logical_or.accumulate(shell, ax)
     inside = seen(1, True) & seen(0, False) & seen(0, True) & seen(2, False) & seen(2, True)
-    full = shell | (ndimage.uniform_filter(inside.astype(np.float32), 7) > 0.5); full |= ndimage.binary_fill_holes(full)
-    full = ndimage.binary_closing(full, iterations=2)
+    full = shell | (ndimage.uniform_filter(inside.astype(np.float32), 7) > 0.5) if cfg.get('fill', True) else shell; full |= ndimage.binary_fill_holes(full)
+    full = ndimage.binary_closing(full, iterations=cfg.get('close', 2))   # more for foliage: every tunnel left between needles holds triangles hostage
     r = thin / 2 / cell; core = ndimage.distance_transform_edt(full) > r; kept = ndimage.distance_transform_edt(~core) <= r + 0.5
-    lab, n = ndimage.label(kept); size = np.bincount(lab.ravel()); size[0] = 0; kept = size[lab] > size.max() * 0.01
+    lab, n = ndimage.label(kept); size = np.bincount(lab.ravel()); size[0] = 0; kept = size[lab] > size.max() * (0.5 if NATURAL else 0.01)
+    if NATURAL: kept = ndimage.binary_fill_holes(kept)
     v, f, _, _ = marching_cubes(ndimage.gaussian_filter(kept.astype(np.float32), 0.9), 0.5); v = (v + 0.5) * cell + org
     if trimesh.Trimesh(v, f, process=False).volume < 0: f = f[:, ::-1]
     tree = BVHTree.FromPolygons(V.tolist(), faces.tolist()); nv = trimesh.Trimesh(v, f, process=False).vertex_normals
-    for k in range(len(v)):
+    for k in range(len(v) if cfg.get('snap', True) else 0):   # not for foliage: pulled onto every needle, the skin folds over itself
         q, nq, _, d = tree.find_nearest(v[k].tolist(), cell * 2.5)
         if q is not None and nq.dot(nv[k].tolist()) > 0.5: v[k] = q
-    print('solid', dims, round(kept.mean(), 2), len(f), 'faces'); return v, f
+    print('solid', dims, round(kept.mean(), 2), len(f), 'faces', 'tunnels', 1 - trimesh.Trimesh(v, f, process=False).euler_number // 2); return v, f
 # [x from the middle out, y, z, radius]: everything inside a wheel, on both sides of the vehicle
 def in_wheel(w, side=None):
     (x0, x1), y, z, r = w; x = np.abs(C[:, 0]) if side is None else C[:, 0] * side
@@ -103,7 +105,9 @@ for i, p in enumerate(cfg['parts']):
 
 def to_game(v, p):
     if cfg.get('turn'): a = np.radians(cfg['turn']); v = v @ np.array([[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]])
+    x = v[:, 0]
     v = v * cfg['scale'] + cfg['offset'] - np.array(p.get('pivot', [0, 0, 0]))
+    if 'mapX' in cfg: a, b = zip(*cfg['mapX']); v[:, 0] = np.sign(x) * np.interp(np.abs(x), a, b)   # widen an opening without fattening the posts beside it
     if 'stretchZ' in p: lo, hi = p['stretchZ']; z = v[:, 2]; v = v.copy(); v[:, 2] = np.where(z > lo, lo + (z - lo) * (hi - lo) / (z.max() - lo), z)
     return v
 
@@ -127,7 +131,8 @@ def hide(o, p):
 
 highs, lows = [], []
 for i, p in enumerate(cfg['parts']):
-    f = np.where(part_of == i)[0]; used, idx = np.unique(FV[f], return_inverse=True); idx = idx.reshape(-1, 3)
+    f = np.where(part_of == (names.index(p['same']) if 'same' in p else i))[0]   # 'same': a lighter copy of another part, for far away
+    used, idx = np.unique(FV[f], return_inverse=True); idx = idx.reshape(-1, 3)
     me = bpy.data.meshes.new(p['name']); me.from_pydata(to_game(V[used], p).tolist(), [], idx.tolist())
     # from_pydata keeps face and corner order, so UVs line up
     lay = me.uv_layers.new(name='uv'); lay.data.foreach_set('uv', UVF[f].reshape(-1).astype(np.float32)); me.materials.append(MSRC)
@@ -161,6 +166,12 @@ for i, p in enumerate(cfg['parts']):
     bpy.context.view_layer.objects.active = lo; bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True)
     lo.data.uv_layers.remove(lo.data.uv_layers[0])   # geometry only: the raw model's thousands of UV islands would block it
     bpy.ops.object.modifier_apply(modifier='d')
+    if not cfg.get('snap', True):   # foliage: only the corners that are left go back out to the raw surface, so tiers keep a ragged edge
+        from mathutils.bvhtree import BVHTree
+        near = BVHTree.FromPolygons(to_game(V, p).tolist(), FV[f].tolist()); lim = 0.045 * max(cfg['scale'])
+        for v in lo.data.vertices:
+            q = near.find_nearest(v.co, lim)[0]
+            if q is not None: v.co = q
     if 'disc' in p:   # a wheel: a drum with a bevelled tread, outer side towards +x
         r, w = p['disc']; k = p.get('sides', 14); bm = bmesh.new(); a = [i * 2 * np.pi / k for i in range(k)]
         rings = [[bm.verts.new((x, np.cos(q) * q_r, np.sin(q) * q_r)) for q in a] for x, q_r in ((-w / 2, r * 0.86), (-w * 0.32, r), (w * 0.32, r), (w / 2, r * 0.86))]
@@ -188,6 +199,10 @@ for lo in lows: lo.data.materials.clear(); lo.data.materials.append(MDST); lo.da
 bpy.context.view_layer.objects.active = lows[0]
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=np.radians(55), island_margin=0.003, scale_to_bounds=False)
+bpy.ops.object.mode_set(mode='OBJECT')
+for lo, p in zip(lows, cfg['parts']):   # a far copy needs few pixels
+    if 'same' in p: a = np.empty(len(lo.data.loops) * 2, np.float32); lo.data.uv_layers[0].data.foreach_get('uv', a); lo.data.uv_layers[0].data.foreach_set('uv', a * p.get('texels', 0.35))
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
 bpy.ops.object.mode_set(mode='OBJECT')
 
@@ -210,19 +225,23 @@ rgb = np.clip(rgb * (1 - cfg.get('ao', 0.45) * (1 - np.clip(shade, 0, 1)))[..., 
 # out navy), so the game's shader can't mistake it. teamPaint: how bright the plain paint is, which that shader needs
 to_lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 base = to_lin(spread(col)); lin = to_lin(rgb) * cfg.get('brighten', 1); step = lambda x, lo, hi: np.clip((x - lo) / (hi - lo), 0, 1)
-level = np.percentile(base[..., 2][(base[..., 2] - base[..., 0]) / np.maximum(base.max(-1), 1e-3) > 0.8], 90)
+level = 1 if NATURAL else np.percentile(base[..., 2][(base[..., 2] - base[..., 0]) / np.maximum(base.max(-1), 1e-3) > 0.8], 90)
 team = step((base[..., 2] - base[..., 0]) / np.maximum(base.max(-1), 1e-3), 0.45, 0.75) * step(base[..., 2] / level, 0.12, 0.25)
+if NATURAL: team = np.zeros_like(team)
+if 'tint' in cfg: lin = lin * (1 + (np.array(cfg['tint']) - 1) * step((base[..., 0] - base[..., 2]) / np.maximum(base.max(-1), 1e-3), 0.6, 0.85)[..., None])   # shifts strong warm colours only: ore, not the rock under it
 b2 = lin[..., 2:3]; metal = lin.copy(); g = cfg.get('grey', 0); metal = metal * (1 - g) + (metal @ np.array([0.3, 0.6, 0.1]))[..., None] * np.array([1.06, 1.0, 0.9]) * g   # `grey` pulls stray tints back to concrete
-metal[..., 2] = np.minimum(metal[..., 2], metal[..., :2].max(-1) * 1.08); metal[..., 0] = np.maximum(metal[..., 0], metal[..., 1] * 0.9)
+if not NATURAL: metal[..., 2] = np.minimum(metal[..., 2], metal[..., :2].max(-1) * 1.08); metal[..., 0] = np.maximum(metal[..., 0], metal[..., 1] * 0.9)
 lin = metal * (1 - team[..., None]) + b2 * np.array([0.05, 0.3, 1]) * team[..., None]
-seen = col[..., 3] > 0.5; paint = float(np.percentile(lin[..., 2][seen & (team > 0.9)], cfg.get('paintLevel', 65))); print('team paint', round(paint, 3), 'share', round((seen & (team > 0.5)).sum() / seen.sum(), 2))
+seen = col[..., 3] > 0.5; paint = 1.0 if NATURAL else float(np.percentile(lin[..., 2][seen & (team > 0.9)], cfg.get('paintLevel', 65))); print('team paint', round(paint, 3), 'share', round((seen & (team > 0.5)).sum() / seen.sum(), 2))
 # relief on the running gear: its shape is a flat side, so light the raw wheels from above and in front in the paint itself
 tr = next((p['tracks'] for p in cfg['parts'] if 'tracks' in p), None)
 if tr:
     n = spread(nrm) * 2 - 1; dark = 1 - team; relief = 0.55 + 1.1 * np.clip(n[..., 1] * 0.55 + n[..., 2] * 0.25 + 0.35, 0, 1.2)
     lin *= (1 + (relief - 1) * tr.get('relief', 1) * dark)[..., None]
 lin = np.clip(lin, 0, 1); rgb = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
-im = Image.fromarray((rgb[::-1] * 255 + 0.5).astype(np.uint8)); b = io.BytesIO(); im.save(b, 'WEBP', quality=cfg.get('quality', 86), method=6); webp = b.getvalue()
+im = Image.fromarray((rgb[::-1] * 255 + 0.5).astype(np.uint8));
+if 'finish' in cfg: im = im.resize((cfg['finish'],) * 2, Image.LANCZOS)   # bake large, then shrink: fine weave turns to an even tone instead of noise
+b = io.BytesIO(); im.save(b, 'WEBP', quality=cfg.get('quality', 86), method=6); webp = b.getvalue()
 
 # write the GLB: float positions, byte normals, 16-bit UVs, 16-bit indices
 blob = b''; views = []; acc = []; meshes = []; nodes = []

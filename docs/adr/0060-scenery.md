@@ -1,6 +1,6 @@
 # ADR 0060: Detailed scenery, drawn only where the camera looks
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Area:** Rendering
 

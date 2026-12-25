@@ -4,9 +4,17 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
-### Added
-- **Detailed models for the battle tank, the headquarters and every other building except walls and gates** (ADR 0057), swapped in as they load. The models built in code stay as the fallback; `?art=0` shows them.
+### Planned
+- v1.0: the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.18] — 2026-12-25
+
+A new look for everything on the field, and the first release on [itch.io](https://cptnope.itch.io/spearpoint).
+
+### Added
+- **A game icon, and a title, description and picture for shared links.** The missing icon was the only error in the browser's console.
+- **`tools/build_itch.py`** packs the itch.io version, with three.js inside it.
+- **Detailed models for the battle tank, the headquarters and every other building except walls and gates** (ADR 0057), swapped in as they load. The models built in code stay as the fallback; `?art=0` shows them.
 - **Detailed harvester, scout car, APC and artillery.** The harvester's open bed fills with a heap of ore, the scout car has a driver, and wheels turn at the right speed for their size.
 - **New soldiers and weapons** (ADR 0058) from free CC0 models by Quaternius ([credits](assets/models/CREDITS.md)): an AK for riflemen, a drum-fed machine gun, a scoped sniper rifle, a rocket launcher and a P90 for engineers, in first person too. Engineers wear a yellow helmet and marksmen are a different figure.
 - **Real smoke, fire and dust** (ADR 0059), lit by the sun, in place of see-through balls. Shells throw up earth, vehicles go up in a fireball and black smoke, and structures come down in concrete dust. All throw chunks that bounce and settle.
@@ -18,12 +26,11 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 - **Soldiers far from the camera are drawn with a lighter copy**, so a big army costs less to draw than before.
 - **Structures draw through the instance pools** (ADR 0056), so big bases no longer slow the game down.
 - **The power plant's coil** sits on a transformer at the front left of the roof.
+- **Deploy and the other start buttons stay in view** while the start screen scrolls. They used to be below the fold on most screens.
+- **Map links made in the itch.io version** open the game's own site, so they keep working after an update.
 
 ### Fixed
 - **Flickering stripes on the headquarters roof**, where two surfaces sat at the same height.
-
-### Planned
-- v1.0: the release checklist (human-played timings, real devices).
 
 ## [1.0.0-alpha.17] — 2026-12-10
 

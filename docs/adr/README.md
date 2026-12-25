@@ -63,7 +63,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0057](0057-detailed-models.md) | Detailed models replace built parts by name | Rendering | Accepted |
 | [0058](0058-soldiers.md) | Soldiers from free models, at two levels of detail | Rendering | Accepted |
 | [0059](0059-smoke-and-fire.md) | Smoke, fire and dust from one sheet of lit sprites | Rendering | Accepted |
-| [0060](0060-scenery.md) | Detailed scenery, drawn only where the camera looks | Rendering | Proposed |
+| [0060](0060-scenery.md) | Detailed scenery, drawn only where the camera looks | Rendering | Accepted |
 
 ## How the decisions connect
 

@@ -11,7 +11,7 @@ import sys
 
 from playwright.async_api import async_playwright
 
-from harness import open_game
+from harness import BASE, open_game
 
 G = 'window.__spearpoint'
 
@@ -105,6 +105,17 @@ async def main():
         # economy
         await page.wait_for_function(f'() => {G}.players[0].mined > 0', timeout=120000)
         check(True, 'harvester delivered ore')
+
+        # the icon exists on both pages (a missing one is a console error in real browsers, though not in this one), and Deploy is on screen at once
+        for name in ('index.html', 'editor.html'):
+            tab = await page.context.new_page(); await tab.goto(BASE + name)
+            r = await tab.evaluate("() => Promise.all([...document.querySelectorAll('link[rel*=icon]')].map(l => fetch(l.href).then(r => r.status)))")
+            check(r == [200, 200], f'{name}: its icons load ({r})')
+            if name == 'index.html':
+                await tab.set_viewport_size({'width': 1280, 'height': 640})
+                r = await tab.evaluate("() => { const b = document.querySelector('#deploy').getBoundingClientRect(); return [b.top >= 0 && b.bottom <= innerHeight, document.elementFromPoint(b.x + 9, b.y + 9)?.id]; }")
+                check(r == [True, 'deploy'], f'Deploy is in view without scrolling at 1280x640 ({r})')
+            await tab.close()
 
         check(not errors, 'no console errors' + ('' if not errors else ': ' + '; '.join(errors[:5])))
         await browser.close()

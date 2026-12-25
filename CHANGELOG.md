@@ -7,6 +7,10 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.19] — 2026-12-25
+
+The ground, the capture points and the map editor catch up with the new units and buildings.
+
 ### Added
 - **Textured ground** (ADR 0061): grass, gravelly dirt, cracked rock and rippled sand, following the height, slope, water and paint of the map. Pebbles and grass show through each other where two meet. **Settings → Graphics → Ground textures** turns them off on a slow device.
 - **New capture points:** a paved base with a steel flagpole, a cloth flag that moves in the wind, and a line with twelve ground lamps, all in the owner's colour.

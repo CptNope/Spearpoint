@@ -62,7 +62,8 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0056](0056-pooled-structures.md) | Structures draw through the instance pools | Rendering | Accepted |
 | [0057](0057-detailed-models.md) | Detailed models replace built parts by name | Rendering | Accepted |
 | [0058](0058-soldiers.md) | Soldiers from free models, at two levels of detail | Rendering | Accepted |
-| [0059](0059-smoke-and-fire.md) | Smoke, fire and dust from one sheet of lit sprites | Rendering | Proposed |
+| [0059](0059-smoke-and-fire.md) | Smoke, fire and dust from one sheet of lit sprites | Rendering | Accepted |
+| [0060](0060-scenery.md) | Detailed scenery, drawn only where the camera looks | Rendering | Proposed |
 
 ## How the decisions connect
 
@@ -100,6 +101,7 @@ flowchart LR
       A0034 --> A0056[0056 Pooled structures]
       A0034 --> A0057[0057 Detailed models]
       A0057 --> A0058[0058 Soldiers]
+      A0057 --> A0060[0060 Scenery]
       A0036 --> A0059[0059 Smoke and fire]
       A0033 --> A0035[0035 Soundscape]
       A0033 --> A0036[0036 Rebinding, battle feedback]

@@ -7,13 +7,17 @@ import { THREE } from './engine.js';
 import { TEAM, query } from './config.js';
 import { reskin } from './instancing.js';
 import { VCM } from './models.js';
+import { dress } from './scenery.js';
+import { fogMaterial } from './fog.js';
 
 export const SIGHTS = {};   // role → height of the detailed weapon's sights above the shoulder line, for aiming (player.js)
 
-const MODELS = ['tank', 'hq', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower', 'harvester', 'scout', 'apc', 'arty'];
+const MODELS = ['tank', 'hq', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower', 'harvester', 'scout', 'apc', 'arty', 'wall', 'gate', 'door'];
+// scenery (ADR 0060): which models stand in for each kind of thing on the map, mixed by position
+const SCENERY = { tree: ['pine', 'pine2', 'oak'], rock: ['rock', 'rock2', 'rock3'], ore: ['ore'], bag: ['bag'] };
 
 // Reads the GLBs our tools write: one mesh per part, plain accessors, at most one embedded WebP. Not a general glTF loader
-async function readGLB(url) {
+export async function readGLB(url) {
   const res = await fetch(url); if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const buf = await res.arrayBuffer(), head = new DataView(buf); if (head.getUint32(0, true) !== 0x46546C67) throw new Error(`${url}: not a GLB`);
   const n = head.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), bin = 28 + n;
@@ -52,7 +56,14 @@ const teamMat = (map, paint, team) => {
 
 async function load(name) {
   const { parts, map, paint } = await readGLB(new URL(`../assets/models/${name}.glb`, import.meta.url));
-  TEAM.forEach((_, t) => { const mat = teamMat(map, paint, t); for (const [part, geo] of Object.entries(parts)) reskin(`${part}_${t}`, geo, mat); });
+  TEAM.forEach((_, t) => { const mat = teamMat(map, paint, t); for (const [part, geo] of Object.entries(parts)) if (!part.endsWith('_far')) reskin(`${part}_${t}`, geo, mat, parts[part + '_far']); });
+}
+async function loadScenery(kind) {
+  dress(kind, await Promise.all(SCENERY[kind].map(async name => {
+    const { parts, map } = await readGLB(new URL(`../assets/models/${name}.glb`, import.meta.url)), mat = new THREE.MeshStandardMaterial({ map, roughness: kind === 'ore' ? 0.35 : 0.95, metalness: 0 });
+    if (kind === 'ore') { mat.emissiveMap = map; mat.emissive.setHex(0xffd890); mat.emissiveIntensity = 0.3; }   // a little glow of its own, so fields read at dusk
+    fogMaterial(mat); return { near: parts[name], far: parts[name + '_far'], mat };
+  })));
 }
 // soldiers have no texture: a colour per corner, where alpha marks the team's colours (0 main, 1/3 dark)
 const teamPaint = (geo, team) => {
@@ -65,4 +76,4 @@ async function loadSoldiers() {
   TEAM.forEach((_, t) => { for (const name of Object.keys(parts)) if (!name.endsWith('_far')) { const near = teamPaint(parts[name], t); near.name = `${name}_${t}_art`; reskin(`${name}_${t}`, near, VCM, teamPaint(parts[name + '_far'], t)); } });
   Object.assign(SIGHTS, extras.sights);
 }
-export const ready = query('art') === '0' ? Promise.resolve([]) : Promise.allSettled([...MODELS.map(load), loadSoldiers()]).then(r => { r.forEach((x, i) => { if (x.status === 'rejected') console.warn(`Model "${MODELS[i] || 'soldiers'}" not loaded, using the built-in one:`, x.reason); }); return r; });
+export const ready = query('art') === '0' ? Promise.resolve([]) : Promise.allSettled([...MODELS.map(load), loadSoldiers(), ...Object.keys(SCENERY).map(loadScenery)]).then(r => { r.forEach((x, i) => { if (x.status === 'rejected') console.warn(`Model "${[...MODELS, 'soldiers', ...Object.keys(SCENERY)][i]}" not loaded, using the built-in one:`, x.reason); }); return r; });

@@ -12,6 +12,7 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 - **Real smoke, fire and dust** (ADR 0059), lit by the sun, in place of see-through balls. Shells throw up earth, vehicles go up in a fireball and black smoke, and structures come down in concrete dust. All throw chunks that bounce and settle.
 - **Fires:** wrecks burn for a few seconds, and structures below a fifth of their health are on fire.
 - **Muzzle flashes and gun smoke** for every weapon. Cannon and rockets also lift dust off the ground.
+- **Detailed trees, rocks, ore, sandbags, walls and gates** (ADR 0060). Woods mix two conifers and a leafy tree, and rocks come in three shapes. Scenery outside the camera's view isn't drawn any more.
 
 ### Changed
 - **Soldiers far from the camera are drawn with a lighter copy**, so a big army costs less to draw than before.

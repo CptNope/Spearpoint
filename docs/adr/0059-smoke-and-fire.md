@@ -1,6 +1,6 @@
 # ADR 0059: Smoke, fire and dust from one sheet of lit sprites
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Rendering
 

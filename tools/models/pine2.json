@@ -1,0 +1,34 @@
+{
+  "scale": [
+    7,
+    7,
+    7
+  ],
+  "offset": [
+    0,
+    3.4,
+    0
+  ],
+  "natural": true,
+  "texture": 1024,
+  "solid": 0.02,
+  "crease": 30,
+  "brighten": 1.7,
+  "parts": [
+    {
+      "name": "pine2",
+      "faces": 1100
+    },
+    {
+      "name": "pine2_far",
+      "same": "pine2",
+      "faces": 200,
+      "texels": 0.4
+    }
+  ],
+  "cell": 0.009,
+  "close": 2,
+  "snap": false,
+  "fill": false,
+  "grey": 0.25
+}

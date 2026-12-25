@@ -1,0 +1,32 @@
+{
+  "scale": [
+    1.02,
+    1.05,
+    1.0
+  ],
+  "offset": [
+    0,
+    0.19,
+    0
+  ],
+  "natural": true,
+  "texture": 1024,
+  "solid": 0.02,
+  "parts": [
+    {
+      "name": "bag",
+      "faces": 160
+    },
+    {
+      "name": "bag_far",
+      "same": "bag",
+      "faces": 32,
+      "texels": 0.4
+    }
+  ],
+  "cell": 0.012,
+  "snap": false,
+  "grey": 0.1,
+  "brighten": 0.95,
+  "finish": 256
+}

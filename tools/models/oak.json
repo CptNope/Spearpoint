@@ -1,0 +1,33 @@
+{
+  "scale": [
+    6.8,
+    6.8,
+    6.8
+  ],
+  "offset": [
+    0,
+    3.3,
+    0
+  ],
+  "natural": true,
+  "texture": 1024,
+  "solid": 0.02,
+  "crease": 30,
+  "brighten": 1.7,
+  "parts": [
+    {
+      "name": "oak",
+      "faces": 1000
+    },
+    {
+      "name": "oak_far",
+      "same": "oak",
+      "faces": 200,
+      "texels": 0.4
+    }
+  ],
+  "cell": 0.009,
+  "close": 2,
+  "snap": false,
+  "grey": 0.25
+}

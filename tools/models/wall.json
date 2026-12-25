@@ -1,0 +1,22 @@
+{
+  "scale": [
+    2.34,
+    4.45,
+    4.2
+  ],
+  "offset": [
+    0,
+    1.09,
+    0
+  ],
+  "texture": 512,
+  "grey": 0.7,
+  "brighten": 1.25,
+  "solid": 0.012,
+  "parts": [
+    {
+      "name": "wall",
+      "faces": 150
+    }
+  ]
+}

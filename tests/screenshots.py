@@ -48,7 +48,7 @@ async def step(page, n, dt=1 / 30):
 
 
 async def fresh(p, w=1280, h=720):
-    browser, page, errors = await open_game(p, '', w, h)
+    browser, page, errors = await open_game(p, '?ground=1', w, h)
     await page.click('#deploy')
     await page.evaluate('() => window.__spearpointDebug.artReady')   # the detailed models, not the built ones
     await page.evaluate(f'() => {{ {JS} G.frozen = true; document.querySelectorAll("#toasts > *").forEach(t => t.remove()) }}')
@@ -186,7 +186,7 @@ async def cover(p):
 
 async def live(p):
     """Command-view shots from an AI-vs-AI match at 16x speed, frozen at about 6:00."""
-    browser, page, errors = await open_game(p, '?auto=1&speed=16')
+    browser, page, errors = await open_game(p, '?auto=1&speed=16&ground=1')
     await page.click('#deploy')
     await page.evaluate('() => window.__spearpointDebug.artReady')   # the detailed models, not the built ones
     await page.wait_for_function(f'() => {G}.time > 360', timeout=400000, polling=2000)
@@ -203,7 +203,7 @@ async def live(p):
 
 async def touch(p):
     """Phone-sized touch layout: command view with a squad selected, then the field controls."""
-    browser, page, errors = await open_game(p, '', 900, 420, touch=True)
+    browser, page, errors = await open_game(p, '?ground=1', 900, 420, touch=True)
     await page.tap('#deploy')
     await page.evaluate('() => window.__spearpointDebug.artReady')
     await page.wait_for_timeout(800)

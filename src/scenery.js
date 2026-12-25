@@ -6,12 +6,14 @@ import { THREE, scene, camera, SUN } from './engine.js';
 
 const SETS = new Map();   // kind → { items: [{ m, art }], built: [InstancedMesh], looks: [{ near, far }] or null, reach, dirty }
 const _s = new THREE.Sphere(), _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _o = new THREE.Object3D(), seenFrom = new THREE.Matrix4();
-const hash = (x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return h - Math.floor(h); };
+export const pickAt = (x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return h - Math.floor(h); };
+// the lowest ground within r of a spot, so a rock on a slope is sunk into it, not left hanging over its downhill side
+export const lowest = (y, x, z, r) => Math.min(y(x, z), y(x + r, z), y(x - r, z), y(x, z + r), y(x, z - r));
 
 // place(o, t) stands the built shape, placeArt(o, t) the detailed one. reach: how far one of them and its shadow extend,
 // in metres; far: beyond this many metres the lighter copy is drawn
 export function scatter(kind, list, built, place, placeArt, { reach, far, shadow = true }) {
-  const set = { kind, place, placeArt, reach, far, shadow, looks: null, dirty: true, items: list.map(t => ({ t, m: new THREE.Matrix4(), pick: hash(t.x, t.z) })) };
+  const set = { kind, place, placeArt, reach, far, shadow, looks: null, dirty: true, items: list.map(t => ({ t, m: new THREE.Matrix4(), pick: pickAt(t.x, t.z) })) };
   set.built = built.map(([geo, mat]) => mesh(geo, mat, list.length, shadow));
   for (const b of set.built) b.count = list.length;
   SETS.set(kind, set); restand(kind); return set;

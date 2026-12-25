@@ -1,6 +1,6 @@
 # ADR 0060: Detailed scenery, drawn only where the camera looks
 
-- **Status:** Accepted
+- **Status:** Accepted (the map editor shows these models since [ADR 0061](0061-ground.md))
 - **Date:** 2026-12-25
 - **Area:** Rendering
 

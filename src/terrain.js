@@ -1,6 +1,7 @@
 // Terrain from a map's data (ADR 0050): heights, water, cliffs and bridges, the queries on them, and the meshes that
 // draw them. The game builds one at load (world.js); the map editor keeps one live and edits its arrays in place.
 import { THREE, clamp, lerp, smooth, sun } from './engine.js';
+import { groundMaterial } from './ground.js';
 import { merge as mergeParts } from './models.js';
 import { unpackHeights, unpackBits, packHeights, packBits, b64enc, b64dec } from './mapdata.js';
 
@@ -76,24 +77,27 @@ export function makeTerrain(map, { extraBases = [] } = {}) {
     return terrainY(x, z);
   };
   // colours follow the ground, not the map: grass to dry by height, sand and gravel by water, rock on cliffs and steep
-  // slopes, snow on high peaks, dirt on base pads and points, ore stains
+  // slopes, snow on high peaks, dirt on base pads and points, ore stains. Given mix, it also fills in what each spot is made
+  // of, as shares of grass, dirt, rock and sand, for the ground's textures (ground.js, ADR 0061)
   const cliffNear = (x, z) => { let n = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (cliffAt(x + i * 2, z + j * 2)) n++; return n / 25; };
-  T.groundColor = (x, z, h, out) => {
+  T.groundColor = (x, z, h, out, mix = null) => {
+    const add = (k, a) => { if (!mix) return; a = clamp(a, 0, 1); for (let i = 0; i < 4; i++) mix[i] *= 1 - a; mix[k] += a; };
+    if (mix) { mix[0] = 1; mix[1] = mix[2] = mix[3] = 0; }
     const n = Math.sin(x * 0.3) * Math.cos(z * 0.27) * 0.5 + Math.sin(x * 0.07 + z * 0.05) * 0.5, W = levelAt(x, z);
     out.copy(cGrass).lerp(cDry, clamp((h + 5) / 14 + n * 0.22, 0, 1));
-    if (h > 7) out.lerp(cHigh, clamp((h - 7) / 7, 0, 1));
+    if (h > 7) { out.lerp(cHigh, clamp((h - 7) / 7, 0, 1)); add(DIRT, (h - 7) / 10 + n * 0.25); }
     // water: a teal bed, pale gravel in the shallows (shallow enough to see through), sand on the banks
-    if (W !== null && h < W + 1.2) out.lerp(h < W - 0.6 ? cBed : h < W ? cFord : cSand, h < W - 0.6 ? clamp((W - h) / 2, 0.5, 1) : 0.75);
+    if (W !== null && h < W + 1.2) out.lerp(h < W - 0.6 ? cBed : h < W ? cFord : cSand, h < W - 0.6 ? clamp((W - h) / 2, 0.5, 1) : 0.75), add(SAND, 0.95);
     const slope = Math.hypot(hgt(x + 2, z) - hgt(x - 2, z), hgt(x, z + 2) - hgt(x, z - 2)) / 4, rock = Math.max(cliffNear(x, z) * 1.4, (slope - 0.55) / 0.6);
-    if (rock > 0) out.lerp(cRock, clamp(rock, 0, 0.9));
-    if (h > 24) out.lerp(cSnow, clamp((h - 24) / 5, 0, 1));
+    if (rock > 0) { out.lerp(cRock, clamp(rock, 0, 0.9)); add(ROCK, rock * 1.3); }
+    if (h > 24) { out.lerp(cSnow, clamp((h - 24) / 5, 0, 1)); add(SAND, (h - 24) / 5); }
     // paint, from the nearest vertex: roads are a worn track, the rest take over the ground's colour
     const p = T.PAINT[clamp(Math.round((z + HALF) / CELL), 0, SEG) * N1 + clamp(Math.round((x + HALF) / CELL), 0, SEG)];
-    if (p) out.lerp(PAINTS[p].col, PAINTS[p].k + n * 0.06);
-    for (const f of T.PADS) { const d = Math.hypot(x - f.x, z - f.z), rr = f.r * (f.r > 50 ? 0.5 : 0.6); if (d < rr) out.lerp(cDirt, 0.7 * (1 - d / rr)); }
-    for (const o of T.ore) { const d = Math.hypot(x - o.x, z - o.z); if (d < 16) out.lerp(cOre, 0.8 * (1 - d / 16)); }
+    if (p) { out.lerp(PAINTS[p].col, PAINTS[p].k + n * 0.06); add(PAINTS[p].of, 0.95); }
+    for (const f of T.PADS) { const d = Math.hypot(x - f.x, z - f.z), rr = f.r * (f.r > 50 ? 0.5 : 0.6); if (d < rr) { out.lerp(cDirt, 0.7 * (1 - d / rr)); add(DIRT, 2.4 * (1 - d / rr)); } }
+    for (const o of T.ore) { const d = Math.hypot(x - o.x, z - o.z); if (d < 16) { out.lerp(cOre, 0.8 * (1 - d / 16)); add(DIRT, 1.8 * (1 - d / 16)); } }
     const e = Math.max(Math.abs(x), Math.abs(z));
-    if (e > EDGE) out.lerp(cHigh, clamp((e - EDGE) / 12, 0, 1));
+    if (e > EDGE) { out.lerp(cHigh, clamp((e - EDGE) / 12, 0, 1)); add(DIRT, (e - EDGE) / 18); }
     return out;
   };
   // the arrays back into the map's packed fields
@@ -115,32 +119,60 @@ export function makeTerrain(map, { extraBases = [] } = {}) {
   return T;
 }
 const cGrass = new THREE.Color(0x6f8045), cDry = new THREE.Color(0x98914f), cHigh = new THREE.Color(0xbc9c69), cDirt = new THREE.Color(0xa7875a), cOre = new THREE.Color(0x8a6a3a);
-// ground paint (ADR 0055): looks only. k is how much the paint takes over the ground's own colour
+const DIRT = 1, ROCK = 2, SAND = 3;   // grass is 0
+// ground paint (ADR 0055): looks only. k is how much the paint takes over the ground's own colour, of: what it's made of
 export const PAINTS = [null,
-  { name: 'Road', col: new THREE.Color(0x8d7656), k: 0.82 }, { name: 'Sand', col: new THREE.Color(0xcdb888), k: 0.78 },
-  { name: 'Rock', col: new THREE.Color(0x7a746c), k: 0.85 }, { name: 'Meadow', col: new THREE.Color(0x56772f), k: 0.7 }];
+  { name: 'Road', col: new THREE.Color(0x8d7656), k: 0.82, of: DIRT }, { name: 'Sand', col: new THREE.Color(0xcdb888), k: 0.78, of: SAND },
+  { name: 'Rock', col: new THREE.Color(0x7a746c), k: 0.85, of: ROCK }, { name: 'Meadow', col: new THREE.Color(0x56772f), k: 0.7, of: 0 }];
 const cBed = new THREE.Color(0x2b5a66), cFord = new THREE.Color(0xcbb98a), cSand = new THREE.Color(0xb7a57a), cRock = new THREE.Color(0x7d7468), cSnow = new THREE.Color(0xe9ecef);
 
 /* ---------- meshes ---------- */
-// the ground: one vertex per grid point, flat-shaded, coloured by groundColor
+// the ground: one vertex per grid point, coloured by groundColor and textured by what it's made of (ground.js)
 export function terrainMesh(T) {
   const geo = new THREE.PlaneGeometry(T.SIZE, T.SIZE, T.SEG, T.SEG); geo.rotateX(-Math.PI / 2);
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3));
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));
+  geo.setAttribute('mix4', new THREE.BufferAttribute(new Uint8Array(geo.attributes.position.count * 4), 4, true));
+  const mesh = new THREE.Mesh(geo, groundMaterial());
   mesh.receiveShadow = true;
   refreshTerrain(T, mesh);
   return mesh;
 }
 // redraw the ground's heights and colours (all of it, or the vertices in [i0, i1] × [j0, j1])
-const tc = new THREE.Color();
+const tc = new THREE.Color(), tm = [1, 0, 0, 0];
 export function refreshTerrain(T, mesh, i0 = 0, j0 = 0, i1 = T.SEG, j1 = T.SEG) {
-  const geo = mesh.geometry, tp = geo.attributes.position, col = geo.attributes.color, N1 = T.N1;
+  const geo = mesh.geometry, tp = geo.attributes.position, col = geo.attributes.color, mx = geo.attributes.mix4, N1 = T.N1;
   i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(T.SEG, i1); j1 = Math.min(T.SEG, j1);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const k = j * N1 + i, x = tp.getX(k), z = tp.getZ(k), h = T.G[k];
-    tp.setY(k, h); T.groundColor(x, z, h, tc); col.setXYZ(k, tc.r, tc.g, tc.b);
+    tp.setY(k, h); T.groundColor(x, z, h, tc, tm); col.setXYZ(k, tc.r, tc.g, tc.b); mx.setXYZW(k, tm[0], tm[1], tm[2], tm[3]);
   }
-  tp.needsUpdate = true; col.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
+  tp.needsUpdate = col.needsUpdate = mx.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
+}
+
+// the land beyond the map: rings of ground that start on the map's own edge, vertex for vertex, and settle into low
+// hills towards the horizon, so there's no seam where the two meet. Units never go there
+const OUT = [0, 10, 24, 44, 72, 110, 170, 280, 480, 1100];
+export function outerMesh(T) {
+  const n = T.SEG * 4, geo = new THREE.BufferGeometry(), count = n * OUT.length, idx = [];
+  for (const [name, a] of [['position', new THREE.BufferAttribute(new Float32Array(count * 3), 3)], ['color', new THREE.BufferAttribute(new Float32Array(count * 3), 3)], ['mix4', new THREE.BufferAttribute(new Uint8Array(count * 4), 4, true)]]) geo.setAttribute(name, a);
+  for (let r = 0; r + 1 < OUT.length; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, groundMaterial()); mesh.receiveShadow = true; refreshOuter(T, mesh); return mesh;
+}
+export function refreshOuter(T, mesh) {
+  const { SEG, N1, CELL, HALF, G } = T, n = SEG * 4, g = mesh.geometry, p = g.attributes.position, c = g.attributes.color, m = g.attributes.mix4;
+  for (let i = 0; i < n; i++) {
+    const s = (i / SEG) | 0, t = i % SEG, [gi, gj] = s === 0 ? [t, 0] : s === 1 ? [SEG, t] : s === 2 ? [SEG - t, SEG] : [0, SEG - t], x0 = gi * CELL - HALF, z0 = gj * CELL - HALF, h0 = G[gj * N1 + gi];
+    T.groundColor(x0, z0, h0, tc, tm);
+    for (let r = 0; r < OUT.length; r++) {
+      const k = r * n + i, d = 1 + OUT[r] / HALF, x = x0 * d, z = z0 * d, far = smooth(clamp(OUT[r] / 110, 0, 1));
+      const hills = 9 + (Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017) + Math.sin(x * 0.009 - z * 0.013)) * 4 * clamp(OUT[r] / 60, 0, 1);
+      p.setXYZ(k, x, lerp(h0, hills, far), z);
+      c.setXYZ(k, lerp(tc.r, cHigh.r, far), lerp(tc.g, cHigh.g, far), lerp(tc.b, cHigh.b, far));
+      m.setXYZW(k, tm[0], tm[1], tm[2], tm[3]);
+    }
+  }
+  p.needsUpdate = c.needsUpdate = m.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
 }
 
 // the water's surface (ADR 0043, 0050): a grid 2 m apart over the wet area, each vertex knowing the water's depth there

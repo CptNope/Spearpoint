@@ -105,8 +105,11 @@ export function refreshFogTexture() {
   fogTex.needsUpdate = true;
 }
 // darken the terrain where you can't see: unexplored ground almost black, explored-but-not-visible dimmed
+// (a material with a shader change of its own keeps it in userData.shader, so the two can live together)
 export function fogMaterial(m) {
+  const own = m.userData.shader;
   m.onBeforeCompile = sh => {
+    if (own) own(sh);
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFogUV;\nuniform float fogHalf, fogSize;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvec4 fogWP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nfogWP = instanceMatrix * fogWP;\n#endif\nvFogUV = ((modelMatrix * fogWP).xz + fogHalf) / fogSize;');

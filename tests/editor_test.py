@@ -144,7 +144,10 @@ async def main():
         good, bad = os.path.join(tmp, 'good.json'), os.path.join(tmp, 'bad.json')
         json.dump(exported, open(good, 'w')); json.dump({**exported, 'points': []}, open(bad, 'w'))
         await page.set_input_files('#eFile', bad)
-        await page.wait_for_timeout(300)
+        for _ in range(50):   # reading the file and drawing the page can take a few slow frames
+            await page.wait_for_timeout(100)
+            if 'three capture points' in await page.evaluate("() => document.querySelector('#etoast').textContent"):
+                break
         t = await page.evaluate("() => document.querySelector('#etoast').textContent")
         check('three capture points' in t, f'a broken map file is refused with the reason ({t!r})')
         await page.set_input_files('#eFile', good)

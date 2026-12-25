@@ -1,9 +1,12 @@
 // Map editor: drawing the map being edited (ADR 0051). The ground, water and bridges are the game's own meshes
 // (terrain.js); bases, points, ore, cover and scenery are drawn here as the game draws them, plus markers and labels.
 import { THREE, scene, flat, TAU, clamp } from '../engine.js';
-import { terrainMesh, refreshTerrain, waterMesh, refreshWater, bridgesMesh } from '../terrain.js';
+import { terrainMesh, refreshTerrain, outerMesh, refreshOuter, waterMesh, refreshWater, bridgesMesh } from '../terrain.js';
 import { TEAM } from '../config.js';
 import { vs2Default } from '../mapdata.js';
+import { sceneryLooks, readGLB, teamMat, SCENERY } from '../glb.js';
+import { pickAt, lowest } from '../scenery.js';
+import { capturePoint } from '../flags.js';
 
 const V = {};
 export function makeView(S) {
@@ -12,10 +15,9 @@ export function makeView(S) {
   if (V.water) { scene.remove(V.water); V.water.geometry.dispose(); }
   V.terrain = terrainMesh(S.T); scene.add(V.terrain);
   V.water = waterMesh(S.T); scene.add(V.water);
-  if (!V.outer) {
-    const H2 = S.T.HALF - 1, sh = new THREE.Shape([new THREE.Vector2(-1600, -1600), new THREE.Vector2(1600, -1600), new THREE.Vector2(1600, 1600), new THREE.Vector2(-1600, 1600)]);
-    sh.holes.push(new THREE.Path([new THREE.Vector2(-H2, -H2), new THREE.Vector2(-H2, H2), new THREE.Vector2(H2, H2), new THREE.Vector2(H2, -H2)]));
-    V.outer = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), flat(0xb39566)); V.outer.position.y = 9; scene.add(V.outer);
+  if (V.outer) { scene.remove(V.outer); V.outer.geometry.dispose(); }
+  V.outer = outerMesh(S.T); scene.add(V.outer);
+  if (!V.edge) {
     // the playable edge: units can't go past it
     const E = S.T.EDGE, pts = [[-E, -E], [E, -E], [E, E], [-E, E], [-E, -E]].map(([x, z]) => new THREE.Vector3(x, 0, z));
     V.edge = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 4, gapSize: 3, transparent: true, opacity: 0.5 }));
@@ -63,6 +65,7 @@ export function showBlocked(C, fit, on) {
 export function refreshGround(span) {
   const T = V.S.T;
   if (span) refreshTerrain(T, V.terrain, span[0], span[1], span[2], span[3]); else refreshTerrain(T, V.terrain);
+  if (!span || span[0] <= 1 || span[1] <= 1 || span[2] >= T.SEG - 1 || span[3] >= T.SEG - 1) refreshOuter(T, V.outer);   // an edit at the map's edge
 }
 export function refreshWaterMesh() { refreshWater(V.S.T, V.water); }
 export function refreshBridges() {
@@ -79,6 +82,20 @@ function inst(group, geo, mat, list, fn, shadow = true) {
   const m = new THREE.InstancedMesh(geo, mat, list.length);
   list.forEach((t, i) => { fn(t); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); });
   m.castShadow = shadow; m.receiveShadow = true; group.add(m);
+}
+// the game's detailed models (ADR 0060, 0061), once they've loaded: until then, and if one can't be, plain shapes stand in
+const looks = {}; let hq = null;
+const plain = new URLSearchParams(location.search).get('art') === '0';
+export const artReady = plain ? Promise.resolve() : Promise.allSettled([...Object.keys(SCENERY).map(async k => { looks[k] = await sceneryLooks(k); }),
+  readGLB(new URL('../../assets/models/hq.glb', import.meta.url)).then(({ parts, map, paint }) => { hq = { geo: parts.hq, mats: TEAM.map((_, t) => teamMat(map, paint, t)) }; })])
+  .then(r => { r.forEach(x => { if (x.status === 'rejected') console.warn('Plain shapes stay in the editor:', x.reason && x.reason.message); }); if (V.S) refreshObjects(); });
+// like the game, each one's variety comes from where it stands, and the lighter copies are drawn from far away
+// (a map can hold thousands of trees, and here they're all drawn: past MANY only the lighter copies are)
+const CLOSE = 110, MANY = 800;
+function dressed(group, kind, list, at, fn) {
+  const L = looks[kind], many = list.length > MANY; if (!L) return false;
+  L.forEach((l, k) => { const mine = list.filter(t => Math.floor(pickAt(...at(t)) * L.length) === k); for (const [geo, near] of many ? [[l.far, false]] : [[l.near, true], [l.far, false]]) { inst(group, geo, l.mat, mine, fn); if (mine.length && !many) { const m = group.children[group.children.length - 1]; m.userData.near = near; m.visible = near === cam.dist < CLOSE; } } });
+  return true;
 }
 const texCache = new Map();
 function label(txt, bg) {
@@ -98,7 +115,7 @@ const geos = {};
 const G0 = () => geos.trunk || Object.assign(geos, {
   trunk: new THREE.CylinderGeometry(0.22, 0.32, 1.8, 5).translate(0, 0.9, 0), cone1: new THREE.ConeGeometry(1.9, 4.2, 7).translate(0, 3.5, 0), cone2: new THREE.ConeGeometry(1.35, 3.1, 7).translate(0, 5.3, 0),
   rock: new THREE.DodecahedronGeometry(1, 0), bag: new THREE.BoxGeometry(0.95, 0.36, 0.5).translate(0, 0.18, 0), crystal: new THREE.OctahedronGeometry(1, 0).scale(0.6, 1.4, 0.6),
-  pad: new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), torus: new THREE.TorusGeometry(10, 0.18, 6, 80).rotateX(Math.PI / 2), pole: new THREE.CylinderGeometry(0.12, 0.14, 8, 6).translate(0, 4, 0),
+  pad: new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
   hq: new THREE.BoxGeometry(9, 4, 9).translate(0, 2, 0),
 }).trunk;
 const crystalMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0x6a4200, emissiveIntensity: 0.5, flatShading: true, roughness: 0.4, metalness: 0.1 });
@@ -111,32 +128,35 @@ function arc(cx, cz, face, out) {
 }
 export function refreshObjects() {
   const S = V.S, m = S.m, T = S.T, gy = T.groundY;
-  if (V.objs) { scene.remove(V.objs); V.objs.traverse(o => { if (o.material && o.material.isSpriteMaterial) o.material.dispose(); }); }
+  if (V.objs) { scene.remove(V.objs); V.objs.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) o.geometry.dispose(); if (o.material && o.material.isSpriteMaterial) o.material.dispose(); }); }
   const g = V.objs = new THREE.Group(); scene.add(g); G0();
   // scenery and cover
   const placeT = t => { dummy.position.set(t[0], gy(t[0], t[1]) - 0.1, t[1]); dummy.rotation.set(0, t[3], 0); dummy.scale.setScalar(t[2]); };
-  inst(g, geos.trunk, flat(0x5b4330), m.trees, placeT); inst(g, geos.cone1, flat(0x4b5f35), m.trees, placeT); inst(g, geos.cone2, flat(0x5c7242), m.trees, placeT);
-  inst(g, geos.rock, flat(0x8e8473), m.rocks, t => { dummy.position.set(t[0], gy(t[0], t[1]) + t[2] * 0.25, t[1]); dummy.rotation.set(t[3], t[3] * 2, 0); dummy.scale.set(t[2] * 1.2, t[2] * 0.8, t[2]); });
+  if (!dressed(g, 'tree', m.trees, t => [t[0], t[1]], placeT)) { inst(g, geos.trunk, flat(0x5b4330), m.trees, placeT); inst(g, geos.cone1, flat(0x4b5f35), m.trees, placeT); inst(g, geos.cone2, flat(0x5c7242), m.trees, placeT); }
+  if (!dressed(g, 'rock', m.rocks, t => [t[0], t[1]], t => { dummy.position.set(t[0], lowest(gy, t[0], t[1], t[2] * 0.8) - t[2] * 0.2, t[1]); dummy.rotation.set(0, t[3] * 2, 0); dummy.scale.setScalar(t[2]); }))
+    inst(g, geos.rock, flat(0x8e8473), m.rocks, t => { dummy.position.set(t[0], gy(t[0], t[1]) + t[2] * 0.25, t[1]); dummy.rotation.set(t[3], t[3] * 2, 0); dummy.scale.set(t[2] * 1.2, t[2] * 0.8, t[2]); });
   const bags = []; m.points.forEach(p => { arc(p.x, p.z - 7, Math.PI, bags); arc(p.x, p.z + 7, 0, bags); }); m.bags.forEach(b => arc(b[0], b[1], b[2], bags));
-  inst(g, geos.bag, flat(0x9c8a62), bags, t => { dummy.position.set(t.x, gy(t.x, t.z) + t.y, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(1); });
+  const placeB = t => { dummy.position.set(t.x, gy(t.x, t.z) + t.y, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(1); };
+  if (!dressed(g, 'bag', bags, t => [t.x, t.z], placeB)) inst(g, geos.bag, flat(0x9c8a62), bags, placeB);
   // ore: a cluster of crystals, the same scatter every time for a field at that spot
   const cr = [];
   const ore = (o, tag) => { let s = Math.abs(Math.floor(o.x * 73 + o.z * 191)) + 1; const rn = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 24; k++) { const a = rn() * TAU, d = Math.sqrt(rn()) * 10; cr.push({ x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d, s: 0.5 + rn() * 0.9, r: rn() * TAU }); } if (tag) sprite(g, tag, 'rgba(110,80,20,.85)', o.x, gy(o.x, o.z) + 6, o.z, 0.7); };
   m.ore.forEach(o => ore(o)); const v2 = m.vs2 || vs2Default(m.size); v2.ore.forEach(o => ore(o, '1v2 ore'));
-  inst(g, geos.crystal, crystalMat, cr, c => { dummy.position.set(c.x, gy(c.x, c.z) + 0.3 * c.s, c.z); dummy.rotation.set(0.2, c.r, 0.1); dummy.scale.setScalar(c.s); }, false);
+  if (!dressed(g, 'ore', cr, c => [c.x, c.z], c => { dummy.position.set(c.x, gy(c.x, c.z) + 0.05 * c.s, c.z); dummy.rotation.set(0.2, c.r, 0.1); dummy.scale.setScalar(c.s * 0.85); }))
+    inst(g, geos.crystal, crystalMat, cr, c => { dummy.position.set(c.x, gy(c.x, c.z) + 0.3 * c.s, c.z); dummy.rotation.set(0.2, c.r, 0.1); dummy.scale.setScalar(c.s); }, false);
   // bases: the team's colour on a pad the size of the base, with a stand-in headquarters
-  const base = (b, col, txt, alpha) => {
+  const base = (b, team, txt, alpha) => {
+    const col = TEAM[team].color;
     const y = gy(b.x, b.z), pad = new THREE.Mesh(geos.pad, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: alpha, depthWrite: false }));
     pad.scale.setScalar(36); pad.position.set(b.x, y + 0.12, b.z); g.add(pad);
-    const hq = new THREE.Mesh(geos.hq, flat(col)); hq.position.set(b.x, y, b.z); hq.castShadow = true; g.add(hq);
+    const h = hq ? new THREE.Mesh(hq.geo, hq.mats[team]) : new THREE.Mesh(geos.hq, flat(col)); h.position.set(b.x, y, b.z); h.rotation.y = team ? Math.PI : 0; h.castShadow = h.receiveShadow = true; g.add(h);
     sprite(g, txt, '#' + new THREE.Color(col).getHexString(), b.x, y + 11, b.z);
   };
-  m.bases.forEach((b, i) => base(b, TEAM[i].color, `Base ${i + 1}`, 0.16));
-  v2.bases.forEach((b, i) => base(b, TEAM[2].color, `1v2 base ${i + 1}`, 0.08));
+  m.bases.forEach((b, i) => base(b, i, `Base ${i + 1}`, 0.16));
+  v2.bases.forEach((b, i) => base(b, 2, `1v2 base ${i + 1}`, 0.08));
   // capture points
   m.points.forEach(p => {
-    const y = gy(p.x, p.z), t = new THREE.Mesh(geos.torus, new THREE.MeshBasicMaterial({ color: 0xf2e6cc })); t.position.set(p.x, y + 0.15, p.z); g.add(t);
-    const pole = new THREE.Mesh(geos.pole, flat(0x3a3a3a)); pole.position.set(p.x, y, p.z); g.add(pole);
+    const y = gy(p.x, p.z), c = capturePoint(p.x, p.z, gy); c.flag.position.y = y + 7.3; c.disc.userData.own = c.ring.userData.own = c.pole.userData.own = true; g.add(c.disc, c.ring, c.pole, c.flag);
     sprite(g, p.n, 'rgba(12,16,20,.85)', p.x, y + 10.5, p.z, 0.8);
   });
 }
@@ -147,6 +167,7 @@ export function placeCamera(camera, sun, SUN) {
   const T = V.S.T, y = clamp(T.groundY(cam.x, cam.z), -10, 40);
   camera.position.set(cam.x - Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, y + Math.sin(cam.pitch) * cam.dist, cam.z - Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist);
   camera.lookAt(cam.x, y, cam.z);
+  if (V.objs) for (const o of V.objs.children) if (o.userData.near !== undefined) o.visible = o.userData.near === cam.dist < CLOSE;
   sun.target.position.set(cam.x, y, cam.z); sun.position.copy(sun.target.position).addScaledVector(SUN, 260);
 }
 // the ground point under a screen position, by stepping along the ray (bridges count as ground)

@@ -22,6 +22,9 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/settings.js` | Player settings: defaults, localStorage, applying them (pixel ratio, shadows, volume) and the settings panel (ADR 0033) |
 | `src/instancing.js` | Instanced drawing of units and structures: part placeholders, one InstancedMesh per geometry, the per-frame flush, wrecks leaving the pools (ADR 0034, 0056) |
 | `src/scenery.js` | Trees, rocks, ore crystals and sandbags: only those in view, with a lighter copy far away; plain shapes until the detailed models load ([ADR 0060](adr/0060-scenery.md)) |
+| `src/ground.js` | The ground's material: grass, dirt, rock and sand textures over `terrain.js`'s colours ([ADR 0061](adr/0061-ground.md)) |
+| `src/flags.js` | What a capture point looks like, in the game and the editor (ADR 0061) |
+| `src/glb.js` | Reads the detailed models for `art.js` and the editor |
 | `src/art.js` | Loads the detailed models in `assets/models` and swaps them into the pools by part name, with team paint in the shader (ADR 0057); soldiers and weapons with a lighter copy for far away (ADR 0058) |
 | `src/skirmish.js` | The skirmish setup: the start-screen panel, the saved choice, URL overrides, and each AI side's plan (`aiParams`), fire and income factors (ADR 0038) |
 | `src/tutorial.js` | The tutorial: ten steps (instructions per device, a done check that reads the state, an encyclopedia link), the step card, the objective ring, the finish screen; sets up the enemy AT team on point C (ADR 0046) |
@@ -64,7 +67,9 @@ flowchart TD
     hud -.->|runtime only| sim & entities
     models --> engine
     fx --> engine & world
-    world --> engine & terrain[terrain.js] --> mapdata
+    world --> engine & flags & terrain[terrain.js] --> mapdata
+    terrain --> ground
+    main --> art --> glb & ground
     config[(config.js)] --> mapdata[(mapdata.js + maps)]
     state[(state.js)]
     sim & ai & entities & hud & player & input --> config & state

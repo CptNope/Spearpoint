@@ -320,7 +320,7 @@ export function buildWorld() {
   scatter('tree', trees, [[new THREE.CylinderGeometry(0.22, 0.32, 1.8, 5).translate(0, 0.9, 0), flat(0x5b4330)], [new THREE.ConeGeometry(1.9, 4.2, 7).translate(0, 3.5, 0), flat(0x4b5f35)], [new THREE.ConeGeometry(1.35, 3.1, 7).translate(0, 5.3, 0), flat(0x5c7242)]],
     placeTree, placeTree, { reach: 15, far: 60 });
   scatter('rock', rocks, [[new THREE.DodecahedronGeometry(1, 0), flat(0x8e8473)]],
-    (o, t) => { o.position.set(t.x, groundY(t.x, t.z) + t.s * 0.25, t.z); o.rotation.set(t.r, t.r * 2, 0); o.scale.set(t.s * 1.2, t.s * 0.8, t.s); }, (o, t) => at(o, t.x, lowest(groundY, t.x, t.z, t.s * 0.8) - t.s * 0.12, t.z, t.r * 2, t.s), { reach: 5, far: 60 });
+    (o, t) => { o.position.set(t.x, groundY(t.x, t.z) + t.s * 0.25, t.z); o.rotation.set(t.r, t.r * 2, 0); o.scale.set(t.s * 1.2, t.s * 0.8, t.s); }, (o, t) => at(o, t.x, lowest(groundY, t.x, t.z, t.s * 0.8) - t.s * 0.2, t.z, t.r * 2, t.s), { reach: 5, far: 60 });
 
   // ore crystals
   const crystalMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0x6a4200, emissiveIntensity: 0.5, flatShading: true, roughness: 0.4, metalness: 0.1 }), all = [];
@@ -333,7 +333,7 @@ export function buildWorld() {
   // capture points
   POINTS.forEach(p => {
     p.y = groundY(p.x, p.z);
-    Object.assign(p, capturePoint(p.x, p.y, p.z)); scene.add(p.disc, p.ring, p.pole, p.flag);   // flags.js
+    Object.assign(p, capturePoint(p.x, p.z, groundY)); scene.add(p.disc, p.ring, p.pole, p.flag);   // flags.js
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.n), fog: false, depthWrite: false }));
     sp.scale.set(3.4, 3.4, 1); sp.position.set(p.x, p.y + 10.5, p.z); scene.add(sp); p.label = sp;
   });

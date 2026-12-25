@@ -128,12 +128,12 @@ function arc(cx, cz, face, out) {
 }
 export function refreshObjects() {
   const S = V.S, m = S.m, T = S.T, gy = T.groundY;
-  if (V.objs) { scene.remove(V.objs); V.objs.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.material && o.material.isSpriteMaterial) o.material.dispose(); }); }
+  if (V.objs) { scene.remove(V.objs); V.objs.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) o.geometry.dispose(); if (o.material && o.material.isSpriteMaterial) o.material.dispose(); }); }
   const g = V.objs = new THREE.Group(); scene.add(g); G0();
   // scenery and cover
   const placeT = t => { dummy.position.set(t[0], gy(t[0], t[1]) - 0.1, t[1]); dummy.rotation.set(0, t[3], 0); dummy.scale.setScalar(t[2]); };
   if (!dressed(g, 'tree', m.trees, t => [t[0], t[1]], placeT)) { inst(g, geos.trunk, flat(0x5b4330), m.trees, placeT); inst(g, geos.cone1, flat(0x4b5f35), m.trees, placeT); inst(g, geos.cone2, flat(0x5c7242), m.trees, placeT); }
-  if (!dressed(g, 'rock', m.rocks, t => [t[0], t[1]], t => { dummy.position.set(t[0], lowest(gy, t[0], t[1], t[2] * 0.8) - t[2] * 0.12, t[1]); dummy.rotation.set(0, t[3] * 2, 0); dummy.scale.setScalar(t[2]); }))
+  if (!dressed(g, 'rock', m.rocks, t => [t[0], t[1]], t => { dummy.position.set(t[0], lowest(gy, t[0], t[1], t[2] * 0.8) - t[2] * 0.2, t[1]); dummy.rotation.set(0, t[3] * 2, 0); dummy.scale.setScalar(t[2]); }))
     inst(g, geos.rock, flat(0x8e8473), m.rocks, t => { dummy.position.set(t[0], gy(t[0], t[1]) + t[2] * 0.25, t[1]); dummy.rotation.set(t[3], t[3] * 2, 0); dummy.scale.set(t[2] * 1.2, t[2] * 0.8, t[2]); });
   const bags = []; m.points.forEach(p => { arc(p.x, p.z - 7, Math.PI, bags); arc(p.x, p.z + 7, 0, bags); }); m.bags.forEach(b => arc(b[0], b[1], b[2], bags));
   const placeB = t => { dummy.position.set(t.x, gy(t.x, t.z) + t.y, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.setScalar(1); };
@@ -156,7 +156,7 @@ export function refreshObjects() {
   v2.bases.forEach((b, i) => base(b, 2, `1v2 base ${i + 1}`, 0.08));
   // capture points
   m.points.forEach(p => {
-    const y = gy(p.x, p.z), c = capturePoint(p.x, y, p.z); c.flag.position.y = y + 7.3; g.add(c.disc, c.ring, c.pole, c.flag);
+    const y = gy(p.x, p.z), c = capturePoint(p.x, p.z, gy); c.flag.position.y = y + 7.3; c.disc.userData.own = c.ring.userData.own = c.pole.userData.own = true; g.add(c.disc, c.ring, c.pole, c.flag);
     sprite(g, p.n, 'rgba(12,16,20,.85)', p.x, y + 10.5, p.z, 0.8);
   });
 }

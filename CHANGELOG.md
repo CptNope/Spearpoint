@@ -17,6 +17,7 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 - **Hills are smooth** where they used to be faceted.
 
 ### Fixed
+- **The line around a capture point follows the ground**, instead of floating where the ground falls away.
 - **Rocks on steep slopes** no longer hang in the air on their downhill side.
 
 ## [1.0.0-alpha.18] — 2026-12-25

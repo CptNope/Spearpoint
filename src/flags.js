@@ -67,12 +67,25 @@ function clothMaterial(phase) {
   m.customProgramCacheKey = () => 'cloth' + phase.toFixed(2);
   return m;
 }
-// the parts of one capture point, standing at (x, y, z)
-export function capturePoint(x, y, z) {
-  const G = geos(), at = (m, h = 0) => { m.position.set(x, y + h, z); return m; };
-  const disc = at(new THREE.Mesh(G.disc, new THREE.MeshBasicMaterial({ color: NEUTRAL, transparent: true, vertexColors: true, opacity: 0.14, depthWrite: false })), 0.04);
-  const ring = at(new THREE.Mesh(G.line, new THREE.MeshBasicMaterial({ color: NEUTRAL })));
-  const pole = at(new THREE.Mesh(G.stand, VCM)); pole.castShadow = pole.receiveShadow = true;
+// lay the line, the disc and the lamps on the ground, which can fall away towards the edge of a point; a lamp goes down
+// in one piece, by the ground under its middle
+function drape(geo, x, y, z, ground) {
+  const g = geo.clone(), p = g.attributes.position, drop = new Map();
+  for (let i = 0; i < p.count; i++) {
+    let px = p.getX(i), pz = p.getZ(i); const r = Math.hypot(px, pz); if (geo === G.stand && r < R / 2) continue;   // the base stays level
+    if (geo === G.stand || p.getY(i) > 0.1) { const a = (Math.round((Math.atan2(px, pz) - TAU / 24) / (TAU / 12)) * TAU) / 12 + TAU / 24; px = Math.sin(a) * R; pz = Math.cos(a) * R; }
+    const k = px.toFixed(2) + pz.toFixed(2); if (!drop.has(k)) drop.set(k, ground(x + px, z + pz) - y);
+    p.setY(i, p.getY(i) + drop.get(k));
+  }
+  g.computeBoundingSphere(); return g;
+}
+const LAID = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };   // drawn just in front of the ground it lies on
+// the parts of one capture point at (x, z), on ground(x, z)
+export function capturePoint(x, z, ground) {
+  const G = geos(), y = ground(x, z), on = geo => drape(geo, x, y, z, ground), at = (m, h = 0) => { m.position.set(x, y + h, z); return m; };
+  const disc = at(new THREE.Mesh(on(G.disc), new THREE.MeshBasicMaterial({ ...LAID, color: NEUTRAL, transparent: true, vertexColors: true, opacity: 0.14, depthWrite: false })), 0.04);
+  const ring = at(new THREE.Mesh(on(G.line), new THREE.MeshBasicMaterial({ ...LAID, color: NEUTRAL })));
+  const pole = at(new THREE.Mesh(on(G.stand), VCM)); pole.castShadow = pole.receiveShadow = true;
   const flag = at(new THREE.Mesh(G.cloth, clothMaterial(x * 0.13)), 1.6); flag.castShadow = true; flag.onBeforeRender = () => { time.value = performance.now() / 1000; };
   return { disc, ring, pole, flag };
 }

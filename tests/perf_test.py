@@ -58,8 +58,8 @@ async def main():
           Object.assign(G.cmd, {{ x: 0, z: 0, yaw: 0, dist: 140 }}); await ({frame})(); const a = R.info.render.calls; await new Promise(r => requestAnimationFrame(r)); return [R.info.render.calls - a, G.buildings.length]; }}""")
         check(r[0] < 200, f'{r[1]} structures and both armies draw in {r[0]} draw calls, shadows included (target: under 200)')
         # detailed models (ADR 0057) replace the built ones in the same pools
-        r = await page.evaluate(f"""async () => {{ {JS} const res = await D.artReady; const I = await import('./src/instancing.js'); return [res.filter(x => x.status === 'fulfilled').length, res.length, ['tankhull_0', 'tankturret_0', 'tankgun_0', 'hq_0', 'hq_1'].filter(n => I.skinned(n)).length]; }}""")
-        check(r[0] == r[1] and r[2] == 5, f'detailed models load and replace their parts (loaded, listed, parts: {r})')
+        r = await page.evaluate(f"""async () => {{ {JS} const res = await D.artReady; const I = await import('./src/instancing.js'); return [res.filter(x => x.status === 'fulfilled').length, res.length, ['tankhull_0', 'tankturret_0', 'tankgun_0', ...['hq', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'gtowerhead', 'ctower', 'ctowerhead'].flatMap(n => [n + '_0', n + '_1'])].filter(n => !I.skinned(n))]; }}""")
+        check(r[0] == r[1] and not r[2], f'all {r[1]} detailed models load and replace their parts, both teams (loaded {r[0]}, parts still built: {r[2]})')
 
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
         await browser.close()

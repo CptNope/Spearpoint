@@ -212,7 +212,7 @@ const SHELL = {
   hq: T => [P(B(15, 3, 15), BC.concrete, 0, 1.5, 0), P(B(15.3, 0.6, 15.3), T.color, 0, 2.65, 0), P(B(10, 3, 10), BC.concrete2, 0, 4.5, -0.5), P(CYL(1.4, 1.8, 5, 8), BC.concrete, 3, 8, -3),
     P(new THREE.ConeGeometry(1.6, 0.8, 10).rotateX(Math.PI), BC.steel, 3, 11, -3), P(B(4, 2.4, 0.3), BC.door, 0, 1.2, 7.55), P(B(3, 1.2, 3), T.body, -2.5, 6.6, 0)],
   power: T => [P(B(8, 3.5, 7), BC.concrete, 0, 1.75, 0), P(B(8.2, 0.4, 7.2), T.color, 0, 3.2, 0), ...[-2.2, 2.2].map(x => P(CYL(1.3, 1.8, 6, 12), BC.concrete2, x, 5.5, -1.2)),
-    P(B(3, 1.6, 2), BC.steel, 0, 4.3, 1.8), P(B(2, 2.2, 0.3), BC.door, 0, 1.1, 3.55)],
+    P(B(2.6, 1.6, 2), BC.steel, -2.5, 4.3, 1.4), P(B(2, 2.2, 0.3), BC.door, 0, 1.1, 3.55)],
   refinery: T => [P(B(10, 5, 7), BC.concrete, 0, 2.5, -1), P(B(10.2, 0.5, 7.2), T.color, 0, 4.4, -1), ...[-3, 0.2, 3.4].map(x => P(CYL(1.5, 1.5, 7.5, 10), BC.steel, x, 3.75, -4.5)), P(B(4.5, 3, 0.3), BC.door, 0, 1.5, 2.6)],
   barracks: T => [P(B(12, 3.2, 7), BC.concrete, 0, 1.6, 0), P(CYL(4.2, 4.2, 12.4, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.5, 0.95), T.dark, 0, 4.1, 0),
     P(B(2.2, 2.4, 0.3), BC.door, 0, 1.2, 3.55), P(B(12.2, 0.4, 7.2), T.color, 0, 2.9, 0)],
@@ -246,7 +246,7 @@ export function makeBuilding(team, type, D, ghost = false) {
   // two door panels that slide into the pillars when your units come near (sim.js buildingVisual)
   if (type === 'gate') r.doors = [-1, 1].map(sd => put(body, doorGeo(team), sd * 1.75, 1.35, 0));
   // the coil glows at full output and dims when the plant is damaged or under construction (its own mesh: its colour is per plant)
-  if (type === 'power') r.glow = add(body, box(2.6, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, toneMapped: false }), 0, 5.3, 1.8, false);
+  if (type === 'power') r.glow = add(body, box(1.9, 0.35, 0.4), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, toneMapped: false }), -2.5, 5.35, 1.4, false);
   if (HEAD[type]) {
     const big = type === 'ctower';
     r.head = new THREE.Group(); r.head.position.y = 4.2; body.add(r.head);

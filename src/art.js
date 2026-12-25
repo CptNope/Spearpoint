@@ -6,7 +6,7 @@ import { THREE } from './engine.js';
 import { TEAM, query } from './config.js';
 import { reskin } from './instancing.js';
 
-const MODELS = ['tank', 'hq'];
+const MODELS = ['tank', 'hq', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower'];
 
 // Reads the GLBs shrink.py writes: one mesh per part, plain accessors, one embedded WebP. Not a general glTF loader
 async function readGLB(url) {

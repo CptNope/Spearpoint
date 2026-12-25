@@ -1,0 +1,13 @@
+{
+  "scale": [13.2, 14, 11.6],
+  "offset": [0, 4.25, 0],
+  "texture": 1024,
+  "brighten": 1.1,
+  "solid": 0.026,
+  "parts": [
+    {
+      "name": "refinery",
+      "faces": 3400
+    }
+  ]
+}

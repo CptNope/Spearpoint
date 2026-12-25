@@ -18,6 +18,8 @@ from scipy import ndimage
 
 cfg = json.load(open(sys.argv[1])); SRC, OUT = sys.argv[2], sys.argv[3]
 SIZE = cfg.get('texture', 1024)
+bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
+sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.view_settings.view_transform = 'Standard'; sc.world = bpy.data.worlds.new('w')
 
 raw = trimesh.load(SRC).to_geometry()
 UV = np.asarray(raw.visual.uv); tex = raw.visual.material.baseColorTexture.convert('RGB')
@@ -36,10 +38,42 @@ UVF = UV[F].copy(); fnn = np.cross(V[FV[:, 1]] - V[FV[:, 0]], V[FV[:, 2]] - V[FV
 for d in cfg.get('paint', []):
     b = np.array(d, float); UVF[((C >= b[0]) & (C <= b[1])).all(1) & (fnn[:, 1] > 0.6)] = fill_uv
 
+for d in cfg.get('band', []):   # and whole bands the raw model left unpainted, whichever way they face
+    b = np.array(d, float); UVF[((C >= b[0]) & (C <= b[1])).all(1)] = fill_uv
+
 # which part each face belongs to: the first rule whose box and surface line it passes
 part_of = np.full(len(F), -1); names = [p['name'] for p in cfg['parts']]
 for d in cfg.get('drop', []):
     b = np.array(d); part_of[((C >= b[0]) & (C <= b[1])).all(1)] = -2
+def sky(o, dist, samples=48):   # how much open sky each corner sees, 0 to 1
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; me = o.data
+    sc.world.light_settings.distance = dist; sc.cycles.samples = samples
+    me.color_attributes.new('sky', 'FLOAT_COLOR', 'POINT'); me.attributes.active_color_name = 'sky'; bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
+    a = np.empty(len(me.vertices) * 4, np.float32); me.color_attributes['sky'].data.foreach_get('color', a); me.color_attributes.remove(me.color_attributes['sky']); return a.reshape(-1, 4)[:, 0]
+
+# Buildings come out as hollow shells full of inner walls and gaps, with railings and ladders thinner than a pixel. With
+# "solid", the game shape is built fresh instead of cut down: fill the model in with small cells, shave off whatever is
+# thinner than `solid`, wrap a clean skin round it and pull that onto the raw surface. The raw model only lends its paint
+def solid_skin(faces, thin, cell=0.004):
+    from skimage.measure import marching_cubes
+    from mathutils.bvhtree import BVHTree
+    pad = 8; used = V[np.unique(faces)]; org = used.min(0) - pad * cell; dims = np.ceil((used.max(0) - used.min(0)) / cell).astype(int) + 2 * pad
+    pts, _ = trimesh.sample.sample_surface(trimesh.Trimesh(V, faces, process=False), 5_000_000, seed=1)
+    shell = np.zeros(dims, bool); shell[tuple(((np.vstack([pts, used]) - org) / cell).astype(int).T)] = True
+    # inside: something above, and something on all four sides (a gap in a wall only fools a few cells, which the blur mends)
+    seen = lambda ax, flip: np.flip(np.logical_or.accumulate(np.flip(shell, ax), ax), ax) if flip else np.logical_or.accumulate(shell, ax)
+    inside = seen(1, True) & seen(0, False) & seen(0, True) & seen(2, False) & seen(2, True)
+    full = shell | (ndimage.uniform_filter(inside.astype(np.float32), 7) > 0.5); full |= ndimage.binary_fill_holes(full)
+    full = ndimage.binary_closing(full, iterations=2)
+    r = thin / 2 / cell; core = ndimage.distance_transform_edt(full) > r; kept = ndimage.distance_transform_edt(~core) <= r + 0.5
+    lab, n = ndimage.label(kept); size = np.bincount(lab.ravel()); size[0] = 0; kept = size[lab] > size.max() * 0.01
+    v, f, _, _ = marching_cubes(ndimage.gaussian_filter(kept.astype(np.float32), 0.9), 0.5); v = (v + 0.5) * cell + org
+    if trimesh.Trimesh(v, f, process=False).volume < 0: f = f[:, ::-1]
+    tree = BVHTree.FromPolygons(V.tolist(), faces.tolist()); nv = trimesh.Trimesh(v, f, process=False).vertex_normals
+    for k in range(len(v)):
+        q, nq, _, d = tree.find_nearest(v[k].tolist(), cell * 2.5)
+        if q is not None and nq.dot(nv[k].tolist()) > 0.5: v[k] = q
+    print('solid', dims, round(kept.mean(), 2), len(f), 'faces'); return v, f
 for i, p in enumerate(cfg['parts']):
     m = part_of == -1
     if 'box' in p: b = np.array(p['box'], float); m &= ((C >= b[0]) & (C <= b[1])).all(1)
@@ -58,7 +92,6 @@ def to_game(v, p):
     if 'stretchZ' in p: lo, hi = p['stretchZ']; z = v[:, 2]; v = v.copy(); v[:, 2] = np.where(z > lo, lo + (z - lo) * (hi - lo) / (z.max() - lo), z)
     return v
 
-bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 img = bpy.data.images.new('src', tw, th); img.pixels.foreach_set((np.dstack([T[::-1] / 255, np.ones((th, tw))])).astype(np.float32).ravel()); img.pack()
 def mat(name, image, emit):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
@@ -69,17 +102,12 @@ def mat(name, image, emit):
     nt.nodes.active = t; return m
 MSRC = mat('src', img, True)
 
-sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.view_settings.view_transform = 'Standard'; sc.world = bpy.data.worlds.new('w')
 # image-to-3D models are full of inner walls: drop every face the sky can't reach, and the underside that sits on the ground
 def hide(o, p):
-    me = o.data; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
-    sc.world.light_settings.distance = max(o.dimensions); sc.cycles.samples = 48
-    me.color_attributes.new('sky', 'FLOAT_COLOR', 'POINT'); me.attributes.active_color_name = 'sky'
-    bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
-    a = np.empty(len(me.vertices) * 4, np.float32); me.color_attributes['sky'].data.foreach_get('color', a); a = a.reshape(-1, 4)[:, 0]
+    me = o.data; a = sky(o, max(o.dimensions))
     n0 = len(me.polygons); bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); low = min(v.co.y for v in bm.verts)
     dead = [f for f in bm.faces if max(a[v.index] for v in f.verts) < 0.02 or (f.normal.y < -0.8 and not p.get('pivot') and max(v.co.y for v in f.verts) < low + cfg.get('under', 0.15))]
-    bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(me); bm.free(); me.color_attributes.remove(me.color_attributes['sky'])
+    bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(me); bm.free()
     print(p['name'], 'hidden faces dropped:', n0 - len(me.polygons), 'of', n0)
 
 highs, lows = [], []
@@ -96,8 +124,12 @@ for i, p in enumerate(cfg['parts']):
         for l in q.loops: l[ul].uv = fill_uv
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
     hi = bpy.data.objects.new(p['name'] + '_high', me); sc.collection.objects.link(hi); highs.append(hi)
-    hide(hi, p)
-    lo = bpy.data.objects.new(p['name'], me.copy()); sc.collection.objects.link(lo); lows.append(lo)
+    if cfg.get('solid'):
+        g = f
+        if 'skin' in p: b = np.array(p['skin'], float); g = f[((C[f] >= b[0]) & (C[f] <= b[1])).all(1)]   # leave out thin barrels: 'rods' stand in for them
+        sv, sf = solid_skin(FV[g], p.get('solid', cfg['solid'])); lm = bpy.data.meshes.new(p['name'] + '_solid'); lm.from_pydata(to_game(sv, p).tolist(), [], sf.tolist()); lm.uv_layers.new(name='x')
+    else: hide(hi, p); lm = me.copy()
+    lo = bpy.data.objects.new(p['name'], lm); sc.collection.objects.link(lo); lows.append(lo)
     # running gear: wheels are too fiddly for a few hundred triangles, so a plain track shape takes their place and the
     # bake paints the raw model's wheels onto its sides
     tr = p.get('tracks'); solid = []
@@ -113,12 +145,19 @@ for i, p in enumerate(cfg['parts']):
     bpy.context.view_layer.objects.active = lo; bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True)
     lo.data.uv_layers.remove(lo.data.uv_layers[0])   # geometry only: the raw model's thousands of UV islands would block it
     bpy.ops.object.modifier_apply(modifier='d')
+    for x, y, z0, z1, rad in p.get('rods', []):   # a clean gun barrel, in the part's own space
+        bm = bmesh.new(); bm.from_mesh(lo.data); a = [i * np.pi / 4 for i in range(8)]
+        r0, r1 = ([bm.verts.new((x + np.cos(q) * rad, y + np.sin(q) * rad, z)) for q in a] for z in (z0, z1))
+        made = [bm.faces.new([r0[i], r0[(i + 1) % 8], r1[(i + 1) % 8], r1[i]]) for i in range(8)] + [bm.faces.new(r1)]
+        bmesh.ops.triangulate(bm, faces=made); bm.to_mesh(lo.data); bm.free()
     if solid:
         bm = bmesh.new(); bm.from_mesh(lo.data); made = []
         for inner, outer in solid:
             a = [bm.verts.new(v) for v in inner]; b = [bm.verts.new(v) for v in outer]; m = len(a)
             made += [bm.faces.new([a[q], a[(q + 1) % m], b[(q + 1) % m], b[q]]) for q in range(m)] + [bm.faces.new(b), bm.faces.new(a)]
         bmesh.ops.recalc_face_normals(bm, faces=made); bmesh.ops.triangulate(bm, faces=made); bm.to_mesh(lo.data); bm.free()
+    if cfg.get('solid') and not p.get('pivot'):   # the underside sits on the ground
+        bm = bmesh.new(); bm.from_mesh(lo.data); low = min(v.co.y for v in bm.verts); bmesh.ops.delete(bm, geom=[q for q in bm.faces if q.normal.y < -0.8 and max(v.co.y for v in q.verts) < low + 0.15], context='FACES'); bm.to_mesh(lo.data); bm.free()
     print(p['name'], n, '->', len(lo.data.polygons), 'closed', len(new))
 
 # one atlas for all parts
@@ -152,7 +191,8 @@ to_lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.
 base = to_lin(spread(col)); lin = to_lin(rgb) * cfg.get('brighten', 1); step = lambda x, lo, hi: np.clip((x - lo) / (hi - lo), 0, 1)
 level = np.percentile(base[..., 2][(base[..., 2] - base[..., 0]) / np.maximum(base.max(-1), 1e-3) > 0.8], 90)
 team = step((base[..., 2] - base[..., 0]) / np.maximum(base.max(-1), 1e-3), 0.45, 0.75) * step(base[..., 2] / level, 0.12, 0.25)
-b2 = lin[..., 2:3]; metal = lin.copy(); metal[..., 2] = np.minimum(metal[..., 2], lin[..., :2].max(-1) * 1.08); metal[..., 0] = np.maximum(metal[..., 0], metal[..., 1] * 0.9)
+b2 = lin[..., 2:3]; metal = lin.copy(); g = cfg.get('grey', 0); metal = metal * (1 - g) + (metal @ np.array([0.3, 0.6, 0.1]))[..., None] * np.array([1.06, 1.0, 0.9]) * g   # `grey` pulls stray tints back to concrete
+metal[..., 2] = np.minimum(metal[..., 2], metal[..., :2].max(-1) * 1.08); metal[..., 0] = np.maximum(metal[..., 0], metal[..., 1] * 0.9)
 lin = metal * (1 - team[..., None]) + b2 * np.array([0.05, 0.3, 1]) * team[..., None]
 seen = col[..., 3] > 0.5; paint = float(np.percentile(lin[..., 2][seen & (team > 0.9)], cfg.get('paintLevel', 65))); print('team paint', round(paint, 3), 'share', round((seen & (team > 0.5)).sum() / seen.sum(), 2))
 # relief on the running gear: its shape is a flat side, so light the raw wheels from above and in front in the paint itself

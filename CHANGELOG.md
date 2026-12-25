@@ -5,10 +5,11 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
-- **Detailed battle tank and headquarters** (ADR 0057), swapped in as they load. The models built in code stay as the fallback; `?art=0` shows them.
+- **Detailed models for the battle tank, the headquarters and every other building except walls and gates** (ADR 0057), swapped in as they load. The models built in code stay as the fallback; `?art=0` shows them.
 
 ### Changed
 - **Structures draw through the instance pools** (ADR 0056), so big bases no longer slow the game down.
+- **The power plant's coil** sits on a transformer at the front left of the roof.
 
 ### Fixed
 - **Flickering stripes on the headquarters roof**, where two surfaces sat at the same height.

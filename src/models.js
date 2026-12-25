@@ -3,8 +3,6 @@ import { THREE, scene, flat, TAU } from './engine.js';
 import { TEAM } from './config.js';
 import { part, track } from './instancing.js';
 
-const TM = TEAM.map(t => ({ body: flat(t.body), dark: flat(t.dark), color: flat(t.color) }));
-const SKIN = flat(0xd6a57a), GUN = flat(0x26292c), STEEL = flat(0x6d6f6a), CONCRETE = flat(0x8a8676), CONCRETE2 = flat(0x77736a), DOOR = flat(0x2b2d2f), ROOF = flat(0x5e5a50);
 const SELM = new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0.9, depthWrite: false });
 export const FLASHM = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
 const RING = new THREE.RingGeometry(0.85, 1.05, 32).rotateX(-Math.PI / 2);
@@ -83,7 +81,7 @@ function armParts(w, sleeve) {
     P(B(0.08, 0.09, 0.09), C.glove, rh.x, rh.y, rh.z), P(B(0.08, 0.09, 0.09), C.glove, lh.x, lh.y, lh.z)];
 }
 const geoCache = new Map();
-function cached(key, fn) { if (!geoCache.has(key)) geoCache.set(key, fn()); return geoCache.get(key); }
+function cached(key, fn) { if (!geoCache.has(key)) { const g = fn(); g.name = key; geoCache.set(key, g); } return geoCache.get(key); }
 export function rigGeo(team, role) { const T = TEAM[team]; return cached(`rig${team}${role}`, () => merge([...WEAPON[role].parts(), ...armParts(WEAPON[role], T.body)])); }
 export function bodyGeo(team) {
   const T = TEAM[team];
@@ -179,20 +177,20 @@ export function makeVehicle(team, type) {
     r.fl = flashMesh(r.barrel, [0, 0, 5.1], 4.5);
   } else if (type === 'tank') {
     const wheels = []; for (const x of [-1.62, 1.62]) for (let i = 0; i < 6; i++) wheels.push(P(new THREE.CylinderGeometry(0.36, 0.36, 0.5, 10).rotateZ(Math.PI / 2), VC.metal, x, 0.48, -2.0 + i * 0.8));
-    g.add(UMESH(cached(`tankhull${team}`, () => merge([
+    g.add(UMESH(cached(`tankhull_${team}`, () => merge([
       P(B(2.7, 0.75, 4.6), T.body, 0, 1.05, -0.1), P(B(2.6, 0.5, 1.4), T.body, 0, 1.1, 2.55, 0.45), P(B(2.6, 0.4, 0.9), T.body, 0, 0.75, 2.4, -0.35),
       P(B(0.82, 0.9, 5.6), VC.tread, -1.62, 0.6, 0), P(B(0.82, 0.9, 5.6), VC.tread, 1.62, 0.6, 0), ...wheels,
       P(B(0.9, 0.35, 5.4), T.dark, -1.62, 1.15, 0), P(B(0.9, 0.35, 5.4), T.dark, 1.62, 1.15, 0),
       P(B(1.6, 0.3, 0.6), VC.dark, 0, 1.3, -2.45), P(B(0.5, 0.3, 0.4), VC.olive, -0.8, 1.55, -2.2), P(B(0.5, 0.3, 0.4), VC.olive, 0.8, 1.55, -2.2),
       P(B(0.35, 0.18, 0.05), VC.light, -1.0, 1.25, 2.95), P(B(0.35, 0.18, 0.05), VC.light, 1.0, 1.25, 2.95)]))));
     r.turret = new THREE.Group(); r.turret.position.set(0, 1.85, -0.3); g.add(r.turret);
-    r.turret.add(UMESH(cached(`tankturret${team}`, () => merge([
+    r.turret.add(UMESH(cached(`tankturret_${team}`, () => merge([
       P(B(2.2, 0.75, 2.6), T.dark, 0, 0, -0.1), P(B(1.8, 0.5, 0.6), T.dark, 0, 0.0, 1.35, 0.35), P(B(2.0, 0.3, 0.8), T.dark, 0, -0.1, -1.6),
       P(new THREE.CylinderGeometry(0.35, 0.38, 0.35, 10), T.body, 0.55, 0.52, -0.35), P(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 10), VC.dark, 0.55, 0.72, -0.35),
       P(B(0.7, 0.3, 0.5), VC.olive, -0.6, 0.48, -0.6), P(CYZ(0.08, 0.08, 0.35), VC.metal, -1.05, 0.2, 0.7), P(CYZ(0.08, 0.08, 0.35), VC.metal, 1.05, 0.2, 0.7),
       P(B(0.6, 0.06, 0.6), T.color, 0, 0.39, -0.3)]))));
     r.barrel = new THREE.Group(); r.barrel.position.set(0, 0.05, 1.5); r.turret.add(r.barrel);
-    r.barrel.add(UMESH(cached('tankgun', () => merge([P(B(0.5, 0.45, 0.4), VC.dark, 0, 0, 0.1), P(CYZ(0.13, 0.16, 3.4), VC.metal, 0, 0, 1.8), P(CYZ(0.22, 0.22, 0.5), VC.metal, 0, 0, 1.6), P(CYZ(0.19, 0.19, 0.3), VC.dark, 0, 0, 3.55)])), false));
+    r.barrel.add(UMESH(cached(`tankgun_${team}`, () => merge([P(B(0.5, 0.45, 0.4), VC.dark, 0, 0, 0.1), P(CYZ(0.13, 0.16, 3.4), VC.metal, 0, 0, 1.8), P(CYZ(0.22, 0.22, 0.5), VC.metal, 0, 0, 1.6), P(CYZ(0.19, 0.19, 0.3), VC.dark, 0, 0, 3.55)])), false));
     r.fl = flashMesh(r.barrel, [0, 0, 3.7], 4);
   }
   r.ant = UMESH(VANT_GEO, false); r.ant.position.set(0.9, 2.4, -1.5); r.ant.visible = false; g.add(r.ant);
@@ -202,64 +200,66 @@ export function makeVehicle(team, type) {
 }
 
 /* ---------- buildings ---------- */
-export function makeBuilding(team, type, B) {
-  const g = new THREE.Group(); const M = TM[team];
+// Structures draw through the instance pools too (ADR 0056): everything that never moves on its own is merged into one
+// vertex-coloured geometry per team and type, plus a footing, so a base costs a few draw calls however big it gets.
+const BC = { concrete: 0x8a8676, concrete2: 0x77736a, steel: 0x6d6f6a, door: 0x2b2d2f, roof: 0x5e5a50, gun: 0x26292c, pad: 0x4b4a44 };
+const CYL = (a, b, h, n, m) => new THREE.CylinderGeometry(a, b, h, n, m);
+// what a structure's body is made of (origin at the ground, front towards +z)
+const SHELL = {
+  // along the local x axis; rot turns it to the wall's direction
+  wall: T => [P(B(2.25, 2.0, 0.85), BC.concrete, 0, 1.0, 0), P(B(2.3, 0.22, 0.95), T.color, 0, 2.1, 0)],
+  gate: T => [...[-4.1, 4.1].flatMap(x => [P(B(1.3, 3.4, 1.3), BC.concrete, x, 1.7, 0), P(B(1.4, 0.3, 1.4), T.color, x, 3.35, 0)]), P(B(9.5, 0.5, 0.7), BC.steel, 0, 3.4, 0)],
+  hq: T => [P(B(15, 3, 15), BC.concrete, 0, 1.5, 0), P(B(15.3, 0.6, 15.3), T.color, 0, 2.65, 0), P(B(10, 3, 10), BC.concrete2, 0, 4.5, -0.5), P(CYL(1.4, 1.8, 5, 8), BC.concrete, 3, 8, -3),
+    P(new THREE.ConeGeometry(1.6, 0.8, 10).rotateX(Math.PI), BC.steel, 3, 11, -3), P(B(4, 2.4, 0.3), BC.door, 0, 1.2, 7.55), P(B(3, 1.2, 3), T.body, -2.5, 6.6, 0)],
+  power: T => [P(B(8, 3.5, 7), BC.concrete, 0, 1.75, 0), P(B(8.2, 0.4, 7.2), T.color, 0, 3.2, 0), ...[-2.2, 2.2].map(x => P(CYL(1.3, 1.8, 6, 12), BC.concrete2, x, 5.5, -1.2)),
+    P(B(3, 1.6, 2), BC.steel, 0, 4.3, 1.8), P(B(2, 2.2, 0.3), BC.door, 0, 1.1, 3.55)],
+  refinery: T => [P(B(10, 5, 7), BC.concrete, 0, 2.5, -1), P(B(10.2, 0.5, 7.2), T.color, 0, 4.4, -1), ...[-3, 0.2, 3.4].map(x => P(CYL(1.5, 1.5, 7.5, 10), BC.steel, x, 3.75, -4.5)), P(B(4.5, 3, 0.3), BC.door, 0, 1.5, 2.6)],
+  barracks: T => [P(B(12, 3.2, 7), BC.concrete, 0, 1.6, 0), P(CYL(4.2, 4.2, 12.4, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.5, 0.95), T.dark, 0, 4.1, 0),
+    P(B(2.2, 2.4, 0.3), BC.door, 0, 1.2, 3.55), P(B(12.2, 0.4, 7.2), T.color, 0, 2.9, 0)],
+  factory: T => [P(B(15, 6, 12), BC.concrete, 0, 3, -1), P(B(15.2, 0.5, 12.2), T.color, 0, 5.6, -1), P(B(8, 5, 0.3), BC.door, 0, 2.5, 5.05), P(CYL(0.8, 1, 5, 8), BC.steel, 5.5, 8, -4.5), P(B(15.4, 0.8, 1.5), BC.roof, 0, 6.4, -1)],
+  armory: T => [P(B(9, 3.5, 9), BC.concrete, 0, 1.75, 0), P(new THREE.SphereGeometry(3.6, 14, 8, 0, TAU, 0, Math.PI / 2), T.dark, 0, 3.5, 0), P(B(9.2, 0.4, 9.2), T.color, 0, 3.3, 0), P(B(2, 2.2, 0.3), BC.door, 0, 1.1, 4.55)],
+  gtower: (T, R) => [P(CYL(R * 0.75, R, 3.6, 8), BC.concrete, 0, 1.8, 0), P(CYL(R * 0.78, R * 0.78, 0.4, 8), T.color, 0, 3.4, 0)],
+};
+SHELL.ctower = SHELL.gtower;
+// a tower's turning head (origin at its pivot)
+const HEAD = {
+  gtower: T => [P(B(1.6, 1.1, 1.6), T.dark), P(B(0.12, 0.14, 1.4), BC.gun, -0.3, 0.1, 1.2), P(B(0.12, 0.14, 1.4), BC.gun, 0.3, 0.1, 1.2)],
+  ctower: T => [P(B(2.2, 1.3, 2.4), T.dark), P(CYL(0.17, 0.2, 3, 8).rotateX(Math.PI / 2), BC.gun, 0, 0.1, 2.4)],
+};
+// the foundation that hides the slope (walls and gates get a footing that follows their line), and the refinery's dock
+const footGeo = (type, D) => cached(`foot_${type}`, () => merge([
+  D.wall ? P(B(type === 'gate' ? 9.4 : 2.3, 4, 1.3), BC.concrete2, 0, -1.9, 0) : P(CYL(D.r + 1.4, D.r + 1.8, 4, 20), BC.concrete2, 0, -1.8, 0),
+  ...(type === 'refinery' ? [P(B(6, 0.25, 5), BC.pad, 0, 0.12, D.r + 1.5)] : [])]));
+const chevGeo = () => cached('chevron', () => merge([P(B(0.9, 0.22, 0.2), 0xffcf5a)]));
+const doorGeo = team => cached(`gatedoor_${team}`, () => merge([P(B(3.6, 2.6, 0.35), TEAM[team].dark)]));
+const edgeGeo = (type, D) => cached(`edges_${type}`, () => new THREE.EdgesGeometry(D.wall ? B(type === 'gate' ? 9.5 : 2.3, D.h, 1.2) : B(D.r * 2, D.h, D.r * 2)));
+const EDGEM = new THREE.LineBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.8 });
+
+// D: the structure's row in config.js. ghost: a placement preview, made of ordinary see-through meshes instead of pooled parts
+export function makeBuilding(team, type, D, ghost = false) {
+  const g = new THREE.Group(), T = TEAM[team], R = D.r;
+  const put = (parent, geo, x, y, z, cast = true) => { const o = ghost ? new THREE.Mesh(geo, GHOSTM) : part(geo, VCM, cast, true); o.position.set(x, y, z); parent.add(o); return o; };
   const body = new THREE.Group(); g.add(body);
-  const r = { g, body, head: null, barrel: null, fl: null, chev: [], scaffold: null, ring: null, dock: null };
-  // foundation that hides slope (walls and gates get a footing that follows their line)
-  if (B.wall) add(g, box(type === 'gate' ? 9.4 : 2.3, 4, 1.3), CONCRETE2, 0, -1.9, 0).castShadow = false;
-  else add(g, new THREE.CylinderGeometry(B.r + 1.4, B.r + 1.8, 4, 20), CONCRETE2, 0, -1.8, 0).castShadow = false;
-  const R = B.r;
-  if (type === 'wall') {
-    // along the local x axis; rot turns it to the wall's direction
-    add(body, box(2.25, 2.0, 0.85), CONCRETE, 0, 1.0, 0); add(body, box(2.3, 0.22, 0.95), M.color, 0, 2.1, 0, false);
-  } else if (type === 'gate') {
-    for (const x of [-4.1, 4.1]) { add(body, box(1.3, 3.4, 1.3), CONCRETE, x, 1.7, 0); add(body, box(1.4, 0.3, 1.4), M.color, x, 3.35, 0, false); }
-    add(body, box(9.5, 0.5, 0.7), STEEL, 0, 3.4, 0);
-    // two door panels that slide into the pillars when your units come near (sim.js buildingVisual)
-    r.doors = [-1, 1].map(sd => add(body, box(3.6, 2.6, 0.35), M.dark, sd * 1.75, 1.35, 0));
-  } else if (type === 'hq') {
-    add(body, box(15, 3, 15), CONCRETE, 0, 1.5, 0); add(body, box(15.3, 0.6, 15.3), M.color, 0, 2.7, 0, false);
-    add(body, box(10, 3, 10), CONCRETE2, 0, 4.5, -0.5); add(body, new THREE.CylinderGeometry(1.4, 1.8, 5, 8), CONCRETE, 3, 8, -3);
-    add(body, new THREE.ConeGeometry(1.6, 0.8, 10).rotateX(Math.PI), STEEL, 3, 11, -3); add(body, box(4, 2.4, 0.3), DOOR, 0, 1.2, 7.55, false);
-    add(body, box(3, 1.2, 3), M.body, -2.5, 6.6, 0);
-  } else if (type === 'power') {
-    add(body, box(8, 3.5, 7), CONCRETE, 0, 1.75, 0); add(body, box(8.2, 0.4, 7.2), M.color, 0, 3.2, 0, false);
-    for (const x of [-2.2, 2.2]) add(body, new THREE.CylinderGeometry(1.3, 1.8, 6, 12), CONCRETE2, x, 5.5, -1.2);
-    add(body, box(3, 1.6, 2), STEEL, 0, 4.3, 1.8); add(body, box(2, 2.2, 0.3), DOOR, 0, 1.1, 3.55, false);
-    // the coil glows at full output and dims when the plant is damaged or under construction
-    r.glow = add(body, box(2.6, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, toneMapped: false }), 0, 5.3, 1.8, false);
-  } else if (type === 'refinery') {
-    add(body, box(10, 5, 7), CONCRETE, 0, 2.5, -1); add(body, box(10.2, 0.5, 7.2), M.color, 0, 4.4, -1, false);
-    for (const x of [-3, 0.2, 3.4]) add(body, new THREE.CylinderGeometry(1.5, 1.5, 7.5, 10), STEEL, x, 3.75, -4.5);
-    add(body, box(4.5, 3, 0.3), DOOR, 0, 1.5, 2.6, false);
-    r.dock = add(g, box(6, 0.25, 5), flat(0x4b4a44), 0, 0.12, R + 1.5, false);
-  } else if (type === 'barracks') {
-    add(body, box(12, 3.2, 7), CONCRETE, 0, 1.6, 0);
-    add(body, new THREE.CylinderGeometry(4.2, 4.2, 12.4, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.5, 0.95), M.dark, 0, 4.1, 0);
-    add(body, box(2.2, 2.4, 0.3), DOOR, 0, 1.2, 3.55, false); add(body, box(12.2, 0.4, 7.2), M.color, 0, 2.9, 0, false);
-  } else if (type === 'factory') {
-    add(body, box(15, 6, 12), CONCRETE, 0, 3, -1); add(body, box(15.2, 0.5, 12.2), M.color, 0, 5.6, -1, false);
-    add(body, box(8, 5, 0.3), DOOR, 0, 2.5, 5.05, false); add(body, new THREE.CylinderGeometry(0.8, 1, 5, 8), STEEL, 5.5, 8, -4.5);
-    add(body, box(15.4, 0.8, 1.5), ROOF, 0, 6.4, -1);
-  } else if (type === 'armory') {
-    add(body, box(9, 3.5, 9), CONCRETE, 0, 1.75, 0); add(body, new THREE.SphereGeometry(3.6, 14, 8, 0, TAU, 0, Math.PI / 2), M.dark, 0, 3.5, 0);
-    add(body, box(9.2, 0.4, 9.2), M.color, 0, 3.3, 0, false); add(body, box(2, 2.2, 0.3), DOOR, 0, 1.1, 4.55, false);
-  } else if (type === 'gtower' || type === 'ctower') {
+  const r = { g, body, head: null, fl: null, chev: [], scaffold: null, ring: null };
+  put(g, footGeo(type, D), 0, 0, 0, false);
+  put(body, cached(`${type}_${team}`, () => merge(SHELL[type](T, R))), 0, 0, 0);
+  // two door panels that slide into the pillars when your units come near (sim.js buildingVisual)
+  if (type === 'gate') r.doors = [-1, 1].map(sd => put(body, doorGeo(team), sd * 1.75, 1.35, 0));
+  // the coil glows at full output and dims when the plant is damaged or under construction (its own mesh: its colour is per plant)
+  if (type === 'power') r.glow = add(body, box(2.6, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, toneMapped: false }), 0, 5.3, 1.8, false);
+  if (HEAD[type]) {
     const big = type === 'ctower';
-    add(body, new THREE.CylinderGeometry(R * 0.75, R, 3.6, 8), CONCRETE, 0, 1.8, 0); add(body, new THREE.CylinderGeometry(R * 0.78, R * 0.78, 0.4, 8), M.color, 0, 3.4, 0, false);
     r.head = new THREE.Group(); r.head.position.y = 4.2; body.add(r.head);
-    add(r.head, box(big ? 2.2 : 1.6, big ? 1.3 : 1.1, big ? 2.4 : 1.6), M.dark, 0, 0, 0);
-    if (big) { r.barrel = add(r.head, new THREE.CylinderGeometry(0.17, 0.2, 3, 8).rotateX(Math.PI / 2), GUN, 0, 0.1, 2.4, false); r.fl = add(r.head, FLASH, FLASHM, 0, 0.1, 4, false); r.fl.scale.setScalar(2); }
-    else { add(r.head, box(0.12, 0.14, 1.4), GUN, -0.3, 0.1, 1.2, false); add(r.head, box(0.12, 0.14, 1.4), GUN, 0.3, 0.1, 1.2, false); r.fl = add(r.head, FLASH, FLASHM, 0, 0.1, 1.95, false); }
+    put(r.head, cached(`${type}head_${team}`, () => merge(HEAD[type](T))), 0, 0, 0);
+    r.fl = add(r.head, FLASH, FLASHM, 0, 0.1, big ? 4 : 1.95, false); if (big) r.fl.scale.setScalar(2);
     r.fl.visible = false;
   }
   // level chevrons on the front
-  for (let i = 0; i < 2; i++) { const c = add(g, box(0.9, 0.22, 0.2), flat(0xffcf5a), (i - 0.5) * 1.2, 0.55, R + 0.6, false); c.visible = false; r.chev.push(c); }
-  const sb = new THREE.LineSegments(new THREE.EdgesGeometry(B.wall ? box(type === 'gate' ? 9.5 : 2.3, B.h, 1.2) : box(R * 2, B.h, R * 2)), new THREE.LineBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.8 }));
-  sb.position.y = B.h / 2; g.add(sb); r.scaffold = sb;
+  for (let i = 0; i < 2; i++) { const c = put(g, chevGeo(), (i - 0.5) * 1.2, 0.55, R + 0.6, false); c.visible = false; r.chev.push(c); }
+  const sb = new THREE.LineSegments(edgeGeo(type, D), EDGEM);
+  sb.position.y = D.h / 2; g.add(sb); r.scaffold = sb;
   r.ring = add(g, new THREE.RingGeometry(R + 1.4, R + 1.9, 48).rotateX(-Math.PI / 2), SELM, 0, 0.35, 0, false); r.ring.visible = false;
-  scene.add(g);
+  scene.add(g); if (!ghost) track(g);
   return r;
 }
 const GHOSTM = new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0.38, depthWrite: false });
@@ -268,7 +268,7 @@ const GHOST_OK = new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: tru
 const GHOST_BAD = new THREE.MeshBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: 0.38, depthWrite: false });
 export function tintGhost(r, ok) { const m = ok ? GHOST_OK : GHOST_BAD; if (r.tint === m) return; r.tint = m; r.g.traverse(o => { if (o.isMesh) o.material = m; }); }
 export function makeGhost(type, B) {
-  const r = makeBuilding(0, type, B);
+  const r = makeBuilding(0, type, B, true);
   r.g.traverse(o => { if (o.isMesh) { o.material = GHOSTM; o.castShadow = false; } });
   r.scaffold.visible = false;
   const rad = new THREE.Mesh(new THREE.RingGeometry(B.r + 0.5, B.r + 1, 40).rotateX(-Math.PI / 2), GHOSTM); rad.position.y = 0.4; r.g.add(rad);

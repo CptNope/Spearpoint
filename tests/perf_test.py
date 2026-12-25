@@ -51,6 +51,16 @@ async def main():
           return [meshes, dark, t.m.g.userData.parts.length]; }}""")
         check(r[0] > 0 and r[1] == r[0] and r[2] == 0, f'a destroyed tank leaves the instance pools as a darkened wreck (meshes, dark, still pooled: {r})')
 
+        # structures share pools too (ADR 0056): two full bases with walls, shadow passes included
+        r = await page.evaluate(f"""async () => {{ {JS} const R = (await import('./src/engine.js')).renderer; R.info.autoReset = false; G.auto = true; G.frozen = true;
+          const T = ['power', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'gtower', 'ctower', 'gate'];
+          for (const t of [0, 1]) {{ T.forEach((ty, i) => D.placeBuilding(t, ty, (i % 5) * 22 - 44, (t ? 40 : -60) + Math.floor(i / 5) * 20, true)); for (let i = 0; i < 40; i++) D.placeBuilding(t, 'wall', i * 2 - 40, t ? 85 : -85, true); }}
+          Object.assign(G.cmd, {{ x: 0, z: 0, yaw: 0, dist: 140 }}); await ({frame})(); const a = R.info.render.calls; await new Promise(r => requestAnimationFrame(r)); return [R.info.render.calls - a, G.buildings.length]; }}""")
+        check(r[0] < 200, f'{r[1]} structures and both armies draw in {r[0]} draw calls, shadows included (target: under 200)')
+        # detailed models (ADR 0057) replace the built ones in the same pools
+        r = await page.evaluate(f"""async () => {{ {JS} const res = await D.artReady; const I = await import('./src/instancing.js'); return [res.filter(x => x.status === 'fulfilled').length, res.length, ['tankhull_0', 'tankturret_0', 'tankgun_0', 'hq_0', 'hq_1'].filter(n => I.skinned(n)).length]; }}""")
+        check(r[0] == r[1] and r[2] == 5, f'detailed models load and replace their parts (loaded, listed, parts: {r})')
+
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
         await browser.close()
     print('\nPERF ' + ('PASSED' if not failures else f'FAILED ({len(failures)})'))

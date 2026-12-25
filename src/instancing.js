@@ -4,25 +4,31 @@
 // is a few dozen draw calls instead of seven or eight per soldier.
 import { THREE, scene } from './engine.js';
 
-const POOLS = new Map();   // key → { mesh, n, geo, mat, shadow }
+const POOLS = new Map();   // key → { mesh, n, geo, mat, shadow, recv, base }; base: the geometry the pool was made for
 const MODELS = new Set();   // unit roots whose placeholders get drawn
-function pool(geo, mat, shadow) {
-  const key = geo.uuid + (shadow ? '+s' : '');
+const SKINS = new Map();   // geometry name → { geo, mat }: a detailed model that replaces that part (ADR 0057)
+function pool(geo, mat, shadow, recv) {
+  const key = geo.uuid + (shadow ? '+s' : '') + (recv ? '+r' : '');
   let p = POOLS.get(key);
-  if (!p) { p = { geo, mat, shadow, n: 0, mesh: null }; grow(p, 64); POOLS.set(key, p); }
+  if (!p) { p = { geo, mat, ...SKINS.get(geo.name), base: geo, shadow, recv, n: 0, mesh: null }; grow(p, 64); POOLS.set(key, p); }
   return p;
+}
+// draw every part whose geometry has this name with another geometry and material, those already on the field included
+export function reskin(name, geo, mat) {
+  SKINS.set(name, { geo, mat });
+  for (const p of POOLS.values()) if (p.base.name === name) { p.geo = geo; p.mat = mat; grow(p, p.mesh.instanceMatrix.count); }
 }
 function grow(p, cap) {
   const old = p.mesh;
   const m = new THREE.InstancedMesh(p.geo, p.mat, cap);
   if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); scene.remove(old); old.dispose(); }   // keep what this frame already wrote
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  m.castShadow = p.shadow; m.receiveShadow = p.shadow; m.frustumCulled = false; m.count = 0;
+  m.castShadow = p.shadow; m.receiveShadow = p.recv; m.frustumCulled = false; m.count = 0;
   scene.add(m); p.mesh = m;
 }
 // a part drawn through the pool for its geometry: an Object3D carrying the transform
-export function part(geo, mat, shadow = true) {
-  const o = new THREE.Object3D(); o.userData.pool = pool(geo, mat, shadow); return o;
+export function part(geo, mat, shadow = true, recv = shadow) {
+  const o = new THREE.Object3D(); o.userData.pool = pool(geo, mat, shadow, recv); return o;
 }
 // register a unit's root so flush() draws its parts
 export function track(root) { root.userData.parts = []; root.traverse(o => { if (o.userData.pool) root.userData.parts.push(o); }); MODELS.add(root); }
@@ -52,7 +58,8 @@ export function flush() {
   }
   for (const p of POOLS.values()) { p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; }
 }
+export const skinned = name => [...POOLS.values()].some(p => p.base.name === name && p.geo !== p.base);   // for tests
 export const poolCount = () => POOLS.size;
 // for tests: how many instances each pool drew last frame, keyed by its geometry's name if it has one
 export function stats() { let drawn = 0; for (const p of POOLS.values()) drawn += p.n; return { pools: POOLS.size, drawn, tracked: MODELS.size }; }
-export function drawnOf(geo) { const p = [...POOLS.values()].find(q => q.geo === geo); return p ? p.n : 0; }
+export function drawnOf(geo) { const p = [...POOLS.values()].find(q => q.base === geo); return p ? p.n : 0; }

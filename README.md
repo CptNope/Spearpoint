@@ -134,6 +134,7 @@ css/style.css            HUD styling (css/editor.css: the editor's panels)
 src/                     game code as native ES modules (no bundler)
   config.js              every tuning number: units, buildings, weapons, economy, AI
   engine.js world.js     renderer and lights · scenery, ore, nav grid, rays
+  ground.js flags.js     the ground's textures · capture points
   terrain.js mapdata.js  terrain from map data · the map format
   maps/                  the shipped maps, as data
   editor/                the map editor: edits and checks, drawing, page and input

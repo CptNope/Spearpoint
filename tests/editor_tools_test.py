@@ -107,6 +107,11 @@ async def main():
         await page.set_viewport_size({'width': 1280, 'height': 720}); await page.wait_for_timeout(400)
         r = await page.evaluate("() => { const e = document.querySelector('#etools'), q = e.getBoundingClientRect(), bs = [...e.querySelectorAll('button')]; return [bs.filter(b => { const r = b.getBoundingClientRect(); return r.bottom <= q.bottom + 1 && r.right <= q.right + 1 && r.top >= q.top - 1; }).length, bs.length, e.className]; }")
         check(r[0] == r[1] == 20, f'at 1280 x 720 every tool shows without scrolling ({r[0]} of {r[1]}, {r[2]})')
+        # the game's own models stand on the map (ADR 0061), each in two weights: close and far
+        r = await page.evaluate("""async () => { const VW = await import('./src/editor/view.js'), { scene } = await import('./src/engine.js'), { camera, sun, SUN } = await import('./src/engine.js'); await VW.artReady; VW.refreshObjects();
+          const count = () => { let near = 0, far = 0; scene.traverse(o => { if (o.isInstancedMesh && o.visible && o.userData.near !== undefined) o.userData.near ? near++ : far++; }); return [near, far]; };
+          const was = VW.cam.dist; VW.cam.dist = 60; VW.placeCamera(camera, sun, SUN); const close = count(); VW.cam.dist = 330; VW.placeCamera(camera, sun, SUN); const away = count(); VW.cam.dist = was; return [close, away]; }""")
+        check(r[0][0] > 0 and r[0][1] == 0 and r[1][0] == 0 and r[1][1] == r[0][0], f"the game's models stand on the map, lighter from far away ({r})")
         check(not errors, f'tools: no page errors ({errors[:3]})')
         await browser.close()
 

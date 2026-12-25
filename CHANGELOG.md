@@ -7,6 +7,18 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: the release checklist (human-played timings, real devices).
 
+### Added
+- **Textured ground** (ADR 0061): grass, gravelly dirt, cracked rock and rippled sand, following the height, slope, water and paint of the map. Pebbles and grass show through each other where two meet.
+- **New capture points:** a paved base with a steel flagpole, a cloth flag that moves in the wind, and a line with twelve ground lamps, all in the owner's colour.
+- **The game's own trees, rocks, ore, sandbags, headquarters and capture points in the map editor**, instead of plain shapes.
+
+### Changed
+- **The land beyond the map** carries on from its edge as low hills. It used to be a flat sheet that cut into the hills with a jagged line.
+- **Hills are smooth** where they used to be faceted.
+
+### Fixed
+- **Rocks on steep slopes** no longer hang in the air on their downhill side.
+
 ## [1.0.0-alpha.18] — 2026-12-25
 
 A new look for everything on the field, and the first release on [itch.io](https://cptnope.itch.io/spearpoint).

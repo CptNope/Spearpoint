@@ -1,6 +1,6 @@
 # ADR 0056: Structures draw through the instance pools
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Rendering
 

@@ -723,7 +723,7 @@ export function syncUnit(u, dt, alpha = 1) {
       const [fx, fz] = fwd(h), L = 2;
       const yf = groundY(x + fx * L, z + fz * L), yb = groundY(x - fx * L, z - fz * L);
       g.rotation.x = -Math.atan2(yf - yb, 2 * L); g.position.y = (yf + yb) / 2;
-      for (const w of m.wheels) w.rotation.x += u.vel * dt * 1.8;
+      for (const w of m.wheels) w.rotation.x += u.vel * dt * m.roll;
       if (m.turret) m.turret.rotation.y = th - h;
       if (m.barrel) m.barrel.rotation.x = -u.pitch;
       if (m.fill) m.fill.scale.y = Math.max(0.01, u.carry / ECON.harvesterLoad);

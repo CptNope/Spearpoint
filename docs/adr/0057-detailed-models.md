@@ -1,6 +1,6 @@
 # ADR 0057: Detailed models replace built parts by name
 
-- **Status:** Proposed. Amends [ADR 0011](0011-procedural-low-poly-art.md)
+- **Status:** Accepted. Amends [ADR 0011](0011-procedural-low-poly-art.md)
 - **Date:** 2026-12-24
 - **Area:** Rendering
 

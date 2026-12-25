@@ -7,7 +7,11 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Added
 - **Detailed models for the battle tank, the headquarters and every other building except walls and gates** (ADR 0057), swapped in as they load. The models built in code stay as the fallback; `?art=0` shows them.
 
+- **Detailed harvester, scout car, APC and artillery.** The harvester's open bed fills with a heap of ore, the scout car has a driver, and wheels turn at the right speed for their size.
+- **New soldiers and weapons** (ADR 0058) from free CC0 models by Quaternius ([credits](assets/models/CREDITS.md)): an AK for riflemen, a drum-fed machine gun, a scoped sniper rifle, a rocket launcher and a P90 for engineers, in first person too. Engineers wear a yellow helmet and marksmen are a different figure.
+
 ### Changed
+- **Soldiers far from the camera are drawn with a lighter copy**, so a big army costs less to draw than before.
 - **Structures draw through the instance pools** (ADR 0056), so big bases no longer slow the game down.
 - **The power plant's coil** sits on a transformer at the front left of the roof.
 

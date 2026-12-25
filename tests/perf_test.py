@@ -35,13 +35,14 @@ async def main():
         # exactly the visible soldiers are drawn: one body instance each
         r = await page.evaluate(f"""async () => {{ {JS} const m = await import('./src/models.js'), I = await import('./src/instancing.js');
           await ({frame})(); const vis = t => G.units.filter(u => u.alive && u.kind === 'inf' && u.team === t && u.m.g.visible).length;
-          return [I.drawnOf(m.bodyGeo(0)), vis(0), I.drawnOf(m.bodyGeo(1)), vis(1)]; }}""")
+          const drawn = t => ['rifle', 'marksman', 'engineer'].reduce((n, r) => n + I.drawnOf(m.bodyGeo(t, r)), 0);
+          return [drawn(0), vis(0), drawn(1), vis(1)]; }}""")
         check(r[0] == r[1] and r[2] == r[3], f'one body is drawn per visible soldier (blue {r[0]} of {r[1]}, red {r[2]} of {r[3]})')
         # hidden units aren't drawn: enemy soldiers out of sight, and passengers in an APC
         r = await page.evaluate(f"""async () => {{ {JS} const m = await import('./src/models.js'), I = await import('./src/instancing.js'), ent = await import('./src/entities.js');
-          G.auto = false; D.step(0.05, 8); await ({frame})(); const red = I.drawnOf(m.bodyGeo(1)), seenRed = G.units.filter(u => u.kind === 'inf' && u.team === 1 && (u.alive ? u.seen : u.m.g.visible)).length;   // the fallen stay where they fell, drawn if they were seen
-          const before = I.drawnOf(m.bodyGeo(0)); const a = D.spawnVehicle(0, 'apc', 0, -100, 0).units[0]; const s = G.squads.find(q => q.team === 0 && q.type === 'rifle' && !q.inApc);
-          ent.board(s, a); await ({frame})(); return [red, seenRed, before - I.drawnOf(m.bodyGeo(0))]; }}""")
+          G.auto = false; D.step(0.05, 8); await ({frame})(); const drawn = t => ['rifle', 'marksman', 'engineer'].reduce((n, r) => n + I.drawnOf(m.bodyGeo(t, r)), 0), red = drawn(1), seenRed = G.units.filter(u => u.kind === 'inf' && u.team === 1 && (u.alive ? u.seen : u.m.g.visible)).length;   // the fallen stay where they fell, drawn if they were seen
+          const before = drawn(0); const a = D.spawnVehicle(0, 'apc', 0, -100, 0).units[0]; const s = G.squads.find(q => q.team === 0 && q.type === 'rifle' && !q.inApc);
+          ent.board(s, a); await ({frame})(); return [red, seenRed, before - drawn(0)]; }}""")
         check(r[0] == r[1], f"enemy soldiers out of sight aren't drawn ({r[0]} drawn, {r[1]} seen)")
         check(r[2] == 6, f'a squad that boards an APC stops being drawn ({r[2]} fewer)')
         # a destroyed vehicle becomes a darkened wreck outside the pools
@@ -60,6 +61,11 @@ async def main():
         # detailed models (ADR 0057) replace the built ones in the same pools
         r = await page.evaluate(f"""async () => {{ {JS} const res = await D.artReady; const I = await import('./src/instancing.js'); return [res.filter(x => x.status === 'fulfilled').length, res.length, ['tankhull_0', 'tankturret_0', 'tankgun_0', ...['hq', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'gtowerhead', 'ctower', 'ctowerhead'].flatMap(n => [n + '_0', n + '_1'])].filter(n => !I.skinned(n))]; }}""")
         check(r[0] == r[1] and not r[2], f'all {r[1]} detailed models load and replace their parts, both teams (loaded {r[0]}, parts still built: {r[2]})')
+
+        # soldiers far from the camera are drawn with a lighter copy (ADR 0058): same army, close and far
+        r = await page.evaluate(f"""async () => {{ {JS} const R = (await import('./src/engine.js')).renderer, tris = async dist => {{ G.cmd.dist = dist; await ({frame})(); await ({frame})(); const a = R.info.render.triangles; await new Promise(r => requestAnimationFrame(r)); return R.info.render.triangles - a; }};
+          Object.assign(G.cmd, {{ x: 0, z: 0 }}); G.camSnap = true; const far = await tris(150), I = await import('./src/instancing.js'); return [far, I.stats().drawn]; }}""")
+        check(r[0] < 420000, f'the whole scene from the command view: {r[0]:,} triangles, shadows included (target: under 420,000)')
 
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
         await browser.close()

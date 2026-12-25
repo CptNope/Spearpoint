@@ -1,7 +1,7 @@
 // Low-poly mesh builders. Each returns plain references the sim animates.
 import { THREE, scene, flat, TAU } from './engine.js';
 import { TEAM } from './config.js';
-import { part, track } from './instancing.js';
+import { part, track, skin } from './instancing.js';
 
 const SELM = new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0.9, depthWrite: false });
 export const FLASHM = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -82,98 +82,113 @@ function armParts(w, sleeve) {
 }
 const geoCache = new Map();
 function cached(key, fn) { if (!geoCache.has(key)) { const g = fn(); g.name = key; geoCache.set(key, g); } return geoCache.get(key); }
-export function rigGeo(team, role) { const T = TEAM[team]; return cached(`rig${team}${role}`, () => merge([...WEAPON[role].parts(), ...armParts(WEAPON[role], T.body)])); }
-export function bodyGeo(team) {
-  const T = TEAM[team];
-  return cached(`body${team}`, () => merge([
+export function rigGeo(team, role) { const T = TEAM[team]; return cached(`rig_${role}_${team}`, () => merge([...WEAPON[role].parts(), ...armParts(WEAPON[role], T.body)])); }
+// three figures share the built body: the engineer's yellow helmet and the marksman are told apart by the detailed models
+export const FIGURE = role => (role === 'engineer' || role === 'marksman' ? role : 'trooper');
+export function bodyGeo(team, role) {
+  const T = TEAM[team], kind = FIGURE(role);
+  return cached(`body_${kind}_${team}`, () => merge([
     P(B(0.36, 0.16, 0.22), T.dark, 0, 0.02, 0), P(B(0.38, 0.05, 0.24), C.belt, 0, 0.1, 0),
     P(B(0.42, 0.46, 0.24), T.body, 0, 0.35, 0), P(B(0.46, 0.34, 0.3), T.dark, 0, 0.38, 0.0),
     P(B(0.1, 0.1, 0.06), C.pouch, -0.13, 0.28, 0.17), P(B(0.1, 0.1, 0.06), C.pouch, 0, 0.28, 0.17), P(B(0.1, 0.1, 0.06), C.pouch, 0.13, 0.28, 0.17),
     P(B(0.56, 0.12, 0.24), T.body, 0, 0.56, 0), P(B(0.1, 0.08, 0.1), C.skin, 0, 0.65, 0),
-    P(SPH(0.12, 10, 8), C.skin, 0, 0.75, 0.01), P(HALF_SPH(0.155), T.body, 0, 0.77, 0), P(CYZ(0.162, 0.17, 0.03, 12).rotateX(-Math.PI / 2), T.dark, 0, 0.775, 0),
+    P(SPH(0.12, 10, 8), C.skin, 0, 0.75, 0.01), P(HALF_SPH(0.155), kind === 'engineer' ? 0xe0a526 : T.body, 0, 0.77, 0), P(CYZ(0.162, 0.17, 0.03, 12).rotateX(-Math.PI / 2), T.dark, 0, 0.775, 0),
     P(B(0.21, 0.04, 0.06), C.goggle, 0, 0.83, 0.12), P(B(0.07, 0.025, 0.02), C.lens, -0.05, 0.83, 0.155), P(B(0.07, 0.025, 0.02), C.lens, 0.05, 0.83, 0.155),
     P(B(0.32, 0.38, 0.16), C.pack, 0, 0.38, -0.21), P(CYZ(0.06, 0.06, 0.34).rotateY(Math.PI / 2), T.dark, 0, 0.6, -0.21), P(B(0.12, 0.12, 0.08), C.pouch, 0.12, 0.25, -0.3),
   ]));
 }
-const legGeo = team => cached(`thigh${team}`, () => merge([P(B(0.15, 0.45, 0.17), TEAM[team].dark, 0, -0.225, 0)]));
-const shinGeo = team => cached(`shin${team}`, () => merge([P(B(0.13, 0.42, 0.15), TEAM[team].dark, 0, -0.21, 0), P(B(0.14, 0.1, 0.06), C.pouch, 0, -0.03, 0.08), P(B(0.15, 0.1, 0.27), C.boot, 0, -0.45, 0.05)]));
+const legGeo = (team, side) => cached(`thigh${side}_${team}`, () => merge([P(B(0.15, 0.45, 0.17), TEAM[team].dark, 0, -0.225, 0)]));
+const shinGeo = (team, side) => cached(`shin${side}_${team}`, () => merge([P(B(0.13, 0.42, 0.15), TEAM[team].dark, 0, -0.21, 0), P(B(0.14, 0.1, 0.06), C.pouch, 0, -0.03, 0.08), P(B(0.15, 0.1, 0.27), C.boot, 0, -0.45, 0.05)]));
 const FLASH_GEO = merge([P(new THREE.PlaneGeometry(0.12, 0.42), 0xffffff, 0, 0, 0.2, Math.PI / 2), P(new THREE.PlaneGeometry(0.42, 0.12).rotateY(Math.PI / 2), 0xffffff, 0, 0, 0.2), P(SPH(0.06, 6, 4), 0xffffff, 0, 0, 0)]);
 const FLASHM2 = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 function flashMesh(parent, at, scale = 1) { const f = new THREE.Mesh(FLASH_GEO, FLASHM2); f.position.set(...at); f.scale.setScalar(scale); f.visible = false; parent.add(f); return f; }
 
 export function makeInfantry(team, role) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
-  const legs = [-1, 1].map(s => { const th = UMESH(legGeo(team), false); th.position.set(0.11 * s, HIP_Y, 0); const sh = UMESH(shinGeo(team), false); sh.position.y = -0.45; th.add(sh); g.add(th); return [th, sh]; });
-  const body = UMESH(bodyGeo(team)); body.position.y = HIP_Y; g.add(body);
+  const legs = [-1, 1].map(s => { const L = s > 0 ? 'L' : 'R', th = UMESH(legGeo(team, L), false); th.position.set(0.11 * s, HIP_Y, 0); const sh = UMESH(shinGeo(team, L), false); sh.position.y = -0.45; th.add(sh); g.add(th); return [th, sh]; });
+  const body = UMESH(bodyGeo(team, role)); body.position.y = HIP_Y; g.add(body);
   const rig = UMESH(rigGeo(team, role)); rig.position.y = SHOULDER_Y - HIP_Y; rig.rotation.order = 'YXZ'; body.add(rig);
   const fl = flashMesh(rig, MUZZLE[role], role === 'rocket' ? 1.8 : role === 'gunner' ? 1.2 : 1);
   const ant = UMESH(ANT_GEO, false); ant.position.set(0.1, 0.95, -0.24); body.add(ant);
-  if (role === 'engineer') { const kit = UMESH(KIT_GEO, true); kit.position.set(0, 0.22, -0.24); body.add(kit); }   // yellow tool pack: engineers read at a glance
+  if (role === 'engineer') { const kit = UMESH(KIT_GEO, true); kit.position.set(0, 0.2, -0.33); body.add(kit); }   // yellow tool pack: engineers read at a glance
   const ring = selRing(g, 1);
   scene.add(g); track(g);
   return { g, body, rig, thL: legs[1][0], shL: legs[1][1], thR: legs[0][0], shR: legs[0][1], ant, ring, fl };
 }
+// seen from the soldier's own eyes, the right sleeve beside the cheek would fill the screen: leave it out
+const eyeGeo = (geo, team) => cached(geo.name + '_eyes', () => {
+  const g = geo.clone(), P = geo.attributes.position, K = geo.attributes.color, I = geo.index, keep = [], cloth = new THREE.Color(TEAM[team].body), sleeve = i => P.getX(i) < -0.1 && Math.abs(K.getX(i) - cloth.r) + Math.abs(K.getY(i) - cloth.g) + Math.abs(K.getZ(i) - cloth.b) < 0.01;
+  for (let i = 0; i < I.count; i += 3) { const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (!t.some(sleeve)) keep.push(...t); }
+  g.setIndex(keep); return g;
+});
 // first-person viewmodel: the same arms-and-weapon rig, turned to face down the camera's -z
 export function makeViewmodel(team, role) {
   const g = new THREE.Group();
-  const m = new THREE.Mesh(rigGeo(team, role), VCM); m.rotation.y = Math.PI; g.add(m);
+  const base = rigGeo(team, role), art = skin(base.name), m = new THREE.Mesh(art ? eyeGeo(art.geo, team) : base, VCM); m.rotation.y = Math.PI; g.add(m);
   const mz = MUZZLE[role]; const fl = flashMesh(g, [-mz[0], mz[1], -mz[2]], role === 'rocket' ? 1.5 : 0.8); fl.rotation.y = Math.PI;
-  return { g, fl };
+  return { g, fl, art: !!art };
 }
 
 /* ---------- vehicles ---------- */
 const VC = { steel: 0x6d6f6a, dark: 0x2b2d2f, tread: 0x1f2022, glass: 0x9fc6e8, rubber: 0x1c1c1e, metal: 0x3a3c3e, light: 0xf5e6b0, olive: 0x4a5a3a };
-const WHEEL = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12).rotateZ(Math.PI / 2);
-const wheelGeo = cached('wheel', () => merge([P(WHEEL, VC.rubber), P(new THREE.CylinderGeometry(0.3, 0.3, 0.42, 8).rotateZ(Math.PI / 2), VC.steel)]));
+// wheels per vehicle: radius, width, how far out, and where along the hull. The detailed models are cut to the same numbers
+const WHEELS = {
+  harvester: { r: 0.75, w: 0.72, x: 1.2, z: [1.6, -0.7, -2.14] },
+  scout: { r: 0.49, w: 0.36, x: 0.95, z: [1.43, -1.26] },
+  apc: { r: 0.49, w: 0.5, x: 1.1, z: [1.98, 0.96, 0, -0.97, -1.98] },
+};
+const wheelGeo = (type, team) => cached(`${type}wheel_${team}`, () => { const { r, w } = WHEELS[type]; return merge([P(CYL(r, r, w, 12).rotateZ(Math.PI / 2), VC.rubber), P(CYL(r * 0.55, r * 0.55, w + 0.02, 8).rotateZ(Math.PI / 2), VC.steel)]); });
 // the pintle machine gun with its shield, shared by the scout car and the APC
 const mgGeo = team => cached(`mg${team}`, () => merge([P(new THREE.CylinderGeometry(0.08, 0.1, 0.5, 6), VC.dark, 0, -0.1, 0), P(B(0.2, 0.22, 0.5), VC.metal, 0, 0.18, 0.1), P(CYZ(0.035, 0.035, 0.9), VC.metal, 0, 0.2, 0.8), P(B(0.5, 0.35, 0.05), TEAM[team].dark, 0, 0.25, 0.32), P(B(0.14, 0.14, 0.16), VC.olive, 0.17, 0.12, 0.05)]));
+// a heap of ore, growing up from the floor of the bed as the harvester fills
+const oreGeo = () => cached('oreload', () => merge([P(B(2.3, 0.75, 2.7), 0xffffff, 0, 0.375, 0), ...[[-0.6, -0.7, 0.55], [0.5, -0.3, 0.7], [-0.3, 0.5, 0.75], [0.6, 0.8, 0.5]].map(([x, z, h]) => P(new THREE.ConeGeometry(0.75, h, 5), 0xffffff, x, 0.75 + h / 2, z, 0, x * 3))]));
 export function makeVehicle(team, type) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ'; const T = TEAM[team];
   const r = { g, turret: null, barrel: null, fill: null, wheels: [], tracks: [], fl: null };
-  const wheel = (x, y, z, s = 1) => { const w = UMESH(wheelGeo, false); w.position.set(x, y, z); w.scale.setScalar(s); g.add(w); r.wheels.push(w); };
+  if (WHEELS[type]) {
+    const W = WHEELS[type]; r.roll = 1 / W.r;   // how far a wheel turns per metre
+    for (const z of W.z) for (const sd of [-1, 1]) { const w = UMESH(wheelGeo(type, team), false); w.position.set(W.x * sd, W.r, z); w.rotation.y = sd < 0 ? Math.PI : 0; g.add(w); r.wheels.push(w); }   // the hub faces out
+  }
   if (type === 'harvester') {
-    g.add(UMESH(cached(`harv${team}`, () => merge([
-      P(B(2.8, 0.7, 5.4), VC.steel, 0, 1.0, 0), P(B(2.6, 1.5, 1.7), T.body, 0, 2.05, 1.7), P(B(2.2, 0.6, 0.08), VC.glass, 0, 2.35, 2.56), P(B(0.08, 0.5, 1.2), VC.glass, 1.31, 2.35, 1.75), P(B(0.08, 0.5, 1.2), VC.glass, -1.31, 2.35, 1.75),
-      P(B(2.9, 1.7, 3.2), T.dark, 0, 2.2, -0.9), P(B(2.95, 0.25, 3.3), T.color, 0, 1.4, -0.9), P(B(3.0, 0.2, 0.3), VC.dark, 0, 0.85, 2.75), P(B(0.3, 0.18, 0.06), VC.light, -0.9, 1.25, 2.72), P(B(0.3, 0.18, 0.06), VC.light, 0.9, 1.25, 2.72),
+    g.add(UMESH(cached(`harvester_${team}`, () => merge([
+      P(B(1.6, 0.7, 5.6), VC.steel, 0, 1.0, -0.3), P(B(2.6, 1.5, 1.7), T.body, 0, 2.05, 1.7), P(B(2.2, 0.6, 0.08), VC.glass, 0, 2.35, 2.56), P(B(0.08, 0.5, 1.2), VC.glass, 1.31, 2.35, 1.75), P(B(0.08, 0.5, 1.2), VC.glass, -1.31, 2.35, 1.75),
+      P(B(2.7, 0.5, 3.2), T.dark, 0, 1.6, -1.65), P(B(2.75, 0.25, 3.3), T.color, 0, 1.4, -1.65), P(B(0.15, 1.2, 3.3), T.dark, -1.32, 2.0, -1.65), P(B(0.15, 1.2, 3.3), T.dark, 1.32, 2.0, -1.65), P(B(2.7, 1.2, 0.15), T.dark, 0, 2.0, -3.25), P(B(2.7, 1.2, 0.15), T.dark, 0, 2.0, -0.05), P(B(3.0, 0.2, 0.3), VC.dark, 0, 0.85, 2.75), P(B(0.3, 0.18, 0.06), VC.light, -0.9, 1.25, 2.72), P(B(0.3, 0.18, 0.06), VC.light, 0.9, 1.25, 2.72),
       P(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 6), VC.dark, 1.15, 3.1, 0.9), P(B(2.4, 0.3, 0.6), VC.dark, 0, 0.8, 3.05), P(B(0.4, 0.4, 0.4), VC.olive, 1.1, 3.0, -2.2)]))));
-    r.fill = new THREE.Mesh(B(2.6, 1, 2.9), flat(0xf2c14e, { emissive: 0x5a3800, emissiveIntensity: 0.6 })); r.fill.position.set(0, 2.6, -0.9); r.fill.scale.y = 0.01; g.add(r.fill);
-    for (const [x, z] of [[-1.5, 1.7], [1.5, 1.7], [-1.5, -0.4], [1.5, -0.4], [-1.5, -1.9], [1.5, -1.9]]) wheel(x, 0.6, z);
+    r.fill = new THREE.Mesh(oreGeo(), flat(0xf2c14e, { emissive: 0x5a3800, emissiveIntensity: 0.6 })); r.fill.position.set(0, 1.75, -1.65); r.fill.scale.y = 0.01; g.add(r.fill);
   } else if (type === 'scout') {
-    g.add(UMESH(cached(`scout${team}`, () => merge([
+    g.add(UMESH(cached(`scout_${team}`, () => merge([
       P(B(2, 0.5, 3.6), T.body, 0, 0.9, 0), P(B(1.9, 0.3, 1.1), T.body, 0, 1.0, 1.45, -0.2), P(B(1.8, 0.45, 1.3), T.dark, 0, 1.35, -0.4), P(B(1.6, 0.5, 0.06), VC.glass, 0, 1.45, 0.62, -0.5),
       P(B(0.08, 1.0, 0.08), VC.dark, -0.85, 1.6, 0.4), P(B(0.08, 1.0, 0.08), VC.dark, 0.85, 1.6, 0.4), P(B(1.8, 0.08, 0.08), VC.dark, 0, 2.1, 0.4), P(B(0.08, 0.08, 1.4), VC.dark, -0.85, 2.1, -0.3), P(B(0.08, 0.08, 1.4), VC.dark, 0.85, 2.1, -0.3),
-      P(B(0.35, 0.15, 0.05), VC.light, -0.65, 1.0, 1.82), P(B(0.35, 0.15, 0.05), VC.light, 0.65, 1.0, 1.82), P(B(0.5, 0.45, 0.4), VC.olive, 0.6, 1.3, -1.6), P(B(2.2, 0.12, 0.6), VC.dark, 0, 0.75, -1.55),
-      P(SPH(0.14), C.skin, 0.4, 1.75, 0.15), P(HALF_SPH(0.17), T.body, 0.4, 1.78, 0.15)]))));
-    for (const [x, z] of [[-1.1, 1.15], [1.1, 1.15], [-1.1, -1.15], [1.1, -1.15]]) wheel(x, 0.55, z, 0.95);
-    r.turret = new THREE.Group(); r.turret.position.set(0, 1.75, -0.5); g.add(r.turret);
+      P(B(0.35, 0.15, 0.05), VC.light, -0.65, 1.0, 1.82), P(B(0.35, 0.15, 0.05), VC.light, 0.65, 1.0, 1.82), P(B(0.5, 0.45, 0.4), VC.olive, 0.6, 1.3, -1.6), P(B(2.2, 0.12, 0.6), VC.dark, 0, 0.75, -1.55)]))));
+    r.turret = new THREE.Group(); r.turret.position.set(0, 2.0, -0.1); g.add(r.turret);
+    const driver = UMESH(bodyGeo(team)); driver.position.set(0.38, 0.62, 0.0); g.add(driver);
     r.turret.add(UMESH(mgGeo(team), false));
     r.fl = flashMesh(r.turret, [0, 0.2, 1.3], 1.6);
   } else if (type === 'apc') {
-    // eight-wheeled hull, sloped glacis, rear ramp, a machine-gun cupola
-    g.add(UMESH(cached(`apc${team}`, () => merge([
+    // ten-wheeled hull, sloped glacis, rear ramp, a machine-gun cupola
+    g.add(UMESH(cached(`apc_${team}`, () => merge([
       P(B(2.5, 1.2, 5.0), T.body, 0, 1.35, -0.1), P(B(2.4, 0.6, 1.1), T.body, 0, 1.3, 2.75, 0.5), P(B(2.3, 0.35, 4.4), T.dark, 0, 2.08, -0.3),
       P(B(2.2, 1.05, 0.12), T.dark, 0, 1.3, -2.66), P(B(0.5, 0.08, 0.08), VC.dark, 0, 1.75, -2.74),
       P(B(0.08, 0.3, 3.6), VC.dark, -1.27, 1.6, -0.2), P(B(0.08, 0.3, 3.6), VC.dark, 1.27, 1.6, -0.2),
       P(B(0.5, 0.4, 0.06), VC.glass, -0.6, 1.65, 3.1, -0.5), P(B(0.35, 0.15, 0.05), VC.light, -0.9, 1.15, 3.15), P(B(0.35, 0.15, 0.05), VC.light, 0.9, 1.15, 3.15),
       P(B(0.55, 0.35, 0.5), VC.olive, 0.75, 2.4, -1.6), P(B(0.6, 0.06, 0.6), T.color, -0.6, 2.27, -1.2)]))));
-    for (const x of [-1.25, 1.25]) for (const z of [1.75, 0.6, -0.6, -1.75]) wheel(x, 0.6, z, 1.05);
     r.turret = new THREE.Group(); r.turret.position.set(0, 2.45, 0.5); g.add(r.turret);
     r.turret.add(UMESH(mgGeo(team), false));
     r.fl = flashMesh(r.turret, [0, 0.2, 1.3], 1.6);
   } else if (type === 'arty') {
     // self-propelled howitzer: tracked hull, a big casemate at the back, a long barrel that elevates with range
     const rw = []; for (const x of [-1.55, 1.55]) for (let i = 0; i < 6; i++) rw.push(P(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 10).rotateZ(Math.PI / 2), VC.metal, x, 0.46, -2.0 + i * 0.8));
-    g.add(UMESH(cached(`artyhull${team}`, () => merge([
+    g.add(UMESH(cached(`artyhull_${team}`, () => merge([
       P(B(2.6, 0.7, 4.8), T.body, 0, 1.0, 0), P(B(2.5, 0.45, 1.2), T.body, 0, 1.05, 2.6, 0.45),
       P(B(0.78, 0.85, 5.6), VC.tread, -1.55, 0.58, 0), P(B(0.78, 0.85, 5.6), VC.tread, 1.55, 0.58, 0), ...rw,
       P(B(0.85, 0.3, 5.4), T.dark, -1.55, 1.1, 0), P(B(0.85, 0.3, 5.4), T.dark, 1.55, 1.1, 0),
       P(B(1.8, 0.35, 0.5), VC.dark, 0, 0.9, -2.7), P(B(0.35, 0.18, 0.05), VC.light, -0.95, 1.2, 3.1), P(B(0.35, 0.18, 0.05), VC.light, 0.95, 1.2, 3.1)]))));
     r.turret = new THREE.Group(); r.turret.position.set(0, 1.75, -0.7); g.add(r.turret);
-    r.turret.add(UMESH(cached(`artyturret${team}`, () => merge([
+    r.turret.add(UMESH(cached(`artyturret_${team}`, () => merge([
       P(B(2.3, 1.3, 2.9), T.dark, 0, 0.45, -0.2), P(B(2.1, 0.35, 0.5), T.dark, 0, 0.95, 1.3, 0.4), P(B(0.6, 0.06, 0.6), T.color, 0.5, 1.12, -0.6),
       P(B(0.5, 0.35, 0.4), VC.olive, -0.75, 1.25, -1.1), P(B(0.12, 1.1, 0.12), VC.dark, 0.95, 1.4, -1.3)]))));
     r.barrel = new THREE.Group(); r.barrel.position.set(0, 0.55, 1.3); r.turret.add(r.barrel);
-    r.barrel.add(UMESH(cached('artygun', () => merge([P(B(0.7, 0.6, 0.6), VC.dark, 0, 0, 0.1), P(CYZ(0.16, 0.18, 4.6), VC.metal, 0, 0, 2.5), P(CYZ(0.26, 0.26, 0.6), VC.dark, 0, 0, 4.7)])), false));
+    r.barrel.add(UMESH(cached(`artygun_${team}`, () => merge([P(B(0.7, 0.6, 0.6), VC.dark, 0, 0, 0.1), P(CYZ(0.16, 0.18, 4.6), VC.metal, 0, 0, 2.5), P(CYZ(0.26, 0.26, 0.6), VC.dark, 0, 0, 4.7)])), false));
     r.fl = flashMesh(r.barrel, [0, 0, 5.1], 4.5);
   } else if (type === 'tank') {
     const wheels = []; for (const x of [-1.62, 1.62]) for (let i = 0; i < 6; i++) wheels.push(P(new THREE.CylinderGeometry(0.36, 0.36, 0.5, 10).rotateZ(Math.PI / 2), VC.metal, x, 0.48, -2.0 + i * 0.8));

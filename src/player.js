@@ -6,6 +6,7 @@ import { groundY, rayGround, rayObs, raySph, EDGE } from './world.js';
 import { setLeader, tclass, dmgMult, consume, captureBuilding, board, unload } from './entities.js';
 import { muzzle, launch, clearGoal, engReach, capturable, carry } from './sim.js';
 import { makeViewmodel, EYE_Y } from './models.js';
+import { SIGHTS } from './art.js';
 import { sound } from './fx.js';
 import { toast } from './hud.js';
 import { doPing } from './fx.js';
@@ -219,7 +220,7 @@ const ADS = { rifle: [-0.112, -0.046, -0.19], gunner: [-0.112, -0.07, -0.22], ma
 export const VM_OFFSETS = { HIP, ADS };   // live tables: tune from the browser console through __spearpointDebug.vm
 let vm = null, vmRole = '', lastYaw = 0, lastPitch = 0, swayX = 0, swayY = 0, bobT = 0;
 function ensureVm(role) {
-  if (vm && vmRole === role) return vm;
+  if (vm && vmRole === role && vm.art === !!SIGHTS[role]) return vm;   // built again once the detailed weapons have loaded
   if (vm) camera.remove(vm.g);
   vm = makeViewmodel(0, role); vm.g.scale.setScalar(VM_SCALE); vmRole = role; camera.add(vm.g); return vm;
 }
@@ -242,7 +243,7 @@ function updateViewmodel(dt) {
   if (!show) { if (vm) vm.g.visible = false; return; }
   const v = ensureVm(P.type); v.g.visible = !scoped;
   G.ads += ((G.aiming ? 1 : 0) - G.ads) * (1 - Math.exp(-12 * dt));
-  const h = HIP[P.type], a = ADS[P.type], k = G.ads;
+  const h = HIP[P.type], b = ADS[P.type], a = SIGHTS[P.type] && P.type !== 'rocket' ? [b[0], -SIGHTS[P.type] * VM_SCALE, b[2]] : b, k = G.ads;   // detailed weapons say how high their sights are
   // sway follows how fast you're turning; bob follows movement
   const dyaw = wrapA(G.yaw - lastYaw), dp = G.pitch - lastPitch; lastYaw = G.yaw; lastPitch = G.pitch;
   swayX += (clamp(dyaw * 1.4, -0.06, 0.06) - swayX) * (1 - Math.exp(-10 * dt)); swayY += (clamp(-dp * 1.4, -0.05, 0.05) - swayY) * (1 - Math.exp(-10 * dt));

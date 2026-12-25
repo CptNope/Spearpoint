@@ -43,8 +43,6 @@ for d in cfg.get('band', []):   # and whole bands the raw model left unpainted, 
 
 # which part each face belongs to: the first rule whose box and surface line it passes
 part_of = np.full(len(F), -1); names = [p['name'] for p in cfg['parts']]
-for d in cfg.get('drop', []):
-    b = np.array(d); part_of[((C >= b[0]) & (C <= b[1])).all(1)] = -2
 def sky(o, dist, samples=48):   # how much open sky each corner sees, 0 to 1
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; me = o.data
     sc.world.light_settings.distance = dist; sc.cycles.samples = samples
@@ -74,11 +72,28 @@ def solid_skin(faces, thin, cell=0.004):
         q, nq, _, d = tree.find_nearest(v[k].tolist(), cell * 2.5)
         if q is not None and nq.dot(nv[k].tolist()) > 0.5: v[k] = q
     print('solid', dims, round(kept.mean(), 2), len(f), 'faces'); return v, f
+# [x from the middle out, y, z, radius]: everything inside a wheel, on both sides of the vehicle
+def in_wheel(w, side=None):
+    (x0, x1), y, z, r = w; x = np.abs(C[:, 0]) if side is None else C[:, 0] * side
+    return (x >= x0) & (x <= x1) & (np.hypot(C[:, 1] - y, C[:, 2] - z) <= r)
+for i, p in enumerate(cfg['parts']):
+    if 'wheel' in p: part_of[(part_of == -1) & in_wheel(p['wheel'], 1)] = i
+for d in cfg.get('drop', []):
+    b = np.array(d); part_of[(part_of == -1) & ((C >= b[0]) & (C <= b[1])).all(1)] = -2
+for w in cfg.get('wheels', []): part_of[(part_of == -1) & in_wheel(w)] = -2
 for i, p in enumerate(cfg['parts']):
     m = part_of == -1
+    if 'wheel' in p: continue
     if 'box' in p: b = np.array(p['box'], float); m &= ((C >= b[0]) & (C <= b[1])).all(1)
     if 'above' in p: zs, ys = zip(*p['above']); m &= C[:, 1] > np.interp(C[:, 2], zs, ys)
     part_of[m] = i
+
+# cutting wheels out leaves scraps: drop small pieces that no longer touch the rest of their part
+for i, p in enumerate(cfg['parts']):
+    f = np.flatnonzero(part_of == i); cc = trimesh.graph.connected_components(trimesh.Trimesh(V, FV[f], process=False).face_adjacency, nodes=np.arange(len(f)))
+    if cfg.get('wheels') and 'wheel' not in p:
+        for c in cc:
+            if len(c) < len(f) * 0.015: part_of[f[c]] = -2
 
 # the cut between two parts follows triangle edges, so it's jagged: slide its corners onto the surface line
 for i, p in enumerate(cfg['parts']):
@@ -124,10 +139,11 @@ for i, p in enumerate(cfg['parts']):
         for l in q.loops: l[ul].uv = fill_uv
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
     hi = bpy.data.objects.new(p['name'] + '_high', me); sc.collection.objects.link(hi); highs.append(hi)
-    if cfg.get('solid'):
+    if 'disc' in p or p.get('bare'): lm = bpy.data.meshes.new(p['name'] + '_plain'); lm.uv_layers.new(name='x')   # built from 'disc' or 'rods' alone
+    elif cfg.get('solid'):
         g = f
         if 'skin' in p: b = np.array(p['skin'], float); g = f[((C[f] >= b[0]) & (C[f] <= b[1])).all(1)]   # leave out thin barrels: 'rods' stand in for them
-        sv, sf = solid_skin(FV[g], p.get('solid', cfg['solid'])); lm = bpy.data.meshes.new(p['name'] + '_solid'); lm.from_pydata(to_game(sv, p).tolist(), [], sf.tolist()); lm.uv_layers.new(name='x')
+        sv, sf = solid_skin(FV[g], p.get('solid', cfg['solid']), cfg.get('cell', 0.004)); lm = bpy.data.meshes.new(p['name'] + '_solid'); lm.from_pydata(to_game(sv, p).tolist(), [], sf.tolist()); lm.uv_layers.new(name='x')
     else: hide(hi, p); lm = me.copy()
     lo = bpy.data.objects.new(p['name'], lm); sc.collection.objects.link(lo); lows.append(lo)
     # running gear: wheels are too fiddly for a few hundred triangles, so a plain track shape takes their place and the
@@ -141,14 +157,19 @@ for i, p in enumerate(cfg['parts']):
         for side in (-1, 1):
             ring = lambda x: [(side * x * k[0] + o[0], y * k[1] + o[1], z * k[2] + o[2]) for z, y in tr['profile']]
             solid.append((ring(xi), ring(xo)))
-    n = len(lo.data.polygons); d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, p['faces'] / n); d.use_collapse_triangulate = True
+    n = max(1, len(lo.data.polygons)); d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, p.get('faces', 0) / n); d.use_collapse_triangulate = True
     bpy.context.view_layer.objects.active = lo; bpy.ops.object.select_all(action='DESELECT'); lo.select_set(True)
     lo.data.uv_layers.remove(lo.data.uv_layers[0])   # geometry only: the raw model's thousands of UV islands would block it
     bpy.ops.object.modifier_apply(modifier='d')
+    if 'disc' in p:   # a wheel: a drum with a bevelled tread, outer side towards +x
+        r, w = p['disc']; k = p.get('sides', 14); bm = bmesh.new(); a = [i * 2 * np.pi / k for i in range(k)]
+        rings = [[bm.verts.new((x, np.cos(q) * q_r, np.sin(q) * q_r)) for q in a] for x, q_r in ((-w / 2, r * 0.86), (-w * 0.32, r), (w * 0.32, r), (w / 2, r * 0.86))]
+        made = [bm.faces.new([u[i], u[(i + 1) % k], v[(i + 1) % k], v[i]]) for u, v in zip(rings, rings[1:]) for i in range(k)] + [bm.faces.new(rings[0]), bm.faces.new(rings[-1])]
+        bmesh.ops.recalc_face_normals(bm, faces=made); bmesh.ops.triangulate(bm, faces=made); bm.to_mesh(lo.data); bm.free()
     for x, y, z0, z1, rad in p.get('rods', []):   # a clean gun barrel, in the part's own space
         bm = bmesh.new(); bm.from_mesh(lo.data); a = [i * np.pi / 4 for i in range(8)]
         r0, r1 = ([bm.verts.new((x + np.cos(q) * rad, y + np.sin(q) * rad, z)) for q in a] for z in (z0, z1))
-        made = [bm.faces.new([r0[i], r0[(i + 1) % 8], r1[(i + 1) % 8], r1[i]]) for i in range(8)] + [bm.faces.new(r1)]
+        made = [bm.faces.new([r0[i], r0[(i + 1) % 8], r1[(i + 1) % 8], r1[i]]) for i in range(8)] + [bm.faces.new(r1)] + ([bm.faces.new(r0[::-1])] if p.get('bare') else [])
         bmesh.ops.triangulate(bm, faces=made); bm.to_mesh(lo.data); bm.free()
     if solid:
         bm = bmesh.new(); bm.from_mesh(lo.data); made = []
@@ -156,7 +177,7 @@ for i, p in enumerate(cfg['parts']):
             a = [bm.verts.new(v) for v in inner]; b = [bm.verts.new(v) for v in outer]; m = len(a)
             made += [bm.faces.new([a[q], a[(q + 1) % m], b[(q + 1) % m], b[q]]) for q in range(m)] + [bm.faces.new(b), bm.faces.new(a)]
         bmesh.ops.recalc_face_normals(bm, faces=made); bmesh.ops.triangulate(bm, faces=made); bm.to_mesh(lo.data); bm.free()
-    if cfg.get('solid') and not p.get('pivot'):   # the underside sits on the ground
+    if cfg.get('solid') and not p.get('pivot') and not cfg.get('wheels'):   # the underside sits on the ground
         bm = bmesh.new(); bm.from_mesh(lo.data); low = min(v.co.y for v in bm.verts); bmesh.ops.delete(bm, geom=[q for q in bm.faces if q.normal.y < -0.8 and max(v.co.y for v in q.verts) < low + 0.15], context='FACES'); bm.to_mesh(lo.data); bm.free()
     print(p['name'], n, '->', len(lo.data.polygons), 'closed', len(new))
 

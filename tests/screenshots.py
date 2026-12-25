@@ -50,6 +50,7 @@ async def step(page, n, dt=1 / 30):
 async def fresh(p, w=1280, h=720):
     browser, page, errors = await open_game(p, '', w, h)
     await page.click('#deploy')
+    await page.evaluate('() => window.__spearpointDebug.artReady')   # the detailed models, not the built ones
     await page.evaluate(f'() => {{ {JS} G.frozen = true; document.querySelectorAll("#toasts > *").forEach(t => t.remove()) }}')
     await page.evaluate(f'() => {{ {PUT} }}')
     return browser, page, errors
@@ -187,6 +188,7 @@ async def live(p):
     """Command-view shots from an AI-vs-AI match at 16x speed, frozen at about 6:00."""
     browser, page, errors = await open_game(p, '?auto=1&speed=16')
     await page.click('#deploy')
+    await page.evaluate('() => window.__spearpointDebug.artReady')   # the detailed models, not the built ones
     await page.wait_for_function(f'() => {G}.time > 360', timeout=400000, polling=2000)
     await page.evaluate(f'() => {{ {G}.frozen = true; document.querySelectorAll("#toasts > *").forEach(t => t.remove()) }}')
     await page.evaluate(f"() => {{ Object.assign({G}.cmd, {{x: 0, z: -150, yaw: 0.35, dist: 110}}); {G}.squads.forEach(s => s.sel = false); const s = {G}.squads.find(s => s.team === 0 && !s.dead && s.type === 'rifle'); if (s) s.sel = true }}")
@@ -203,6 +205,7 @@ async def touch(p):
     """Phone-sized touch layout: command view with a squad selected, then the field controls."""
     browser, page, errors = await open_game(p, '', 900, 420, touch=True)
     await page.tap('#deploy')
+    await page.evaluate('() => window.__spearpointDebug.artReady')
     await page.wait_for_timeout(800)
     await page.touchscreen.tap(450, 120)
     await page.evaluate(f"""() => {{ {JS} G.frozen = true; document.querySelectorAll('#toasts > *').forEach(t => t.remove());

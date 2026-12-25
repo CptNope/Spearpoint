@@ -1,14 +1,18 @@
 // Detailed models (ADR 0057). Units and structures are built in code (models.js), and the game is playable with those
 // alone. The models listed here load in the background and replace the matching parts by name, in the pools that draw
 // them, so everything already on the field changes with them. A model that fails to load leaves the built one in place.
-// Raw models come from TRELLIS.2 and are shrunk by tools/models/shrink.py.
+// Vehicles and structures come from TRELLIS.2 and are shrunk by tools/models/shrink.py. Soldiers and their weapons are
+// free CC0 models by Quaternius, put together by tools/models/soldiers.py (ADR 0058, assets/models/CREDITS.md).
 import { THREE } from './engine.js';
 import { TEAM, query } from './config.js';
 import { reskin } from './instancing.js';
+import { VCM } from './models.js';
 
-const MODELS = ['tank', 'hq', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower'];
+export const SIGHTS = {};   // role → height of the detailed weapon's sights above the shoulder line, for aiming (player.js)
 
-// Reads the GLBs shrink.py writes: one mesh per part, plain accessors, one embedded WebP. Not a general glTF loader
+const MODELS = ['tank', 'hq', 'power', 'refinery', 'barracks', 'factory', 'armory', 'gtower', 'ctower', 'harvester', 'scout', 'apc', 'arty'];
+
+// Reads the GLBs our tools write: one mesh per part, plain accessors, at most one embedded WebP. Not a general glTF loader
 async function readGLB(url) {
   const res = await fetch(url); if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const buf = await res.arrayBuffer(), head = new DataView(buf); if (head.getUint32(0, true) !== 0x46546C67) throw new Error(`${url}: not a GLB`);
@@ -21,9 +25,10 @@ async function readGLB(url) {
   const parts = {};
   for (const m of j.meshes) {
     const p = m.primitives[0], g = new THREE.BufferGeometry();
-    g.setAttribute('position', attr(p.attributes.POSITION, 3)); g.setAttribute('normal', attr(p.attributes.NORMAL, 3)); g.setAttribute('uv', attr(p.attributes.TEXCOORD_0, 2));
+    for (const [name, key, size] of [['position', 'POSITION', 3], ['normal', 'NORMAL', 3], ['uv', 'TEXCOORD_0', 2], ['color', 'COLOR_0', 4]]) if (p.attributes[key] !== undefined) g.setAttribute(name, attr(p.attributes[key], size));
     g.setIndex(attr(p.indices, 1)); g.computeBoundingSphere(); parts[m.name] = g;
   }
+  if (!j.images) return { parts, extras: j.extras };
   const v = j.bufferViews[j.images[0].bufferView], img = await createImageBitmap(new Blob([new Uint8Array(buf, bin + v.byteOffset, v.byteLength)], { type: 'image/webp' }));
   const map = new THREE.Texture(img); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true;
   return { parts, map, paint: j.materials[0].extras.teamPaint };   // how bright the plain team paint is in this texture
@@ -49,4 +54,15 @@ async function load(name) {
   const { parts, map, paint } = await readGLB(new URL(`../assets/models/${name}.glb`, import.meta.url));
   TEAM.forEach((_, t) => { const mat = teamMat(map, paint, t); for (const [part, geo] of Object.entries(parts)) reskin(`${part}_${t}`, geo, mat); });
 }
-export const ready = query('art') === '0' ? Promise.resolve([]) : Promise.allSettled(MODELS.map(load)).then(r => { r.forEach((x, i) => { if (x.status === 'rejected') console.warn(`Model "${MODELS[i]}" not loaded, using the built-in one:`, x.reason); }); return r; });
+// soldiers have no texture: a colour per corner, where alpha marks the team's colours (0 main, 1/3 dark)
+const teamPaint = (geo, team) => {
+  const g = new THREE.BufferGeometry(), c = geo.attributes.color, out = new Float32Array(c.count * 3), main = new THREE.Color(TEAM[team].body), dark = new THREE.Color(TEAM[team].dark);
+  for (let i = 0; i < c.count; i++) { const a = c.getW(i), t = a < 0.2 ? main : a < 0.6 ? dark : null; out.set(t ? [t.r, t.g, t.b] : [c.getX(i), c.getY(i), c.getZ(i)], i * 3); }
+  g.setAttribute('position', geo.attributes.position); g.setIndex(geo.index); g.setAttribute('color', new THREE.BufferAttribute(out, 3)); g.boundingSphere = geo.boundingSphere; return g;
+};
+async function loadSoldiers() {
+  const { parts, extras } = await readGLB(new URL('../assets/models/soldiers.glb', import.meta.url));
+  TEAM.forEach((_, t) => { for (const name of Object.keys(parts)) if (!name.endsWith('_far')) { const near = teamPaint(parts[name], t); near.name = `${name}_${t}_art`; reskin(`${name}_${t}`, near, VCM, teamPaint(parts[name + '_far'], t)); } });
+  Object.assign(SIGHTS, extras.sights);
+}
+export const ready = query('art') === '0' ? Promise.resolve([]) : Promise.allSettled([...MODELS.map(load), loadSoldiers()]).then(r => { r.forEach((x, i) => { if (x.status === 'rejected') console.warn(`Model "${MODELS[i] || 'soldiers'}" not loaded, using the built-in one:`, x.reason); }); return r; });

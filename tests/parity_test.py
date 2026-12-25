@@ -106,6 +106,7 @@ async def main():
         await page.touchscreen.tap(pos[0], pos[1])
         await page.wait_for_timeout(500)
         sel = await page.evaluate(SEL)
+        await page.tap('#tMore')   # Queue, groups and Clear are behind More on a phone (ADR 0062)
         await page.tap('#tQueue')
         on = await page.evaluate("() => [document.querySelector('#tQueue').classList.contains('on'), document.querySelector('#tQueue').getAttribute('aria-pressed')]")
         await page.touchscreen.tap(pos[0] + 120, pos[1] - 40)

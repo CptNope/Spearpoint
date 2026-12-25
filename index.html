@@ -52,9 +52,10 @@
 <div id="toasts" class="hud"></div>
 <div id="padcursor" class="hud" aria-hidden="true"></div>
 <div id="tbar" class="hud panel">
-  <button id="tBox">Box select</button><button id="tAmove">Attack-move</button><button id="tControl">Take control</button>
-  <button id="tHalt">Halt</button><button id="tClear">Clear</button><button id="tHome">Home</button><button id="tPause">Pause</button><button id="tFull">Full screen</button>
-  <div class="tgroups"><button id="tQueue" aria-pressed="false">Queue</button><button data-g="1" aria-label="Group 1 (hold to save)">1</button><button data-g="2" aria-label="Group 2 (hold to save)">2</button><button data-g="3" aria-label="Group 3 (hold to save)">3</button><button data-g="4" aria-label="Group 4 (hold to save)">4</button></div>
+  <button id="tBox">Box select</button><button id="tAmove">Attack-move</button><button id="tControl">Take control</button><button id="tHalt">Halt</button>
+  <button id="tPause">Pause</button><button id="tMore" aria-expanded="false" aria-controls="tbar">More</button>
+  <button id="tClear" class="xtra">Clear</button><button id="tHome" class="xtra">Home</button><button id="tFull" class="xtra">Full screen</button>
+  <div class="tgroups xtra"><button id="tQueue" aria-pressed="false">Queue</button><button data-g="1" aria-label="Group 1 (hold to save)">1</button><button data-g="2" aria-label="Group 2 (hold to save)">2</button><button data-g="3" aria-label="Group 3 (hold to save)">3</button><button data-g="4" aria-label="Group 4 (hold to save)">4</button></div>
 </div>
 <div id="tplace" class="hud panel"><button id="tPlace" class="go">Place here</button><button id="tCancel">Cancel</button></div>
 <div id="tfield" class="hud">
@@ -83,7 +84,7 @@
         <li><kbd>Tab</kbd> back to command · <kbd>P</kbd> pause and settings · <kbd>M</kbd> mute</li>
       </ul></div>
     </div>
-    <p class="dev"><b>Controller:</b> left stick moves the cursor or your soldier · right stick pans or looks · A select · X order · Y take control · RT fire · LT aim · B back (the defaults: rebind any of them in Settings)</p>
+    <p class="dev pad"><b>Controller:</b> left stick moves the cursor or your soldier · right stick pans or looks · A select · X order · Y take control · RT fire · LT aim · B back (the defaults: rebind any of them in Settings)</p>
     <p class="dev"><b>Touch:</b> tap to select or order · drag to pan · pinch to zoom · twist to rotate · double-tap a unit to take control · long-press to attack-move</p>
     <h2 class="skhead">Skirmish</h2>
     <div id="skirmish" class="skirmish"></div>

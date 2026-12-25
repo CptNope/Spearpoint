@@ -3,7 +3,8 @@ import { THREE, scene, flat, TAU, lerp, clamp } from './engine.js';
 import { MAP, ECON, TEAM, side } from './config.js';
 import { scatter, restand, lowest } from './scenery.js';
 import { capturePoint } from './flags.js';
-import { makeTerrain, terrainMesh, outerMesh, waterMesh, bridgesMesh } from './terrain.js';
+import { makeTerrain, terrainMesh, outerMesh, waterMesh } from './terrain.js';
+import { bridgesMesh } from './bridges.js';
 
 export const SIZE = MAP.size, HALF = SIZE / 2, SEG = MAP.seg, CELL = SIZE / SEG, N1 = SEG + 1, EDGE = HALF - 24;
 

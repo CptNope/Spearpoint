@@ -2,7 +2,6 @@
 // draw them. The game builds one at load (world.js); the map editor keeps one live and edits its arrays in place.
 import { THREE, clamp, lerp, smooth, sun } from './engine.js';
 import { groundMaterial } from './ground.js';
-import { merge as mergeParts } from './models.js';
 import { unpackHeights, unpackBits, packHeights, packBits, b64enc, b64dec } from './mapdata.js';
 
 export const BASE_PAD = 72, POINT_PAD = 24;   // the level ground around bases and capture points
@@ -226,34 +225,4 @@ export function refreshWater(T, water) {
   }
   const g = water.geometry; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('depth', new THREE.BufferAttribute(depth, 1)); g.setIndex(idx);
   water.visible = idx.length > 0;
-}
-
-// bridges (ADR 0043): plank decks with kerbs, rails and posts, on stone piers; one merged mesh for them all
-export function bridgesMesh(T) {
-  if (!T.BRIDGES.length) return null;
-  const parts = [];
-  for (const b of T.BRIDGES) {
-    // build along the bridge's own axis (local x across, local z along), then turn it onto its heading
-    const n = Math.max(4, Math.round(b.L / 2.4)), seg = b.L / n, head = Math.atan2(b.ux, b.uz);
-    const at = (lx, lz) => [b.x0 + lx * b.uz + lz * b.ux, b.z0 - lx * b.ux + lz * b.uz];
-    const piece = (w, h, d, col, lx, y, lz, rx = 0) => { const [x, z] = at(lx, lz); parts.push({ geo: new THREE.BoxGeometry(w, h, d), col, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, head, 0, 'YXZ')), new THREE.Vector3(1, 1, 1)) }); };
-    const dy = lz => { const [x, z] = at(0, lz); return T.deckY(b, x, z); };
-    for (let i = 0; i < n; i++) {
-      const za = i * seg, zb = za + seg, ya = dy(za), yb = dy(zb), zm = (za + zb) / 2, ym = (ya + yb) / 2, tilt = -Math.atan2(yb - ya, seg), len = Math.hypot(seg, yb - ya) + 0.05;
-      piece(b.w * 2, 0.35, len, 0x7a5c3e, 0, ym - 0.18, zm, tilt);                                   // planks
-      for (const sx of [-1, 1]) {
-        piece(0.35, 0.3, len, 0x8f8a80, sx * (b.w - 0.1), ym + 0.1, zm, tilt);                       // stone kerb
-        piece(0.12, 0.12, len, 0x5b4632, sx * (b.w - 0.1), ym + 1.0, zm, tilt);                      // hand rail
-        piece(0.16, 0.9, 0.16, 0x5b4632, sx * (b.w - 0.1), ym + 0.55, za + 0.1);                     // post
-      }
-    }
-    for (const t of b.L > 20 ? [0.3, 0.62] : [0.5]) {                                                // piers down to the bed
-      const lz = t * b.L, top = dy(lz) - 0.35, [x1, z1] = at(-2.5, lz), [x2, z2] = at(2.5, lz), bed = Math.min(T.terrainY(x1, z1), T.terrainY(x2, z2)) - 0.5;
-      piece(b.w * 2 + 0.8, 0.5, 1.6, 0x8f8a80, 0, top - 0.25, lz);
-      for (const sx of [-1, 1]) piece(1.3, Math.max(0.2, top - bed), 1.3, 0x7e796f, sx * (b.w - 1), (top + bed) / 2, lz);
-    }
-  }
-  const mesh = new THREE.Mesh(mergeParts(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }));
-  mesh.castShadow = true; mesh.receiveShadow = true;
-  return mesh;
 }

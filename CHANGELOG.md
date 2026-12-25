@@ -7,6 +7,21 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: the release checklist (human-played timings, real devices).
 
+### Added
+- **A layout for phones** (ADR 0062), upright and sideways: one thin strip along the top, Army and Build as buttons that open over the field, and the everyday orders at hand with the rest under More.
+- **Timber bridges on stone piers** (ADR 0063), with boards, braced posts, rails and gate pillars, in the game and the map editor.
+
+### Changed
+- **The start screen shows touch controls on a touch screen**, and leaves out the keyboard and controller ones.
+- **Hints on the command card talk about tapping** when you play by touch.
+- **The itch.io version carries the minified three.js**, so there's less to download.
+
+### Fixed
+- **Phones opened a match in the mouse layout**, with panels on top of each other, until you touched the battlefield. Now the first tap anywhere sets up the touch layout.
+- **Resume was below the edge of a small screen** in the pause menu; it now stays in view.
+- **Held upright, the command card was squeezed off the side of the screen.**
+- **Scrolling a panel with a finger pressed whatever you started on**: dragging the Build menu could start a building. Buttons now wait for the finger to lift, and ignore a drag.
+
 ## [1.0.0-alpha.19] — 2026-12-25
 
 The ground, the capture points and the map editor catch up with the new units and buildings.

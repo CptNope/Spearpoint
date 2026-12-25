@@ -1,9 +1,9 @@
 """Pack the itch.io version: dist/spearpoint-itch.zip.
 
-    python3 tools/build_itch.py [path/to/three.module.js]
+    python3 tools/build_itch.py [path/to/three.module.min.js]
 
 The game runs from its source files, so this only leaves out what players don't need (docs, tests, tools) and puts
-three.js inside the zip, so the game doesn't depend on another site. Without a path, three.js is downloaded.
+three.js (its minified copy) inside the zip, so the game doesn't depend on another site. Without a path, three.js is downloaded.
 """
 import os, re, sys, urllib.request, zipfile
 
@@ -11,9 +11,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.pat
 read = lambda p: open(os.path.join(ROOT, p), 'rb').read()
 page = lambda p: re.sub(r'https://cdn\.jsdelivr\.net/npm/three@[\d.]+/build/three\.module\.js', './vendor/three.module.js', read(p).decode())
 url = re.search(r'https://cdn\.jsdelivr\.net/npm/three@[\d.]+/build/three\.module\.js', read('index.html').decode())[0]
-three = open(sys.argv[1], 'rb').read() if len(sys.argv) > 1 else urllib.request.urlopen(url).read()
+three = open(sys.argv[1], 'rb').read() if len(sys.argv) > 1 else urllib.request.urlopen(url.replace('.module.js', '.module.min.js')).read()
 version = re.search(r'three@([\d.]+)', url)[1].split('.')[1]
-assert f"REVISION = '{version}'".encode() in three, f'that three.js is not revision {version}'
+assert re.search(rb'''["']%s["']''' % version.encode(), three), f'that three.js is not revision {version}'
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:

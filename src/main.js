@@ -126,8 +126,8 @@ function checkEnd() {
 }
 
 bindInput({ startTrans });
-bindTouch();
 document.body.classList.add('dev-kbm');
+bindTouch();   // may switch to the touch layout straight away
 buildSetup($('#skirmish'));
 $('#deploy').addEventListener('click', () => {
   startMatch();   // fixes difficulty, personality and credits for this match (ADR 0038)

@@ -44,7 +44,7 @@ const STEPS = [
   { id: 'power', title: 'Build a power plant', codex: 'bld-power',
     text: { kbm: () => 'While Alpha walks: pick <b>Power plant</b> in the build menu on the right, then click an open spot near your base. Your power meter is top left; short power slows the whole base to half speed.',
       pad: () => `While Alpha walks: move the cursor to <b>Power plant</b> in the build menu on the right, press ${pk('p_select')}, then place it near your base with ${pk('p_select')}. Short power slows the whole base to half speed.`,
-      touch: () => 'While Alpha walks: tap <b>Power plant</b> in the build menu on the right, drag it to an open spot near your base and tap <b>Place here</b>. Short power slows the whole base to half speed.' },
+      touch: () => 'While Alpha walks: tap <b>Build</b> at the top right, then <b>Power plant</b>. Drag it to an open spot near your base and tap <b>Place here</b>. Short power slows the whole base to half speed.' },
     done: () => G.buildings.some(b => b.alive && b.team === 0 && b.type === 'power') },
   { id: 'train', title: 'Train a second squad', codex: 'bld-barracks',
     text: { kbm: () => `Select your barracks and press <b>Rifle squad</b> in its card. It takes ${SQUADS.rifle.time} seconds; the new squad gathers by the barracks.`,

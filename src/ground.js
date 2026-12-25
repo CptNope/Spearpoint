@@ -1,10 +1,10 @@
-// The ground's textures (ADR 0061): grass, dirt, rock and sand, and soft mottling over them all, painted by
-// tools/ground/ground.py. The terrain still decides the colour of every spot (terrain.js groundColor); a texture only
+// The ground's textures (ADR 0061): grass, dirt, rock and sand, soft mottling over them all, and wood for
+// the bridges, painted by tools/ground/ground.py. The terrain still decides the colour of every spot (terrain.js groundColor); a texture only
 // makes it lighter, darker, warmer or cooler.
 // Until the picture has loaded, or if it can't be, the ground is drawn in its plain colours.
 import { THREE, renderer } from './engine.js';
 
-const N = 512, LAYERS = 5, MEAN = 0.22;   // MEAN: the average of every channel, in linear light (ground.py)
+const N = 512, LAYERS = 6, MEAN = 0.22;   // MEAN: the average of every channel, in linear light (ground.py)
 const uniforms = { groundTex: { value: null }, groundOn: { value: 0 } };
 const ask = k => new URLSearchParams(location.search).get(k), can = renderer.capabilities.isWebGL2 && ask('art') !== '0';
 // a browser without a graphics card draws every pixel on the processor, where textured ground costs half as much again: it
@@ -29,13 +29,33 @@ async function load() {
   uniforms.groundTex.value = t; loaded = true; uniforms.groundOn.value = wanted ? 1 : 0; return true;
 }
 
+// an empty texture of the right kind, so the shaders have something to hold until the picture arrives
+function hold() { if (uniforms.groundTex.value) return; const t = new THREE.DataArrayTexture(new Uint8Array(4 * LAYERS).fill(128), 1, 1, LAYERS); t.needsUpdate = true; uniforms.groundTex.value = t; }
+
+// for things built on the ground out of the same stuff (bridges.js): one texture per face, laid on by its own coordinates
+export const ROCK = 2, WOOD = 5;
+let built = null;
+export function builtMaterial() {
+  if (built) return built;
+  const m = built = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  if (!renderer.capabilities.isWebGL2) return m;
+  hold();
+  m.userData.shader = m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 face;\nvarying vec3 vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = face;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray groundTex; uniform float groundOn; varying vec3 vFace;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\nif (groundOn > 0.5) diffuseColor.rgb *= texture(groundTex, vec3(vFace.xy, floor(vFace.z + 0.5))).rgb / ${MEAN};`);
+  };
+  m.customProgramCacheKey = () => 'built';
+  return m;
+}
+
 let shared = null;
 export function groundMaterial() {
   if (shared) return shared;
   const m = shared = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   if (!renderer.capabilities.isWebGL2) return m;
-  // an empty texture of the right kind, so the shader has something to hold until the picture arrives
-  const blank = new THREE.DataArrayTexture(new Uint8Array(4 * LAYERS).fill(128), 1, 1, LAYERS); blank.needsUpdate = true; uniforms.groundTex.value ||= blank;   // (load() may have been quicker)
+  hold();
   m.userData.shader = m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mix4;\nvarying vec4 vMix;\nvarying vec3 vAt, vUp;')

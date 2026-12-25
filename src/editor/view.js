@@ -1,7 +1,8 @@
 // Map editor: drawing the map being edited (ADR 0051). The ground, water and bridges are the game's own meshes
 // (terrain.js); bases, points, ore, cover and scenery are drawn here as the game draws them, plus markers and labels.
 import { THREE, scene, flat, TAU, clamp } from '../engine.js';
-import { terrainMesh, refreshTerrain, outerMesh, refreshOuter, waterMesh, refreshWater, bridgesMesh } from '../terrain.js';
+import { terrainMesh, refreshTerrain, outerMesh, refreshOuter, waterMesh, refreshWater } from '../terrain.js';
+import { bridgesMesh } from '../bridges.js';
 import { TEAM } from '../config.js';
 import { vs2Default } from '../mapdata.js';
 import { sceneryLooks, readGLB, teamMat, SCENERY } from '../glb.js';

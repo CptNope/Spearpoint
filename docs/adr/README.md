@@ -65,6 +65,8 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0059](0059-smoke-and-fire.md) | Smoke, fire and dust from one sheet of lit sprites | Rendering | Accepted |
 | [0060](0060-scenery.md) | Detailed scenery, drawn only where the camera looks | Rendering | Accepted |
 | [0061](0061-ground.md) | Textured ground, and capture points worth looking at | Rendering | Accepted |
+| [0062](0062-phone-layout.md) | A layout for phones | HUD and input | Accepted |
+| [0063](0063-bridges.md) | Timber bridges on stone piers | Rendering | Accepted |
 
 ## How the decisions connect
 
@@ -105,6 +107,8 @@ flowchart LR
       A0057 --> A0060[0060 Scenery]
       A0050 --> A0061[0061 Ground]
       A0060 --> A0061
+      A0061 --> A0063[0063 Bridges]
+      A0043 --> A0063
       A0036 --> A0059[0059 Smoke and fire]
       A0033 --> A0035[0035 Soundscape]
       A0033 --> A0036[0036 Rebinding, battle feedback]

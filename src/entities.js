@@ -81,7 +81,7 @@ export function kill(u, src) {
   deathPose(u);
   if (src === G.P) { G.stats.kills++; toast('You took down ' + u.name, 'good'); }
   if (u.team === 0) G.stats.lost++;
-  if (u.kind === 'veh') explosion(V(u.p.x, u.p.y + 1.2, u.p.z), u.type === 'tank' ? 1.4 : 1);
+  if (u.kind === 'veh') explosion(V(u.p.x, u.p.y + 1.2, u.p.z), u.type === 'tank' ? 1.4 : 1, 'fuel');
   if (u.cargo) unload(u, true);   // passengers bail out of a destroyed APC
   const sq = u.sq;
   if (sq.leader === u) {
@@ -256,9 +256,9 @@ export function destroyBuilding(b, src, sold) {
   // refund queued items
   for (const q of b.queue) if (q.paid) G.players[b.team].credits += q.cost;
   b.queue.length = 0;
-  if (!sold && b.B.wall) { explosion(V(b.x, b.y + 1, b.z), b.B.gate ? 1.2 : 0.6); rubble(b.x, b.z, b.B.gate ? 2.2 : 1.4); checkDefeat(b.team); return; }   // walls fall quietly
+  if (!sold && b.B.wall) { explosion(V(b.x, b.y + 1, b.z), b.B.gate ? 1.2 : 0.6, 'bld'); rubble(b.x, b.z, b.B.gate ? 2.2 : 1.4); checkDefeat(b.team); return; }   // walls fall quietly
   if (!sold) {
-    for (let i = 0; i < 4; i++) setTimeout(() => explosion(V(b.x + rand(-b.r, b.r) * 0.6, b.y + rand(1, b.B.h), b.z + rand(-b.r, b.r) * 0.6), 1.2 + b.r * 0.12), i * 220);
+    for (let i = 0; i < 4; i++) setTimeout(() => explosion(V(b.x + rand(-b.r, b.r) * 0.6, b.y + rand(1, b.B.h), b.z + rand(-b.r, b.r) * 0.6), 1.2 + b.r * 0.12, 'bld'), i * 220);
     setTimeout(() => rubble(b.x, b.z, b.r), 1300);   // the pile shows as the shell of the building sinks (ADR 0036)
     const enemy = side(b.team) === 1;
     if (enemy) G.stats.destroyed++;

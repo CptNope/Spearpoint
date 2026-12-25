@@ -9,7 +9,7 @@ import { detach } from './instancing.js';
 import { say } from './soundscape.js';
 import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt, groundBlocked, terrainBlocked, walkable } from './world.js';
 import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
-import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight } from './fx.js';
+import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight, shot, burn } from './fx.js';
 import { MUZZLE, SHOULDER_Y, HIP_Y } from './models.js';
 import { toast, alert } from './hud.js';
 
@@ -471,7 +471,8 @@ export function fireAt(u, t, d) {
 export function launch(u, W, from, to, hitT, dmg) {
   if (W.arc && G.aiDebug) (G.aiLog = G.aiLog || []).push(`${Math.round(G.time)} T${u.team} shell`);   // soak statistics only
   u.flash = 0.06; u.recoil = 1;
-  muzzleLight(from, W.proj ? 2.2 : u.kind === 'veh' || u.isBuilding ? 1.3 : 1);
+  const power = W.proj ? 2.2 : u.kind === 'veh' || u.isBuilding ? 1.3 : 1;
+  muzzleLight(from, power); shot(from, to.clone().sub(from).normalize(), power);
   sound(from, W.proj === 'rocket' ? 'rocket' : W.proj === 'shell' ? 'cannon' : u.type || 'rifle', u === G.P);
   if (W.proj) {
     const dir = to.clone().sub(from), len = dir.length(); dir.normalize();
@@ -495,7 +496,7 @@ function updateProjectiles(dt) {
     const pr = G.projectiles[i];
     pr.t += pr.speed * dt;
     placeProj(pr, pr.t);
-    if (pr.W.proj === 'rocket') { pr.trail -= dt; if (pr.trail <= 0) { pr.trail = 0.04; smoke(pr.m.position.clone(), 0.35); } }
+    if (pr.W.proj === 'rocket') for (let end = Math.min(pr.t, pr.len); pr.trail < end; pr.trail += 0.9) smoke(V().copy(pr.from).addScaledVector(pr.dir, pr.trail), 0.35);   // evenly along the flight, however fast it goes
     if (pr.t >= pr.len) {
       dropMesh(pr.m); G.projectiles.splice(i, 1);
       const sp = pr.W.splash || 0;
@@ -737,7 +738,7 @@ export function syncUnit(u, dt, alpha = 1) {
   } else {
     u.vd = (u.vd || 0) + dt; m.ring.visible = false; if (m.fl) m.fl.visible = false; m.ant.visible = false;
     if (u.kind === 'inf') deathPoseInf(u, g, dt);
-    else { deathPoseVeh(u, m, g); if (!u.burnt) { u.burnt = true; detach(g, burnt); } g.traverse(o => { if (o.isMesh && o.material.color && !o.userData.burnt) { o.material = burnt(o.material); o.userData.burnt = true; } }); if (u.vd < 5 && Math.random() < dt * 6) smoke(V(u.p.x, u.p.y + 2, u.p.z), 1.2); if (u.vd > 9) g.position.y -= (u.vd - 9) * 0.5; }
+    else { deathPoseVeh(u, m, g); if (!u.burnt) { u.burnt = true; detach(g, burnt); } g.traverse(o => { if (o.isMesh && o.material.color && !o.userData.burnt) { o.material = burnt(o.material); o.userData.burnt = true; } }); if (u.vd < 8 && Math.random() < dt * 14) burn(V(u.p.x, u.p.y + 1.3, u.p.z), 1.5 * Math.min(1, (8.5 - u.vd) / 3)); if (u.vd > 9) g.position.y -= (u.vd - 9) * 0.5; }
   }
 }
 // soldiers going down (ADR 0036): turn into the fall, drop on back or front, or get thrown by a blast
@@ -779,7 +780,7 @@ function buildingVisual(b, dt) {
     m.doors.forEach((d, i) => { d.position.x = (i ? 1 : -1) * (1.75 + b.open * 2.4); });
   }
   if (m.glow && b.alive) { const on = supplyOf(b) / (b.B.supply * (b.B.lvlPower ? b.B.lvlPower[b.lvl - 1] : 1)); m.glow.material.color.setHex(on >= 1 ? 0x7fe3ff : on > 0 ? 0x3c7a8c : 0x1d2a30); }
-  if (b.alive && b.built >= 1 && b.hp < b.maxhp * 0.4) { b.smokeT -= dt; if (b.smokeT <= 0) { b.smokeT = 0.25; smoke(V(b.x + rand(-b.r, b.r) * 0.5, b.y + b.B.h, b.z + rand(-b.r, b.r) * 0.5), 1.4); } }
+  if (b.alive && b.built >= 1 && b.hp < b.maxhp * 0.4) { b.smokeT -= dt; if (b.smokeT <= 0) { b.smokeT = 0.25; smoke(V(b.x + rand(-b.r, b.r) * 0.5, b.y + b.B.h, b.z + rand(-b.r, b.r) * 0.5), 1.4); if (b.hp < b.maxhp * 0.2) burn(V(b.x + rand(-b.r, b.r) * 0.4, b.y + b.B.h * 0.8, b.z + rand(-b.r, b.r) * 0.4), 1.1); } }
   if (!b.alive) { b.vd = (b.vd || 0) + dt; m.g.position.y = b.y - b.vd * (b.sold ? 2 : 1.4); }
 }
 

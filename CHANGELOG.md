@@ -9,6 +9,9 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 
 - **Detailed harvester, scout car, APC and artillery.** The harvester's open bed fills with a heap of ore, the scout car has a driver, and wheels turn at the right speed for their size.
 - **New soldiers and weapons** (ADR 0058) from free CC0 models by Quaternius ([credits](assets/models/CREDITS.md)): an AK for riflemen, a drum-fed machine gun, a scoped sniper rifle, a rocket launcher and a P90 for engineers, in first person too. Engineers wear a yellow helmet and marksmen are a different figure.
+- **Real smoke, fire and dust** (ADR 0059), lit by the sun, in place of see-through balls. Shells throw up earth, vehicles go up in a fireball and black smoke, and structures come down in concrete dust. All throw chunks that bounce and settle.
+- **Fires:** wrecks burn for a few seconds, and structures below a fifth of their health are on fire.
+- **Muzzle flashes and gun smoke** for every weapon. Cannon and rockets also lift dust off the ground.
 
 ### Changed
 - **Soldiers far from the camera are drawn with a lighter copy**, so a big army costs less to draw than before.

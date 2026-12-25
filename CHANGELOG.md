@@ -7,6 +7,10 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 ### Planned
 - v1.0: the release checklist (human-played timings, real devices).
 
+## [1.0.0-alpha.20] — 2026-12-25
+
+The game fits on a phone, and the bridges look built.
+
 ### Added
 - **A layout for phones** (ADR 0062), upright and sideways: one thin strip along the top, Army and Build as buttons that open over the field, and the everyday orders at hand with the rest under More.
 - **Timber bridges on stone piers** (ADR 0063), with boards, braced posts, rails and gate pillars, in the game and the map editor.

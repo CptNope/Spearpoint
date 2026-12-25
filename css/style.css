@@ -185,10 +185,9 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none}
 #settings input[type=range]{width:100%;accent-color:var(--gold)}
 #settings input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 #settings output{color:var(--dim);font-variant-numeric:tabular-nums;text-align:right}
-#settings .startbtns{margin-top:20px}
 /* the start screen is taller than most windows: its buttons stay in view while it scrolls */
-#start .startbtns{position:sticky;bottom:-20px;z-index:1;margin:8px -12px 0;padding:12px 12px 16px;gap:10px;background:#0d1116;border-radius:10px}
-#start .startbtns::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:28px;background:linear-gradient(transparent,#0d1116);pointer-events:none}
+#start .startbtns,#settings .startbtns{position:sticky;bottom:-20px;z-index:1;margin:8px -12px 0;padding:12px 12px 16px;gap:10px;background:#0d1116;border-radius:10px}
+#start .startbtns::before,#settings .startbtns::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:28px;background:linear-gradient(transparent,#0d1116);pointer-events:none}
 #settings :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 #settings .row.key{grid-template-columns:1fr 140px}
 #settings .kb,.saves .kb{background:#1a222c;color:#e8edf2;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:5px 10px;font:600 14px 'Chakra Petch',sans-serif;min-height:34px;cursor:pointer}
@@ -244,7 +243,6 @@ body.dev-touch.direct #mini,body.dev-touch.direct #army,body.dev-touch #help{dis
 .panel h2{cursor:pointer}
 body.dev-touch .panel.collapsed h2::after{content:" \25BE"}
 .dev{font-size:13px;color:#c9d1d9;margin:0 0 8px}
-@media(max-height:560px){body.dev-touch #res{width:200px;padding:6px 10px}body.dev-touch #res .cr .num{font-size:20px}body.dev-touch #army{top:114px;width:200px;max-height:calc(100% - 200px)}body.dev-touch #mini,body.dev-touch #mini canvas{width:120px;height:120px}body.dev-touch #card{max-height:36vh;bottom:64px}body.dev-touch:not(.direct) #card{max-height:48vh;bottom:12px}body.dev-touch #card .tip{font-size:12px;line-height:1.35}body.dev-touch #me{bottom:8px;min-width:240px;padding:6px 10px}}
 @media(max-width:1100px){#help{display:none!important}#card{width:min(520px,calc(100% - 300px));left:calc(50% - 100px)}}
 @media(max-width:760px){.ctl{grid-template-columns:1fr}#army{width:200px}#res{width:200px}#build{width:160px}#mini,#mini canvas{width:140px;height:140px}#card{left:12px;transform:none;width:calc(100% - 180px)}}
 @media(prefers-reduced-motion:reduce){#toasts .t{transition:none}}
@@ -312,3 +310,79 @@ body.tutorial #toasts{top:240px}
 /* phones (#37): research buttons two to a row with a one-line summary; the full breakdown is in the encyclopedia */
 .ab .fx.sum{display:none}
 @media(max-height:560px){body.dev-touch .ab[data-q^="research:"]{grid-column:auto}body.dev-touch .ab[data-q^="research:"] .fx{display:none}body.dev-touch .ab[data-q^="research:"] .fx.sum{display:block}}
+
+/* phones (ADR 0062): a finger, and a screen under 560 px high or 700 px wide. One thin strip along the top, the panels
+   folded into two buttons that open over the field one at a time, and only the everyday orders until More is tapped */
+#tMore,#res .thin{display:none}
+#res .sub i{font-style:normal}
+body.dev-touch .ctl,body.dev-touch .dev.pad{display:none}
+@media(max-height:560px),(max-width:700px){
+  body.dev-touch.playing #res{display:flex;align-items:center;gap:12px;top:8px;left:12px;width:auto;height:40px;padding:0 12px;white-space:nowrap}
+  body.dev-touch #res .mode,body.dev-touch #res .cur{display:none}
+  body.dev-touch #res .cr{margin:0}
+  body.dev-touch #res .cr .num{font-size:19px}
+  body.dev-touch #res .sub{font-size:12px}
+  body.dev-touch #res .wide{display:none}
+  body.dev-touch #res .thin{display:inline}
+  body.dev-touch #res .pw{margin:0;font-size:12px}
+  body.dev-touch #res .pw .bar{width:36px;flex:none}
+  body.dev-touch.direct #res{display:none!important}
+  body.dev-touch #score{top:8px;left:auto;right:178px;transform:none;height:40px;padding:0 8px}
+  body.dev-touch.direct #score{left:12px;right:auto}
+  body.dev-touch #score .foe{display:none}
+  body.dev-touch #score .pt{width:28px;height:28px;font-size:12px}
+  body.dev-touch #army,body.dev-touch #build{top:8px;left:auto;width:212px;max-height:calc(100% - 16px);overflow:auto;z-index:4;padding:0 8px 6px;background:rgba(12,16,20,.94)}
+  body.dev-touch #army{right:92px}
+  body.dev-touch #build{right:12px}
+  body.dev-touch #army.collapsed,body.dev-touch #build.collapsed{width:74px;height:40px;padding:0;overflow:hidden;z-index:2;background:var(--panel)}
+  body.dev-touch #army h2,body.dev-touch #build h2{position:sticky;top:0;z-index:1;margin:0;height:38px;line-height:38px;padding:0 4px;font-size:14px;color:var(--ink);background:rgb(14,18,22)}
+  body.dev-touch #army.collapsed h2,body.dev-touch #build.collapsed h2{padding:0;text-align:center;background:none}
+  body.dev-touch #army:not(.collapsed)>h2::after,body.dev-touch #build:not(.collapsed)>h2::after{content:" \25B4"}
+  body.dev-touch .bt{min-height:40px;align-items:center}
+  #tMore{display:block}
+  #tbar{width:186px;gap:4px;padding:4px}
+  #tbar button{min-height:40px;padding:3px 4px;font-size:12px;line-height:1.15}
+  #tbar:not(.open) .xtra{display:none}
+  #tbar.open{z-index:3;background:rgba(12,16,20,.94)}
+  #tbar .tgroups,#tFull{grid-column:1 / -1}
+  body.dev-touch #mini,body.dev-touch #mini canvas{width:112px;height:112px}
+  body.dev-touch #card,body.dev-touch:not(.direct) #card{left:206px;right:132px;width:auto;transform:none;bottom:12px;max-height:46vh;padding:7px 9px}
+  body.dev-touch #card h3{font-size:15px}
+  body.dev-touch #card .tip{font-size:12px;line-height:1.35}
+  body.dev-touch #card .units{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+  body.dev-touch #card .un{padding:6px;min-height:34px}
+  body.dev-touch #card .un .nm{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.dev-touch #card .un em{font-size:0;padding:0;background:none}
+  body.dev-touch #card .un em::after{content:"\2605";font-size:11px;color:var(--gold)}
+  body.dev-touch #card .stances{gap:4px;margin-top:5px}
+  body.dev-touch #card .ab.st{padding:4px 6px;align-items:center;justify-content:center}
+  body.dev-touch #card .ab.st .nm{font-size:13px}
+  body.dev-touch #card .ab.st .ds{display:none}
+  body.dev-touch #me{bottom:8px;min-width:230px;padding:6px 10px}
+  body.dev-touch #tplace{top:56px}
+  body.dev-touch #toasts{top:56px;width:min(460px,calc(100% - 24px))}
+  body.dev-touch #toasts .t{white-space:normal;text-align:center;font-size:13px}
+  body.dev-touch #tut{top:54px}
+  body.dev-touch.tutorial #toasts{top:auto;bottom:136px}
+}
+@media(max-width:760px) and (orientation:landscape){body.dev-touch.playing #res{gap:8px;padding:0 9px}body.dev-touch #res .pw .bar{display:none}}
+/* held upright: the strip takes the whole width, the points and panels go under it, and the orders lie along the bottom */
+@media(max-width:560px) and (orientation:portrait){
+  body.dev-touch.playing #res{right:12px;justify-content:space-between}
+  body.dev-touch #score{top:54px;left:12px;right:auto}
+  body.dev-touch.direct #score{top:8px}
+  body.dev-touch #army,body.dev-touch #build{top:54px;max-height:56%}
+  body.dev-touch #tbar{left:12px;right:12px;width:auto;bottom:8px;grid-template-columns:repeat(3,1fr)}
+  #tFull{grid-column:auto}
+  body.dev-touch #mini{right:12px;bottom:112px}
+  body.dev-touch #card,body.dev-touch:not(.direct) #card{left:12px;right:132px;bottom:112px;max-height:34vh}
+  body.dev-touch #card .stances{grid-template-columns:repeat(3,1fr)}
+  body.dev-touch #card .ab.st{padding:4px 2px}
+  body.dev-touch #card .ab.st .nm{font-size:12px}
+  body.dev-touch #toasts,body.dev-touch #tplace,body.dev-touch #tut{top:104px}
+  body.dev-touch.tutorial #toasts{bottom:300px}
+  .tcol{top:54px;left:12px;justify-content:flex-start;max-width:none}
+  .tcol button{padding:8px 10px}
+  body.dev-touch.direct #toasts{top:156px}
+  body.dev-touch #me{top:auto;bottom:216px;left:12px;transform:none;min-width:190px}
+}

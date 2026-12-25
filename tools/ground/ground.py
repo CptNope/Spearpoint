@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Paints the ground textures in assets/ground.webp (ADR 0061), one under the other: grass, dirt, rock, sand, and soft
-mottling that is laid over them all at a larger size.
+"""Paints the ground textures in assets/ground.webp (ADR 0061), one under the other: grass, dirt, rock, sand, soft
+mottling that is laid over them all at a larger size, and wood for the bridges.
 
     python3 tools/ground/ground.py [out.webp]        (needs numpy, scipy, cairocffi and Pillow)
 
@@ -130,6 +130,25 @@ def mottle():
     return np.stack([v * (1 + warm), v, v * (1 - warm)], -1)
 
 
+def wood():
+    # sawn boards, the grain running across the picture: long streaks, a few bent around knots, checks and saw marks
+    y = yy + 2.2 * noise(1, 5) + 0.8 * noise(4, 14)
+    for ky, kx, r in zip(rng.random(7) * N, rng.random(7) * N, rng.uniform(5, 11, 7)):
+        dx, dy = (xx - kx + N / 2) % N - N / 2, (yy - ky + N / 2) % N - N / 2
+        y = y + np.sign(dy) * r * np.exp(-(dx / (3.2 * r)) ** 2 - (np.abs(dy) / (2.2 * r))) * -1
+    grain = noise(5, 250, (1, 14))
+    rows = (y % N)
+    lo = np.floor(rows).astype(int) % N
+    f = rows - np.floor(rows)
+    cols = xx.astype(int)
+    g = grain[lo, cols] * (1 - f) + grain[(lo + 1) % N, cols] * f
+    v = 0.46 + 0.075 * g + 0.02 * noise(60, 250, (1, 5)) + 0.03 * noise(2, 10)
+    check = noise(8, 120, (1, 30))
+    v -= 0.22 * step(2.1, 2.9, check[lo, cols])
+    warm = 0.03 * noise(3, 12) + 0.015 * g
+    return np.stack([v * (1.06 + warm), v, v * (0.9 - warm)], -1)
+
+
 def level(img):
     """even out slow drifts in brightness (they'd show as a pattern), then bring every channel's mean to MEAN"""
     lin = np.clip(img, 0.02, 1) ** 2.2
@@ -143,6 +162,6 @@ def level(img):
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/ground.webp'
-    sheet = np.concatenate([level(f()) for f in (grass, dirt, rock, sand, mottle)])
+    sheet = np.concatenate([level(f()) for f in (grass, dirt, rock, sand, mottle, wood)])
     Image.fromarray((sheet * 255 + 0.5).astype(np.uint8)).save(out, quality=82, method=6)
     print(out)

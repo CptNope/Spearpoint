@@ -15,6 +15,7 @@ import { makeGhost, tintGhost } from './models.js';
 
 const $ = s => document.querySelector(s);
 export const K = {};
+export const PHONE = matchMedia('(max-height:560px),(max-width:700px)');   // the same as the phone layout's in style.css (ADR 0062)
 // which device the player last used: kbm | touch | pad. Drives the HUD hints and on-screen controls.
 export function setDevice(d) {
   if (G.input.device === d) return;
@@ -270,15 +271,25 @@ export function bindInput(callbacks) {
     if (e.button === 2) { if (G.selB && G.selB.team === 0) { G.selB.rally = { x, z }; doPing(x, z, 0xffcf5a); } else orderAt(x, z, null, K.ctrl); }
     else if (G.mode === 'cmd') { G.cmd.x = clamp(x, -EDGE, EDGE); G.cmd.z = clamp(z, -EDGE, EDGE); }
   });
-  // HUD buttons (pointerdown survives the 5 Hz re-render)
-  $('#armylist').addEventListener('pointerdown', e => {
+  // HUD buttons: pointerdown, because the panels are drawn again five times a second and a click would miss the button that
+  // was pressed. A finger waits until it's lifted, and does nothing if it moved: that was scrolling the panel
+  const press = (id, fn) => $(id).addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') { fn(e); return; }
+    const done = u => { if (u.pointerId !== e.pointerId) return; removeEventListener('pointerup', done, true); removeEventListener('pointercancel', done, true); if (u.type === 'pointerup' && Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) < 12) fn(e); };
+    addEventListener('pointerup', done, true); addEventListener('pointercancel', done, true);
+  });
+  press('#armylist', e => {
     const b = e.target.closest('button'); if (!b || !G.started) return;
     const s = G.squads.find(x => x.id === +b.dataset.s); if (!s) return;
     if (G.mode !== 'cmd') { if (s.leader) possess(s.leader); return; }
     const was = s.sel && selectedSquads().length === 1; selectSquad(s, e.shiftKey); if (was) centerOn([s]);
   });
-  $('#buildlist').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && G.started && !G.over) startPlacing(b.dataset.build); });
-  $('#card').addEventListener('pointerdown', e => {
+  press('#buildlist', e => {
+    const b = e.target.closest('button'); if (!b || !G.started || G.over) return;
+    startPlacing(b.dataset.build);
+    if (G.placing && G.input.device === 'touch' && PHONE.matches) $('#build').classList.add('collapsed');   // out of the way, to see where it can go
+  });
+  press('#card', e => {
     const b = e.target.closest('button'); if (!b || !G.started) return;
     if (b.dataset.codex) { e.preventDefault(); openCodex(b.dataset.codex, true); return; }   // pauses until it's closed (ADR 0045)
     if (b.dataset.u) { const u = G.units.find(x => x.id === +b.dataset.u) || G.squads.flatMap(q => q.units).find(x => x.id === +b.dataset.u); if (u) possess(u); return; }

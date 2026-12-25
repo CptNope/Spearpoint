@@ -87,7 +87,7 @@ export function hudSlow() {
   const pl = G.players[0];
   // resources
   const inc = pl.incomeLog.reduce((a, x) => a + x[1], 0) * 2 + POINTS.filter(p => p.own === 0).length * ECON.pointIncome * 60;
-  $('#inc').textContent = '+' + fmt(inc) + ' per minute';
+  $('#inc').innerHTML = '+' + fmt(inc) + '<i class="wide"> per minute</i><i class="thin">/min</i>';   // phones have room for the short one
   $('#pop').textContent = 'Army ' + pop(0) + ' / ' + ECON.popCap;
   // army list
   const ms = listOrder();   // same order the number keys use
@@ -133,7 +133,13 @@ function stanceRow(sqs) {
   const st = sqs.filter(s => s.stance); if (!st.length) return '';
   return `<div class="stances">${STANCES.map(([k, name, d]) => `<button class="ab st${st.every(s => s.stance === k) ? ' on' : ''}" data-stance="${k}" title="${d}"><span class="nm">${name}</span><span class="ds">${d}</span></button>`).join('')}</div>`;
 }
-function cardHTML() {
+// the card's hints are written for a mouse; a finger taps
+const forTouch = h => h.replace('Right-click to move, Ctrl+right-click to attack-move, Shift to queue. Ctrl or Alt + 1–9 saves a group.', 'Tap to move, long-press to attack-move. More has Queue and groups: hold a number to save one.')
+  .replace('Click where the wall starts, then where it ends, or drag from one to the other. Hold Shift to carry on from the end.', 'Tap where the wall starts and press Place here, then do the same where it ends.')
+  .replace('Select units with a click or a drag. Click a structure to train units, research or upgrade. Build from the menu on the right.', 'Tap a unit to select it, or a structure to train units, research or upgrade. Build is at the top right.')
+  .replace(/\bright-click/g, 'tap').replace(/\bRight-click/g, 'Tap').replace(/\bclick\b/g, 'tap').replace(/\bClick\b/g, 'Tap');
+function cardHTML() { const h = cardText(); return G.input.device === 'touch' ? forTouch(h) : h; }
+function cardText() {
   const pl = G.players[0], b = G.selB;
   if (G.placing) { const B = BUILDINGS[G.placing.type]; const pt = placePowerText(G.placing.type, pl.power), P = G.placing;
     const tip = P.type === 'wall' ? (P.a ? P.reason : 'Click where the wall starts, then where it ends, or drag from one to the other. Hold Shift to carry on from the end.' + (P.reason ? ' Here: ' + P.reason.toLowerCase() + '.' : ''))

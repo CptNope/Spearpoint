@@ -6,7 +6,7 @@ import { G, mineSquads, selectedSquads } from './state.js';
 import { EDGE } from './world.js';
 import { possess, toCommand, cycleUnit, sendSquad, toggleFollow, startReload, aimFriction, startTrans, interact } from './player.js';
 import { S as SET, pitchSign } from './settings.js';
-import { setDevice, clickAt, commandAt, boxSelect, pickAt, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn, assignGroup, recallGroup } from './input.js';
+import { PHONE, setDevice, clickAt, commandAt, boxSelect, pickAt, updatePlacing, confirmPlacing, cancelPlacing, clearSel, centerOn, assignGroup, recallGroup } from './input.js';
 import { toast } from './hud.js';
 
 const $ = s => document.querySelector(s), cv = renderer.domElement;
@@ -98,15 +98,17 @@ export function bindTouch() {
   cv.addEventListener('pointerdown', onDown, { passive: false });
   cv.addEventListener('pointermove', onMove, { passive: false });
   cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
-  let compacted = false;
-  addEventListener('touchstart', () => {
-    touchNow(); if (!G.started) return; setDevice('touch');
-    if (!compacted && innerWidth < 1100) { compacted = true; $('#army').classList.add('collapsed'); $('#build').classList.add('collapsed'); }   // small screens start with panels folded
-  }, { passive: true, capture: true });
+  // the first touch sets up the touch layout, on the start screen too, so a match never opens with the mouse's. A device
+  // with nothing finer than a finger gets it before it's touched
+  const fold = (...ids) => ids.forEach(id => $(id).classList.add('collapsed'));
+  const begin = () => { setDevice('touch'); if (begin.done) return; begin.done = true; if (innerWidth < 1100) fold('#army', '#build'); };   // small screens start with panels folded
+  addEventListener('touchstart', () => { touchNow(); begin(); }, { passive: true, capture: true });
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) begin();
   // command bar
   const on = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); touchNow(); fn(e); });
   on('#tBox', () => { boxMode = !boxMode; $('#tBox').classList.toggle('on', boxMode); toast(boxMode ? 'Drag to box-select' : 'Drag to pan'); });
   on('#tAmove', () => setAmove(!amoveMode));
+  on('#tMore', () => { const open = $('#tbar').classList.toggle('open'); $('#tMore').setAttribute('aria-expanded', open); $('#tMore').textContent = open ? 'Less' : 'More'; });
   // queued orders and control groups on touch (#38): Queue stays on until tapped again, so a run of taps queues a route;
   // a group button recalls group N with a tap (twice centres on it) and saves the selection as group N with a long press
   on('#tQueue', () => { queueMode = !queueMode; $('#tQueue').classList.toggle('on', queueMode); $('#tQueue').setAttribute('aria-pressed', queueMode); toast(queueMode ? 'Orders queue up: tap each stop' : 'Orders replace the current one'); });
@@ -135,6 +137,6 @@ export function bindTouch() {
   on('#fPrev', () => cycleUnit(-1)); on('#fNext', () => cycleUnit(1));
   on('#fBack', () => { G.aiming = false; $('#fAim').classList.remove('on'); toCommand(); });
   on('#tPause', () => { G.paused = !G.paused; });
-  // collapsible panels on small touch screens
-  for (const id of ['#army', '#build']) $(id + ' h2').addEventListener('pointerdown', () => $(id).classList.toggle('collapsed'));
+  // collapsible panels on small touch screens. On a phone they open over the battlefield, so there's one at a time
+  for (const [id, other] of [['#army', '#build'], ['#build', '#army']]) $(id + ' h2').addEventListener('pointerdown', () => { if (!$(id).classList.toggle('collapsed') && PHONE.matches) fold(other); });
 }

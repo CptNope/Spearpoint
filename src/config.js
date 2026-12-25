@@ -33,7 +33,7 @@ export const MAPS = { ...BUILTIN_MAPS, ...Object.fromEntries(Object.entries(cust
 // the map for this page load: ?map= for one match, otherwise the one saved by the skirmish setup. Changing it on the
 // start screen reloads the page, because terrain, the nav grid and ore are built once at load
 const saved = (() => { try { return JSON.parse(localStorage.getItem('spearpoint.skirmish.v1') || '{}'); } catch (e) { return {}; } })();
-const query = k => { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } };
+export const query = k => { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } };
 const chosenMap = LINKED ? 'custom:' + LINKED.id : query('map') || saved.map;
 export const MAP_KEY = chosenMap in MAPS ? chosenMap : 'valley';
 // 1v2 (ADR 0042): two enemy commanders, allied, with bases side by side on the far half of the map (the map's own

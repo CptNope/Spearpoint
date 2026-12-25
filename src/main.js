@@ -6,6 +6,7 @@ import { checkMap } from './mapdata.js';
 import { buildWorld, EDGE, groundY, POINTS, walkable } from './world.js';
 import { initFog, setFogStrength } from './fog.js';
 import { flush as flushInstances } from './instancing.js';
+import { ready as artReady } from './art.js';
 import { updateSoundscape } from './soundscape.js';
 import { down } from './bindings.js';
 import { apply as applySettings, buildPanel, reset as resetSettings } from './settings.js';
@@ -216,4 +217,4 @@ requestAnimationFrame(loop);
 window.__spearpoint = G;
 // used by the automated browser tests and tests/screenshots.py; step() advances a frozen world by fixed frames (no AI commander)
 function step(dt = TICK, n = 1) { for (let i = 0; i < n && !G.over; i++) { resetSoundBudget(); snapshot(); playerUpdate(dt, K); sim(dt); renderSync(1, dt); updateFx(dt); } }
-window.__spearpointDebug = { project, padCursor, step, spawnSquad, spawnVehicle, placeBuilding, possess, syncUnit, groundY, damage, destroyBuilding, fxStats, walkable, POINTS, vm: VM_OFFSETS };
+window.__spearpointDebug = { project, padCursor, step, spawnSquad, spawnVehicle, placeBuilding, possess, syncUnit, groundY, damage, destroyBuilding, fxStats, walkable, POINTS, vm: VM_OFFSETS, artReady };

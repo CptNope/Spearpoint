@@ -670,7 +670,7 @@ function capture(dt) {
 }
 // a wreck's darkened material, one per source material (instanced parts leave their pools first, ADR 0034)
 const BURNT = new Map();
-const burnt = m => { let b = BURNT.get(m); if (!b) { b = m.clone(); b.color.multiplyScalar(0.3); BURNT.set(m, b); BURNT.set(b, b); } return b; };
+const burnt = m => { let b = BURNT.get(m); if (!b) { b = m.clone(); b.onBeforeCompile = m.onBeforeCompile; b.customProgramCacheKey = m.customProgramCacheKey; b.color.multiplyScalar(0.3); BURNT.set(m, b); BURNT.set(b, b); } return b; };
 let spotT = 0, oreT = 0;
 // what each side can see (grid fog, ADR 0032): every 0.3 s each side stamps its sight into its grid. Your side's grid
 // drives what you see (seen/known) and the fog drawn on the ground; both sides remember enemy structures they've spotted

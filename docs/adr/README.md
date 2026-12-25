@@ -59,6 +59,8 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0053](0053-editor-robustness.md) | A map editor that's hard to break: symmetry modes, drafts per tab, safe saving, guarded edits, strict map checks | Maps, tools | Accepted |
 | [0054](0054-editor-precise-editing.md) | Precise editing: a properties panel, multi-select and group moves, copy and paste of objects and regions, a grid, a top view | Maps, tools | Accepted |
 | [0055](0055-editor-tools-and-sizes.md) | More terrain tools (ramp, roughen, plateau with cliff edges, paint), water at up to 8 levels, small and large maps | Maps, tools | Accepted |
+| [0056](0056-pooled-structures.md) | Structures draw through the instance pools | Rendering | Proposed |
+| [0057](0057-detailed-models.md) | Detailed models replace built parts by name | Rendering | Proposed |
 
 ## How the decisions connect
 
@@ -93,6 +95,8 @@ flowchart LR
       A0028 --> A0032
       A0019 --> A0033[0033 Settings and alerts]
       A0033 --> A0034[0034 Instanced units]
+      A0034 --> A0056[0056 Pooled structures]
+      A0034 --> A0057[0057 Detailed models]
       A0033 --> A0035[0035 Soundscape]
       A0033 --> A0036[0036 Rebinding, battle feedback]
       A0036 --> A0040[0040 Controller remapping]

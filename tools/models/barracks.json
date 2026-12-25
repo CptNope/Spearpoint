@@ -1,0 +1,14 @@
+{
+  "scale": [13.2, 19, 15],
+  "offset": [0, 2.33, 0],
+  "texture": 1024,
+  "grey": 0.7,
+  "brighten": 1.25,
+  "solid": 0.014,
+  "parts": [
+    {
+      "name": "barracks",
+      "faces": 1200
+    }
+  ]
+}

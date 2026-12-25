@@ -45,6 +45,7 @@ Static site, native ES modules, Three.js 0.160 from jsDelivr through an import m
 | `src/puffs.js` | Smoke, fire, dust and flashes: sun-lit sprites in one sorted draw call; the sheet comes from `tools/fx/puffs.py` ([ADR 0059](adr/0059-smoke-and-fire.md)) |
 | `src/main.js` | Boot, initial bases, main loop, end of match |
 | `tools/bake_maps.py` | One-off: baked the old procedural maps into map data (ADR 0050); kept for the record |
+| `tools/build_itch.py` | Packs `dist/spearpoint-itch.zip` for itch.io, with three.js inside |
 | `tools/gen-docs.mjs` | Regenerates stat tables in the docs from `config.js` ([ADR 0018](adr/0018-generated-stat-tables.md)) |
 | `tests/` | Playwright smoke test, touch and controller test, AI-vs-AI soak test, screenshot capture ([ADR 0017](adr/0017-testing-strategy.md)) |
 | `.github/workflows/docs.yml` | CI: checks the generated tables are current and the JavaScript parses |

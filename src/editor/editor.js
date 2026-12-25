@@ -225,7 +225,9 @@ async function shareDialog() {
   check();
   if (lastCheck.errors.length) return toast(`Fix the map check before sharing: ${lastCheck.errors[0]}.`);
   S.m.name = ($('#eName').value.trim() || 'Untitled map').slice(0, 32);
-  const code = await encodeLink(E.mapOf(S)), base = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '');
+  const code = await encodeLink(E.mapOf(S));
+  // inside itch.io's frame the address belongs to one upload and stops working after the next, so links go to the site
+  const base = /(^|\.)itch\.(io|zone)$/.test(location.hostname) ? 'https://cptnope.github.io/Spearpoint/' : location.href.split(/[?#]/)[0].replace(/[^/]*$/, '');
   const play = `${base}index.html#map=${code}`, edit = `${base}editor.html#map=${code}`, kb = (play.length / 1024).toFixed(1);
   dialog('Share', `<p>These links carry the whole map (${kb} KB), so whoever opens one gets exactly this map: no upload, no account.</p>
     <div class="list">

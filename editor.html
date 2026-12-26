@@ -70,6 +70,12 @@
 <div id="etoast" class="panel gone" role="status"></div>
 <div id="eBoxSel" class="gone" aria-hidden="true"></div>
 
+<div id="err" class="panel" role="alert">The map editor's files couldn't load. Check your connection and reload.</div>
+<script>
+// say so when the scripts can't load: at once if the browser refuses them (always, for a page opened from a folder), or after 12 s of nothing
+(function(){var el=document.getElementById('err');function show(){if(window.__editor)return;if(location.protocol==='file:')el.textContent="This page was opened straight from a folder, and browsers don't load games that way. Run \u201cnpx serve .\u201d in the game's folder and open the address it prints, or play at cptnope.github.io/Spearpoint.";el.style.display='block'}
+addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')show()},true);setTimeout(show,12000)})()
+</script>
 <script type="module" src="src/editor/editor.js"></script>
 </body>
 </html>

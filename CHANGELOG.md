@@ -4,6 +4,11 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+- **Opened straight from a folder, the game and the map editor now say what to do.** Browsers block game scripts on `file://` pages, so the buttons did nothing and only the console said why. Scripts that can't be fetched are reported at once too, instead of after 12 seconds.
+- **Escape closes Settings on the start screen**, as it already did the encyclopedia.
+- **No more console error on every click** when a page embeds the game without allowing pointer lock.
+
 ## [1.0.0-alpha.21] — 2026-12-25
 
 Infantry can break into a defended base.

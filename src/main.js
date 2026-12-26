@@ -42,6 +42,7 @@ initCodex();   // the encyclopedia (ADR 0045): from the start screen or the paus
   buildPanel(el);
   const close = () => { G.settingsOpen = false; G.paused = false; };
   document.querySelector('#openSettings').addEventListener('click', () => { G.settingsOpen = true; });
+  addEventListener('keydown', e => { if (e.code === 'Escape' && G.settingsOpen && !G.started) { close(); e.preventDefault(); } });   // as in the encyclopedia
   document.querySelector('#openEditor').href = `editor.html?map=${encodeURIComponent(MAP_KEY)}`;   // the map editor opens on the chosen map (ADR 0051)
   // maps from other players (ADR 0052): a link opens straight into its map, and a copy joins your maps; a map file loads
   // the same way. Either way the address becomes ?map=custom:<id>, so a reload or a map change behaves as usual

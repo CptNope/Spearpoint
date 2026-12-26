@@ -107,8 +107,12 @@
   <div class="cxbody"><nav class="cxnav" aria-label="Entries"></nav><article class="cxdetail" aria-live="polite"></article></div>
 </div></div>
 <div id="end" class="cover gone"><div class="card panel"><h1 id="endT">Victory</h1><p class="lede" id="endS"></p><button class="go" id="again">Play again</button></div></div>
-<div id="err" class="panel">The game files couldn't load, so the battlefield can't start. Check your connection and reload.</div>
-<script>setTimeout(function(){if(!window.__spearpoint)document.getElementById('err').style.display='block'},12000)</script>
+<div id="err" class="panel" role="alert">The game files couldn't load, so the battlefield can't start. Check your connection and reload.</div>
+<script>
+// say so when the scripts can't load: at once if the browser refuses them (always, for a page opened from a folder), or after 12 s of nothing
+(function(){var el=document.getElementById('err');function show(){if(window.__spearpoint)return;if(location.protocol==='file:')el.textContent="This page was opened straight from a folder, and browsers don't load games that way. Run \u201cnpx serve .\u201d in the game's folder and open the address it prints, or play at cptnope.github.io/Spearpoint.";el.style.display='block'}
+addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')show()},true);setTimeout(show,12000)})()
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

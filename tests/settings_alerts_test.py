@@ -114,6 +114,18 @@ async def main():
           hud.alert('Test', 'bad', 0, 0); return [G.alerts.length, G.alerts[0].t === G.time]; }""")
         check(r == [1, True], f'alerts are recorded with their time for the minimap ping ({r})')
 
+        # on the start screen Escape closes the panel, as it does the encyclopedia
+        b2, page2, errors2 = await open_game(p, '')
+        gone = "() => document.querySelector('#settings').classList.contains('gone')"
+        await page2.click('#openSettings')
+        await page2.wait_for_timeout(300)
+        was = await page2.evaluate(gone)
+        await page2.keyboard.press('Escape')
+        await page2.wait_for_timeout(300)
+        check(not was and await page2.evaluate(gone), 'Escape closes Settings on the start screen')
+        errors += errors2
+        await b2.close()
+
         check(not errors, 'no console errors' + (f': {errors[:3]}' if errors else ''))
         await browser.close()
     print('\nSETTINGS AND ALERTS ' + ('PASSED' if not failures else f'FAILED ({len(failures)})'))

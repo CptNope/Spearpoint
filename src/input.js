@@ -202,7 +202,9 @@ export function confirmPlacing(shift, x = mouse.x, y = mouse.y, moveGhost = true
 }
 
 /* ---------- pointer lock ---------- */
-function tryLock() { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* drag-to-look fallback */ } }
+// a page that embeds the game without allowing pointer lock refuses every request with a console error: ask once, then drag to look
+let lockRefused = false;
+function tryLock() { if (lockRefused) return; try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(e => { lockRefused = /sandbox/i.test(e.message); }); } catch (e) { /* drag-to-look fallback */ } }
 document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; });
 
 export function bindInput(callbacks) {

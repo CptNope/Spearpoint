@@ -91,7 +91,7 @@
     <div class="saves" id="startSaves"></div>
     <div class="startbtns"><button class="go" id="deploy">Deploy</button><button class="ghost gone" id="continue">Continue</button><button class="ghost" id="tutorialBtn">Tutorial</button><button class="ghost" data-open-codex id="openCodex">Encyclopedia</button><button class="ghost" id="openSettings">Settings</button><a class="ghost" id="openEditor" href="editor.html">Map editor</a><button class="ghost" id="loadMap" title="Play a map someone sent you as a file">Load map file</button><input type="file" id="loadMapFile" accept=".json,application/json" hidden></div>
     <p class="linknote gone" id="linkNote" role="status"></p>
-    <p class="fine">Win by destroying the enemy headquarters, barracks and vehicle factory (engineers can capture the last two). Keep your power ahead of your base, or it all runs at half speed. Capture points A, B and C give bonus income while you hold them. Plays with keyboard and mouse, a controller, or touch. Version 1.0.0-alpha.21.</p>
+    <p class="fine">Win by destroying the enemy headquarters, barracks and vehicle factory (engineers can capture the last two). Keep your power ahead of your base, or it all runs at half speed. Capture points A, B and C give bonus income while you hold them. Plays with keyboard and mouse, a controller, or touch. Version 1.0.0-alpha.22.</p>
     <p class="fine links">Free, with no ads. If you enjoy it, <a href="https://cptnope.itch.io/spearpoint/donate" target="_blank" rel="noopener">you can support it on itch.io</a>. Made by <a href="https://jeremyanderson.tech/" target="_blank" rel="noopener">Jeremy Anderson</a> · <a href="https://github.com/CptNope/Spearpoint" target="_blank" rel="noopener">Source code</a></p>
   </div>
 </div>
@@ -107,8 +107,12 @@
   <div class="cxbody"><nav class="cxnav" aria-label="Entries"></nav><article class="cxdetail" aria-live="polite"></article></div>
 </div></div>
 <div id="end" class="cover gone"><div class="card panel"><h1 id="endT">Victory</h1><p class="lede" id="endS"></p><button class="go" id="again">Play again</button></div></div>
-<div id="err" class="panel">The game files couldn't load, so the battlefield can't start. Check your connection and reload.</div>
-<script>setTimeout(function(){if(!window.__spearpoint)document.getElementById('err').style.display='block'},12000)</script>
+<div id="err" class="panel" role="alert">The game files couldn't load, so the battlefield can't start. Check your connection and reload.</div>
+<script>
+// say so when the scripts can't load: at once if the browser refuses them (always, for a page opened from a folder), or after 12 s of nothing
+(function(){var el=document.getElementById('err');function show(){if(window.__spearpoint)return;if(location.protocol==='file:')el.textContent="This page was opened straight from a folder, and browsers don't load games that way. Run \u201cnpx serve .\u201d in the game's folder and open the address it prints, or play at cptnope.github.io/Spearpoint.";el.style.display='block'}
+addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')show()},true);setTimeout(show,12000)})()
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

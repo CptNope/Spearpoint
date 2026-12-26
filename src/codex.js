@@ -10,7 +10,7 @@ const cr = v => `${num(v)} credits`;
 const pc = v => `${Math.round(v * 100)}%`;
 const per = W => (W.proj ? `per ${W.proj}` : W.semi ? 'per shot' : 'per round');
 const needs = r => (r ? `${BUILDINGS[r.b].name} level ${r.lvl}` : null);
-const CLS = [['inf', 'Infantry'], ['veh', 'Vehicles'], ['bld', 'Structures']];
+const CLS = [['inf', 'Infantry'], ['veh', 'Vehicles'], ['bld', 'Structures'], ['tower', 'Guard towers']];
 const fireOf = W => Object.fromEntries(CLS.map(([c]) => [c, dps(W, c)]));
 const lc = s => (/^[A-Z]{2,}\b/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
 const weaponFacts = (W, mult = 1) => [
@@ -21,7 +21,7 @@ const weaponFacts = (W, mult = 1) => [
 // what each one is for, in words; every number comes from config
 const ABOUT = {
   rifle: 'The backbone of the army: four riflemen, a gunner whose machine gun pins enemy infantry, and a marksman who picks soldiers off at long range. Cheap and quick to train, good at taking and holding capture points, poor against armour and structures.',
-  at: 'Three rocket soldiers and a rifleman. Rockets wreck vehicles and hurt structures but reload slowly and do little to infantry, so keep a rifle squad nearby.',
+  at: 'Three rocket soldiers and a rifleman. Rockets wreck vehicles, crack guard towers and wear down other structures, but reload slowly and do little to infantry, so keep a rifle squad nearby.',
   eng: `Two engineers. Each can capture one enemy structure below ${pc(ENGINEER.captureBelow)} health by going inside (and is used up doing it), and every engineer repairs friendly structures and vehicles within ${ENGINEER.reach} m for free. Headquarters, walls and gates can't be captured.`,
   harvester: `Mines ore and carries it to a refinery, ${ECON.harvesterLoad} credits a full load. Unarmed: protect it, since losing harvesters starves the economy. Every refinery comes with one.`,
   scout: `Fast and far-sighted (${VISION.scout} m against ${VISION.vehicle} m for other vehicles): finds the enemy base and spots targets for artillery. Its machine gun handles infantry, but it's fragile.`,

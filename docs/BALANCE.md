@@ -16,14 +16,14 @@ How strong each unit is, what it costs, and how the economy pays for it. Every t
 ## Damage per second
 
 <!-- gen:dps -->
-| Attacker | Cost | DPS vs infantry | DPS vs vehicles | DPS vs buildings | Vehicle DPS per 1,000 credits |
-|---|---:|---:|---:|---:|---:|
-| Rifle squad | 350 | 79.6 | 11.7 | 11 | 33.4 |
-| AT team | 550 | 26 | 59.6 | 33 | 108.4 |
-| Scout car | 450 | 21.8 | 17.6 | 8.4 | 39 |
-| Battle tank | 1,000 | 25 | 44.6 | 64.2 | 44.6 |
-| Gun tower L1 | 450 | 33.2 | 10.4 | 6 | 23.1 |
-| Cannon tower L1 | 750 | 12.3 | 66.5 | 33.2 | 88.7 |
+| Attacker | Cost | DPS vs infantry | DPS vs vehicles | DPS vs buildings | DPS vs towers | Vehicle DPS per 1,000 credits |
+|---|---:|---:|---:|---:|---:|---:|
+| Rifle squad | 350 | 79.6 | 11.7 | 11 | 11 | 33.4 |
+| AT team | 550 | 26 | 59.6 | 33 | 79.7 | 108.4 |
+| Scout car | 450 | 21.8 | 17.6 | 8.4 | 8.4 | 39 |
+| Battle tank | 1,000 | 25 | 44.6 | 64.2 | 64.2 | 44.6 |
+| Gun tower L1 | 450 | 33.2 | 10.4 | 6 | 6 | 23.1 |
+| Cannon tower L1 | 750 | 12.3 | 66.5 | 33.2 | 33.2 | 88.7 |
 <!-- /gen:dps -->
 
 ## Time to kill
@@ -31,14 +31,14 @@ How strong each unit is, what it costs, and how the economy pays for it. Every t
 How long one attacker takes to destroy one target on its own. "—" means more than 10 minutes, which in practice means it can't.
 
 <!-- gen:ttk -->
-| Attacker ↓ / target → | Rifle squad | AT team | Scout car | Battle tank | Harvester | Gun tower | Barracks | Headquarters |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Rifle squad | 8 s | 5 s | 33 s | 2m 00s | 1m 17s | 1m 21s | 2m 43s | 6m 02s |
-| AT team | 24 s | 17 s | 6 s | 23 s | 15 s | 27 s | 55 s | 2m 01s |
-| Scout car | 29 s | 20 s | 22 s | 1m 20s | 51 s | 1m 47s | 3m 34s | 7m 55s |
-| Battle tank | 25 s | 17 s | 9 s | 31 s | 20 s | 14 s | 28 s | 1m 02s |
-| Gun tower L1 | 19 s | 13 s | 37 s | 2m 15s | 1m 27s | 2m 31s | 5m 01s | — |
-| Cannon tower L1 | 51 s | 35 s | 6 s | 21 s | 14 s | 27 s | 54 s | 2m 01s |
+| Attacker ↓ / target → | Rifle squad | AT team | Scout car | Battle tank | Harvester | Gun tower | Cannon tower | Barracks | Headquarters |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Rifle squad | 8 s | 5 s | 33 s | 2m 00s | 1m 17s | 1m 21s | 2m 11s | 2m 43s | 6m 02s |
+| AT team | 24 s | 17 s | 6 s | 23 s | 15 s | 11 s | 18 s | 55 s | 2m 01s |
+| Scout car | 29 s | 20 s | 22 s | 1m 20s | 51 s | 1m 47s | 2m 52s | 3m 34s | 7m 55s |
+| Battle tank | 25 s | 17 s | 9 s | 31 s | 20 s | 14 s | 23 s | 28 s | 1m 02s |
+| Gun tower L1 | 19 s | 13 s | 37 s | 2m 15s | 1m 27s | 2m 31s | 4m 03s | 5m 01s | — |
+| Cannon tower L1 | 51 s | 35 s | 6 s | 21 s | 14 s | 27 s | 44 s | 54 s | 2m 01s |
 <!-- /gen:ttk -->
 
 ### What the tables say
@@ -47,8 +47,8 @@ How long one attacker takes to destroy one target on its own. "—" means more t
 flowchart LR
     RS[Rifle squad] -->|shreds| INF[Infantry]
     AT[AT team] -->|kills| VEH[Vehicles]
-    AT -->|cracks| BLD[Structures]
-    TK[Battle tank] -->|levels| BLD
+    AT -->|cracks| TWR[Guard towers]
+    TK[Battle tank] -->|levels| BLD[Structures]
     TK -->|beats| INF
     GT[Gun tower] -->|denies| INF
     CT[Cannon tower] -->|denies| VEH
@@ -59,7 +59,7 @@ flowchart LR
 - **Rifle squads are the infantry answer and nothing else.** They take minutes to kill a tank and struggle against structures.
 - **Gun towers stop infantry, and cannon towers stop vehicles**, which makes defending cheaper than attacking.
 - **Tanks are the siege unit.** As of 0.2.2 they have the best building DPS per credit and outlast an AT team in a straight fight. Since v0.4 they repair at the factory, so a damaged tank comes back.
-- **AT teams are the vehicle answer.** They're the most cost-effective vehicle killers, but they're slow against structures.
+- **AT teams are the vehicle answer, and infantry's way into a defended base.** They're the most cost-effective vehicle killers and hit guard towers 2.5× as hard as other structures ([ADR 0064](adr/0064-at-teams-break-towers.md)). They're still slow against everything behind the towers.
 - **Scout cars raid.** They kill a harvester in under a minute and run from everything else.
 
 ## Known balance problems
@@ -217,3 +217,6 @@ Credits per minute for one harvester as a function of how far the field is from 
 | 2026-12-08 | Only where the mirror guess is wrong: a player's map that isn't mirrored, or 1v2 | Keep the shipped 1v1 matches as they were | Shipped 1v1 identical tick for tick (5-minute mining matches the old code on seeds 1–8). Valley 1v2, 12 matches: joint attacks 85%, blue lost 7, median 20.7, longest 27.1 (before: 85%, 7, 20.7, 27.8) |
 | 2026-12-09 | Woods block sight (#59): a ray loses 55% × crown cover per cell crossed, and cells are hidden below 30%; eyes 9 m or more above the canopy see over it | You could see into a wood you couldn't shoot into | 36 matches: 30 on target (River 9, Valley 10, Pass 11 of 12), medians 18.3 / 19.3 / 20.4 (were 19.1 / 17.9 / 18.0). Within noise of 31 |
 | 2026-12-09 | APC firing ports (#47): up to 4 passengers with small arms fire at 60% accuracy and can't be hit | Riders sat idle | With woods: 29 of 36 on target (River 9, Valley 8, Pass 12 of 12), longest 36:42. Within noise |
+| 2026-12-25 | (no change: 1.0.0-alpha.20 re-measured, seeds 1–24 on each map) | Do matches run too long? | 72 matches: 62 on target (Valley 22, River 20, Pass 20 of 24), median 17.6, longest 34:06; blue 42, of which 19 of 36 on the fresh seeds |
+| 2026-12-25 | AT rockets ×1.5 against guard towers (were ×0.6), other structures unchanged (ADR 0064) | Infantry had no way into a defended base | Duels on 3 seeds: either tower beats one AT team and loses to two. Seeds 1–12: 27 of 36 on target (31 before), median 18.4, longest 40:36, blue 23. With more AT teams for the side ahead, seeds 13–24: 29 of 36 (31 before), median 17.4. Within noise, but if anything a little longer, not shorter |
+| 2026-12-25 | (reverted) Seven AI and rocket changes to shorten long matches | The winner's infantry stalls in front of towers | No gain that held on fresh seeds; three artillery for the side ahead was clearly worse (27 of 36, one unfinished at 60 min). The table is in ADR 0064 |

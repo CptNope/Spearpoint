@@ -67,6 +67,7 @@ Why Spearpoint is built the way it is. Read the relevant ADRs before changing a 
 | [0061](0061-ground.md) | Textured ground, and capture points worth looking at | Rendering | Accepted |
 | [0062](0062-phone-layout.md) | A layout for phones | HUD and input | Accepted |
 | [0063](0063-bridges.md) | Timber bridges on stone piers | Rendering | Accepted |
+| [0064](0064-at-teams-break-towers.md) | AT rockets break guard towers | Gameplay | Accepted |
 
 ## How the decisions connect
 
@@ -124,6 +125,7 @@ flowchart LR
       A0010[0010 Scripted AI] --> A0017[0017 AI-vs-AI testing]
       A0010 -->|amended by| A0022[0022 AI sieges]
       A0022 --> A0038[0038 Skirmish, personalities]
+      A0022 --> A0064[0064 AT teams break towers]
       A0038 -->|amended by| A0048[0048 Personality tactics]
       A0038 --> A0039[0039 River and pass maps]
       A0039 --> A0042[0042 1v2, teams and sides]

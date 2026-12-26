@@ -8,7 +8,7 @@ import { stamp, visibleTo, refreshFogTexture } from './fog.js';
 import { detach } from './instancing.js';
 import { say } from './soundscape.js';
 import { groundY, findPath, los, eachObs, ORE, POINTS, EDGE, updateOre, oreAt, groundBlocked, terrainBlocked, walkable } from './world.js';
-import { damage, tclass, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
+import { damage, tclass, vsOf, aimPoint, tdist, dmgMult, spawnSquad, spawnVehicle, finishBuilding, syncBuilding, applyLevel, upgradeCost, setLeader, consume, captureBuilding, board } from './entities.js';
 import { tracer, explosion, smoke, sound, projMesh, dropMesh, dust, impact, muzzleLight, shot, burn } from './fx.js';
 import { MUZZLE, SHOULDER_Y, HIP_Y } from './models.js';
 import { toast, alert } from './hud.js';
@@ -460,11 +460,11 @@ export function fireAt(u, t, d) {
     const tp = tpos3(t), sc = d * W.scatter * Math.sqrt(R()), a = R() * TAU;
     const x = tp.x + Math.cos(a) * sc, z = tp.z + Math.sin(a) * sc, to = V(x, groundY(x, z) + 0.2, z);
     const onIt = t.isBuilding ? Math.hypot(t.x - x, t.z - z) < t.r : Math.hypot(t.p.x - x, t.p.z - z) < (t.kind === 'veh' ? t.radius : 0.8);
-    launch(u, W, muzzle(u), to, onIt ? t : null, W.dmg * W.vs[cls] * dmgMult(u) * rr(0.9, 1.1)); return;
+    launch(u, W, muzzle(u), to, onIt ? t : null, W.dmg * vsOf(W, t) * dmgMult(u) * rr(0.9, 1.1)); return;
   }
   const hit = R() < ch, from = muzzle(u), to = aimPoint(t);
   if (!hit) { to.x += rr(-1.8, 1.8); to.y += rr(-1, 1.4); to.z += rr(-1.8, 1.8); }
-  const dmg = W.dmg * W.vs[cls] * dmgMult(u) * rr(0.85, 1.15);
+  const dmg = W.dmg * vsOf(W, t) * dmgMult(u) * rr(0.85, 1.15);
   launch(u, W, from, to, hit ? t : null, dmg);
 }
 // shared by AI and player: tracer or projectile
@@ -561,7 +561,7 @@ function buildingTick(b, dt) {
         const d = tdist(b, b.tgt), cls = tclass(b.tgt);
         const ch = Math.min(0.95, W.acc * (1 - 0.4 * d / W.range) * (cls === 'veh' ? 1.25 : cls === 'bld' ? 1.8 : 1) * (b.tgt === G.P ? 0.6 : 1));
         const hit = R() < ch, to = aimPoint(b.tgt); if (!hit) { to.x += rr(-2, 2); to.z += rr(-2, 2); to.y += rr(-1, 1); }
-        launch(b, W, muzzle(b), to, hit ? b.tgt : null, W.dmg * W.vs[cls] * dmgMult(b) * rr(0.9, 1.1));
+        launch(b, W, muzzle(b), to, hit ? b.tgt : null, W.dmg * vsOf(W, b.tgt) * dmgMult(b) * rr(0.9, 1.1));
       }
     }
     if (b.m.head) b.m.head.rotation.y = b.h - b.rot;

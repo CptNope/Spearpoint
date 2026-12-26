@@ -69,7 +69,7 @@ async def main():
         check(r[5] == ['4 Rifleman', '1 Gunner', '1 Marksman'], f'rifle squad roster ({r[5]})')
         check(r[6] == 'Rifleman health: 100 → 120', f'research lists exact changes ({r[6]!r})')
         r = await page.evaluate("async () => (await import('./src/codex.js')).entries().find(e => e.id === 'veh-tank').bars.map(b => [b.label, b.w > 0 && b.w <= 1])")
-        check([x[1] for x in r] == [True] * 3, f'firepower bars against infantry, vehicles and structures, scaled 0–1 ({r})')
+        check([x[1] for x in r] == [True] * 4, f'firepower bars against infantry, vehicles, structures and towers, scaled 0–1 ({r})')
 
         # keyboard
         await page.click('#codex [data-cat="units"]')

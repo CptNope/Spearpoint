@@ -4,6 +4,7 @@ without either commander, over three seeds each.
   - one level-1 cannon tower beats one battle tank
   - two battle tanks beat one cannon tower
   - one level-1 gun tower beats one rifle squad
+  - either tower beats one AT team, and two AT teams beat either tower (ADR 0064: infantry can open a defended base)
   - one battle tank beats a gun tower (the cannon tower is the anti-vehicle defence)
 
 Run:  python3 tests/tower_test.py
@@ -31,6 +32,10 @@ CASES = [
     ('ctower', 'tank', 1, True, 'one level-1 cannon tower beats one battle tank'),
     ('ctower', 'tank', 2, False, 'two battle tanks beat one cannon tower'),
     ('gtower', 'rifle', 1, True, 'one level-1 gun tower beats one rifle squad'),
+    ('gtower', 'at', 1, True, 'one gun tower beats one AT team'),
+    ('ctower', 'at', 1, True, 'one cannon tower beats one AT team'),
+    ('gtower', 'at', 2, False, 'two AT teams beat a gun tower'),
+    ('ctower', 'at', 2, False, 'two AT teams beat a cannon tower'),
     ('gtower', 'tank', 1, False, 'one battle tank beats a gun tower'),
 ]
 

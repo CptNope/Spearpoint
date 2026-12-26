@@ -39,7 +39,8 @@ const targets = [
   ['Scout car', 'veh', VEHICLES.scout.hp],
   ['Battle tank', 'veh', VEHICLES.tank.hp],
   ['Harvester', 'veh', VEHICLES.harvester.hp],
-  ['Gun tower', 'bld', BUILDINGS.gtower.hp],
+  ['Gun tower', 'tower', BUILDINGS.gtower.hp],
+  ['Cannon tower', 'tower', BUILDINGS.ctower.hp],
   ['Barracks', 'bld', BUILDINGS.barracks.hp],
   ['Headquarters', 'bld', BUILDINGS.hq.hp],
 ];
@@ -97,7 +98,7 @@ B.vehicles = table(['Vehicle', 'Cost', 'Time', 'Health', 'Speed (m/s)', 'Turn (r
   Object.values(VEHICLES).map(v => [v.name, n(v.cost), s(v.time), n(v.hp), n(v.speed), n(v.turn), v.weapon || '—', n(v.pop), reqTxt(v.req)]),
   ['---', 'r', 'r', 'r', 'r', 'r', '---', 'r', '---']);
 B.weapons = table(['Weapon', 'Used by', 'Trigger', 'Range', 'Damage', 'Interval', 'Accuracy', 'Mag / reload', 'vs inf', 'vs veh', 'vs bld', 'Projectile', 'Suppression'],
-  Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), w.semi ? 'semi' : 'automatic', `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan', w.proj ? `${Math.round(w.sup * 100)}% per blast` : `${Math.round(w.sup * 100)}% per round`]),
+  Object.entries(WEAPONS).map(([k, w]) => [k, (WEAPON_USERS[k] || []).join(', '), w.semi ? 'semi' : 'automatic', `${n(w.range)} m`, n(w.dmg), s(w.rof), `${Math.round(w.acc * 100)}%`, w.mag >= 900 ? '∞' : w.reload ? `${w.mag} / ${s(w.reload)}` : `${w.mag} / —`, n(w.vs.inf), n(w.vs.veh), w.vs.tower ? `${n(w.vs.bld)} (towers ${n(w.vs.tower)})` : n(w.vs.bld), w.proj ? `${w.proj}, ${n(w.speed)} m/s, ${n(w.splash)} m splash` : 'hitscan', w.proj ? `${Math.round(w.sup * 100)}% per blast` : `${Math.round(w.sup * 100)}% per round`]),
   ['---', '---', '---', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', '---', 'r']);
 B.power = table(['Rule', 'Value'], [
   ['Supply', Object.values(BUILDINGS).filter(b => b.supply).map(b => `${b.name} +${n(b.supply)}${b.lvlPower ? ` (${b.lvlPower.slice(1).map(x => n(b.supply * x)).join(' and ')} at levels 2 and 3)` : ''}`).join('; ')],
@@ -150,9 +151,9 @@ B.combat = table(['Rule', 'Value'], [
   ['Cover', `a rock or sandbag within ${n(COMBAT.coverDist)} m, on the shooter's side`],
   ['Cover effect', `${Math.round(COMBAT.coverReduce * 100)}% lower hit chance for AI shots`],
 ]);
-B.dps = table(['Attacker', 'Cost', 'DPS vs infantry', 'DPS vs vehicles', 'DPS vs buildings', 'Vehicle DPS per 1,000 credits'],
-  attackers.map(([name, cost, f]) => [name, n(cost), n(f('inf').toFixed(1)), n(f('veh').toFixed(1)), n(f('bld').toFixed(1)), n((f('veh') / cost * 1000).toFixed(1))]),
-  ['---', 'r', 'r', 'r', 'r', 'r']);
+B.dps = table(['Attacker', 'Cost', 'DPS vs infantry', 'DPS vs vehicles', 'DPS vs buildings', 'DPS vs towers', 'Vehicle DPS per 1,000 credits'],
+  attackers.map(([name, cost, f]) => [name, n(cost), n(f('inf').toFixed(1)), n(f('veh').toFixed(1)), n(f('bld').toFixed(1)), n(f('tower').toFixed(1)), n((f('veh') / cost * 1000).toFixed(1))]),
+  ['---', 'r', 'r', 'r', 'r', 'r', 'r']);
 B.ttk = table(['Attacker ↓ / target →', ...targets.map(t => t[0])],
   attackers.map(([name, , f]) => [name, ...targets.map(([, cls, hp]) => ttk(hp / f(cls)))]),
   ['---', ...targets.map(() => 'r')]);

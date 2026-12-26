@@ -52,6 +52,8 @@ export function spawnVehicle(team, type, x, z, h) {
 }
 export function setLeader(sq, u) { const o = sq.leader; if (o && o !== u) { const s = o.slot; o.slot = u.slot; u.slot = s; } sq.leader = u; }
 export const tclass = t => (t.isBuilding ? 'bld' : t.kind === 'veh' ? 'veh' : 'inf');
+// a weapon's damage multiplier against a target; some hit guard towers harder than other structures (ADR 0064)
+export const vsOf = (W, t) => (t.isBuilding && t.B.weapon && W.vs.tower) || W.vs[tclass(t)];
 export function aimPoint(t) { return t.isBuilding ? V(t.x, t.y + t.B.h * 0.45, t.z) : V(t.p.x, t.p.y + (t.kind === 'veh' ? 1.3 : 1.25), t.p.z); }
 export const tpos = t => (t.isBuilding ? t : t.p);
 export const tdist = (a, t) => dxz(a, tpos(t)) - (t.isBuilding ? t.r : 0);

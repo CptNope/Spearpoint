@@ -3,7 +3,7 @@ import { THREE, scene, camera, ghost, sky, sun, SUN, setShadow, V, clamp, lerp, 
 import { G } from './state.js';
 import { R, rr } from './rng.js';
 import { groundY, rayGround, rayObs, raySph, EDGE } from './world.js';
-import { setLeader, tclass, dmgMult, consume, captureBuilding, board, unload } from './entities.js';
+import { setLeader, vsOf, dmgMult, consume, captureBuilding, board, unload } from './entities.js';
 import { muzzle, launch, clearGoal, engReach, capturable, carry } from './sim.js';
 import { makeViewmodel, EYE_Y } from './models.js';
 import { SIGHTS } from './art.js';
@@ -112,8 +112,8 @@ function playerFire(u) {
   const tg = rayGround(O, TD, 340); if (tg > 0 && tg < bt) { bt = tg; bu = null; }
   const ob = rayObs(O, TD, bt); if (ob.t < bt && ob.t > minT) { bt = ob.t; bu = ob.ref && ob.ref.alive && ob.ref.team !== u.team ? ob.ref : null; G.lastHitSurface = ob.ref ? 'bld' : 'obs'; }
   if (W.arc) { artyFire(u, W); return; }
-  const to = O.clone().addScaledVector(TD, bt), cls = bu ? tclass(bu) : 'inf';
-  const dmg = bu ? W.dmg * W.vs[cls] * dmgMult(u) * (u.kind === 'inf' ? 1.2 : 1.1) * (hd ? 2.2 : 1) : 0;
+  const to = O.clone().addScaledVector(TD, bt);
+  const dmg = bu ? W.dmg * vsOf(W, bu) * dmgMult(u) * (u.kind === 'inf' ? 1.2 : 1.1) * (hd ? 2.2 : 1) : 0;
   launch(u, W, muzzle(u), to, bu, dmg);
   // camera and weapon recoil (recovers in updateCamera)
   const kick = W.proj ? 1 : u.type === 'marksman' ? 0.9 : u.type === 'gunner' || u.type === 'scout' ? 0.14 : 0.24;
@@ -138,7 +138,7 @@ function artyFire(u, W) {
   let hit = null;
   for (const b of G.buildings) if (b.alive && b.team !== u.team && Math.hypot(b.x - x, b.z - z) < b.r) hit = b;
   for (const e of G.units) if (e.alive && e.team !== u.team && Math.hypot(e.p.x - x, e.p.z - z) < (e.kind === 'veh' ? e.radius : 0.8)) hit = e;
-  launch(u, W, muzzle(u), to, hit, hit ? W.dmg * W.vs[tclass(hit)] * dmgMult(u) : 0);
+  launch(u, W, muzzle(u), to, hit, hit ? W.dmg * vsOf(W, hit) * dmgMult(u) : 0);
   G.kick = Math.min(1, G.kick + 1);
 }
 export function updateArtyMark() {

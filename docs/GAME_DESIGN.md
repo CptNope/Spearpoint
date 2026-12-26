@@ -424,7 +424,7 @@ Damage is multiplied by the target class (infantry, vehicle or building). AI hit
 | rifle | Rifleman | automatic | 44 m | 14 | 0.32 s | 50% | 30 / 1.9 s | 1 | 0.12 | 0.08 | hitscan | 5% per round |
 | gunner | Gunner | automatic | 40 m | 8 | 0.1 s | 30% | 90 / 3.4 s | 1 | 0.15 | 0.1 | hitscan | 8% per round |
 | marksman | Marksman | semi | 72 m | 48 | 1.35 s | 72% | 8 / 2.6 s | 1 | 0.08 | 0.05 | hitscan | 10% per round |
-| rocket | AT soldier | semi | 52 m | 110 | 5 s | 62% | 1 / — | 0.45 | 1.6 | 0.6 | rocket, 42 m/s, 2.5 m splash | 35% per blast |
+| rocket | AT soldier | semi | 52 m | 110 | 5 s | 62% | 1 / — | 0.45 | 1.6 | 0.6 (towers 1.5) | rocket, 42 m/s, 2.5 m splash | 35% per blast |
 | mg | Scout car, APC | automatic | 44 m | 14 | 0.11 s | 42% | 120 / 3 s | 0.7 | 0.45 | 0.15 | hitscan | 7% per round |
 | howitzer | Artillery | semi | 150 m | 210 | 6.5 s | 100% | 1 / — | 0.55 | 0.6 | 1.15 | shell, 62 m/s, 7 m splash | 90% per blast |
 | cannon | Battle tank | semi | 58 m | 230 | 3 s | 66% | 1 / — | 0.7 | 1 | 1 | shell, 90 m/s, 3.2 m splash | 40% per blast |

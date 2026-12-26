@@ -4,6 +4,10 @@ All notable changes to Spearpoint are listed here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.0.0-alpha.21] — 2026-12-25
+
+Infantry can break into a defended base.
+
 ### Changed
 - **AT teams break guard towers** (ADR 0064): rockets hit towers 2.5 times as hard as before, so two AT teams can open a defended base. A tower still beats one team on its own, and rockets do the same as before to every other building.
 - **The encyclopedia shows firepower against guard towers** as its own bar.
